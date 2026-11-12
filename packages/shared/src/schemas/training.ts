@@ -47,3 +47,14 @@ export const submitTrainingAssessmentAttemptRequestSchema = z.object({
     .min(1, 'At least one answer is required'),
 });
 export type SubmitTrainingAssessmentAttemptRequest = z.infer<typeof submitTrainingAssessmentAttemptRequestSchema>;
+
+// TRN-7: manual entry of a classroom/external training event — certificate is a required
+// multipart file validated server-side (not part of this schema, same split as
+// createQualificationRecordRequestSchema/protocol).
+export const createExternalTrainingRecordRequestSchema = z.object({
+  title: z.string().min(1, 'title is required'),
+  trainingProvider: z.string().min(1, 'trainingProvider is required'),
+  trainingDate: z.string().min(1, 'trainingDate is required'),
+  notes: z.string().optional(),
+});
+export type CreateExternalTrainingRecordRequest = z.infer<typeof createExternalTrainingRecordRequestSchema>;

@@ -1,13 +1,26 @@
 import type { TrainingAssignmentData } from '@pharmaqms/shared';
 
+// TRN-7: a minimal projection — the PDF only needs title/provider/date, never the certificate
+// file itself (that stays a separate authenticated download, same as EQP-8's protocol/report).
+export interface EmployeeRecordExternalTrainingRow {
+  title: string;
+  trainingProvider: string;
+  trainingDate: string;
+}
+
 // TRN-4: per-employee training record — puppeteer HTML->PDF (PdfRenderService), same rendering
 // seam as DOC-4's controlled-copy cover sheet. "The first thing auditors ask for" (SPEC §7.2) —
-// every assignment ever created for this person, completed or not, with signature timestamps.
+// every assignment ever created for this person, completed or not, with signature timestamps,
+// plus (TRN-7) every classroom/external training event manually recorded for them.
 function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-export function employeeRecordHtml(userFullName: string, assignments: TrainingAssignmentData[]): string {
+export function employeeRecordHtml(
+  userFullName: string,
+  assignments: TrainingAssignmentData[],
+  externalRecords: EmployeeRecordExternalTrainingRow[] = [],
+): string {
   const rows = assignments
     .map((a) => {
       // TRN-6: "Retraining required" is derived (an assessment attempt exists, but hasn't passed
@@ -36,6 +49,16 @@ export function employeeRecordHtml(userFullName: string, assignments: TrainingAs
     })
     .join('');
 
+  const externalRows = externalRecords
+    .map(
+      (r) => `<tr>
+        <td>${escapeHtml(r.title)}</td>
+        <td>${escapeHtml(r.trainingProvider)}</td>
+        <td>${r.trainingDate.slice(0, 10)}</td>
+      </tr>`,
+    )
+    .join('');
+
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
       * { margin: 0; box-sizing: border-box; } body { font-family: Arial, sans-serif; padding: 15mm; font-size: 10pt; }
       h1 { font-size: 14pt; } .meta { color: #475569; margin-top: 2mm; }
@@ -51,6 +74,12 @@ export function employeeRecordHtml(userFullName: string, assignments: TrainingAs
       <table>
         <thead><tr><th>Document</th><th>Title</th><th>Version</th><th>Status</th><th>Assigned</th><th>Completed</th><th>Assessment</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="7">No training assigned.</td></tr>'}</tbody>
+      </table>
+
+      <h1 style="margin-top:8mm">Classroom / External Training</h1>
+      <table>
+        <thead><tr><th>Title</th><th>Provider</th><th>Date</th></tr></thead>
+        <tbody>${externalRows || '<tr><td colspan="3">No classroom/external training recorded.</td></tr>'}</tbody>
       </table>
     </body></html>`;
 }

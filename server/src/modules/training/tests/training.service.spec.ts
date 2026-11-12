@@ -26,6 +26,7 @@ import {
   DocumentTrainingTargetDocument,
   DocumentTrainingTargetSchema,
 } from '../schemas/document-training-target.schema';
+import { ExternalTrainingRecord, ExternalTrainingRecordSchema } from '../schemas/external-training-record.schema';
 import { TrainingAssessmentAttempt, TrainingAssessmentAttemptSchema } from '../schemas/training-assessment-attempt.schema';
 import { TrainingAssessment, TrainingAssessmentSchema } from '../schemas/training-assessment.schema';
 import { TrainingAssignment, TrainingAssignmentDocument, TrainingAssignmentSchema } from '../schemas/training-assignment.schema';
@@ -56,6 +57,7 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
           { name: DocumentTrainingTarget.name, schema: DocumentTrainingTargetSchema },
           { name: TrainingAssessment.name, schema: TrainingAssessmentSchema },
           { name: TrainingAssessmentAttempt.name, schema: TrainingAssessmentAttemptSchema },
+          { name: ExternalTrainingRecord.name, schema: ExternalTrainingRecordSchema },
           { name: User.name, schema: UserSchema },
           { name: Role.name, schema: RoleSchema },
           { name: Department.name, schema: DepartmentSchema },

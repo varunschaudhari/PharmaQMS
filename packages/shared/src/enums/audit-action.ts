@@ -64,4 +64,7 @@ export enum AuditAction {
   TRAINING_ASSESSMENT_ATTEMPTED = 'training_assessment_attempted',
   // EQP-11: recorded against the CalibrationAgency for accreditation-certificate uploads.
   CALIBRATION_CERTIFICATE_UPLOADED = 'calibration_certificate_uploaded',
+  // TRN-7: recorded against the ExternalTrainingRecord itself when a classroom/external training
+  // event is manually entered.
+  EXTERNAL_TRAINING_RECORDED = 'external_training_recorded',
 }

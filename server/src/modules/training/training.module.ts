@@ -1,6 +1,7 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PdfModule } from '../../common/pdf/pdf.module';
+import { StorageModule } from '../../common/storage/storage.module';
 import { AuditModule } from '../../platform/audit/audit.module';
 import { User, UserSchema } from '../../platform/auth/schemas/user.schema';
 import { EsignModule } from '../../platform/esign/esign.module';
@@ -11,9 +12,12 @@ import {
   DocumentTrainingTarget,
   DocumentTrainingTargetSchema,
 } from './schemas/document-training-target.schema';
+import { ExternalTrainingRecord, ExternalTrainingRecordSchema } from './schemas/external-training-record.schema';
 import { TrainingAssessmentAttempt, TrainingAssessmentAttemptSchema } from './schemas/training-assessment-attempt.schema';
 import { TrainingAssessment, TrainingAssessmentSchema } from './schemas/training-assessment.schema';
 import { TrainingAssignment, TrainingAssignmentSchema } from './schemas/training-assignment.schema';
+import { ExternalTrainingController } from './external-training.controller';
+import { ExternalTrainingService } from './external-training.service';
 import { TrainingAssessmentController } from './training-assessment.controller';
 import { TrainingAssessmentService } from './training-assessment.service';
 import { TrainingController } from './training.controller';
@@ -27,6 +31,10 @@ import { TrainingSyncListener } from './training-sync.listener';
 // TrainingAssessmentService is a sub-concern of this SAME module (not a separate top-level
 // business module), so TrainingService may depend on it directly — see that service's header
 // comment for how the circular-DI risk is avoided (model-only injection, same EQP/QRX precedent).
+// TRN-7's ExternalTrainingService is also a same-module sub-concern, but — unlike
+// TrainingAssessmentService — has no document/version linkage at all and no dependency on
+// TrainingService, so it needs only its own model + User (StorageModule imported for its
+// certificate uploads, the one new infra dependency this module didn't already need).
 @Module({
   imports: [
     MongooseModule.forFeature([
@@ -34,6 +42,7 @@ import { TrainingSyncListener } from './training-sync.listener';
       { name: DocumentTrainingTarget.name, schema: DocumentTrainingTargetSchema },
       { name: TrainingAssessment.name, schema: TrainingAssessmentSchema },
       { name: TrainingAssessmentAttempt.name, schema: TrainingAssessmentAttemptSchema },
+      { name: ExternalTrainingRecord.name, schema: ExternalTrainingRecordSchema },
       { name: User.name, schema: UserSchema },
       { name: Tenant.name, schema: TenantSchema },
       { name: Department.name, schema: DepartmentSchema },
@@ -41,10 +50,11 @@ import { TrainingSyncListener } from './training-sync.listener';
     AuditModule,
     EsignModule,
     PdfModule,
+    StorageModule,
   ],
-  controllers: [TrainingController, TrainingAssessmentController],
-  providers: [TrainingService, TrainingAssessmentService, TrainingSyncListener, TrainingOverdueScanner],
-  exports: [TrainingService, TrainingAssessmentService],
+  controllers: [TrainingController, TrainingAssessmentController, ExternalTrainingController],
+  providers: [TrainingService, TrainingAssessmentService, ExternalTrainingService, TrainingSyncListener, TrainingOverdueScanner],
+  exports: [TrainingService, TrainingAssessmentService, ExternalTrainingService],
 })
 export class TrainingModule implements OnModuleInit {
   constructor(

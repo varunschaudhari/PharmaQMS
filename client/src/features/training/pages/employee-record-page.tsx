@@ -7,6 +7,7 @@ import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { downloadEmployeeTrainingRecordPdf, fetchEmployeeTrainingRecord } from '../../../lib/training-api';
 import { TRAINING_ASSIGNMENT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
+import { ExternalTrainingPanel } from '../components/external-training-panel';
 
 // TRN-4: per-employee training record — "the first thing auditors ask for" (SPEC §7.2).
 export function EmployeeRecordPage() {
@@ -54,6 +55,8 @@ export function EmployeeRecordPage() {
               ))}
         </tbody>
       </Table>
+
+      <ExternalTrainingPanel userId={userId as string} />
     </div>
   );
 }

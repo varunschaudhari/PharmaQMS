@@ -25,6 +25,7 @@ import {
   DocumentTrainingTarget,
   DocumentTrainingTargetDocument,
 } from './schemas/document-training-target.schema';
+import { ExternalTrainingRecord, ExternalTrainingRecordDocument } from './schemas/external-training-record.schema';
 import { TrainingAssignment, TrainingAssignmentDocument } from './schemas/training-assignment.schema';
 import { TRAINING_ASSIGNMENT_ENTITY_TYPE } from './training-entity-types';
 import { TrainingAssessmentService } from './training-assessment.service';
@@ -37,6 +38,10 @@ export class TrainingService {
   constructor(
     @InjectModel(TrainingAssignment.name) private readonly assignmentModel: Model<TrainingAssignmentDocument>,
     @InjectModel(DocumentTrainingTarget.name) private readonly targetModel: Model<DocumentTrainingTargetDocument>,
+    // TRN-7: model-only injection (not ExternalTrainingService) purely to read data for the PDF
+    // below — same "avoid a circular/needless service dependency" precedent as EquipmentService
+    // injecting QualificationRecord/PmPlan models directly.
+    @InjectModel(ExternalTrainingRecord.name) private readonly externalTrainingRecordModel: Model<ExternalTrainingRecordDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
     private readonly auditService: AuditService,
@@ -260,7 +265,18 @@ export class TrainingService {
     if (!user) {
       throw new AppException(ErrorCode.NOT_FOUND, 'Employee not found.', HttpStatus.NOT_FOUND);
     }
-    const html = employeeRecordHtml(user.fullName, assignments);
+    // TRN-7: "the first thing auditors ask for" (SPEC §7.2) means a complete record — classroom/
+    // external trainings belong alongside document-based assignments, not just the latter.
+    const externalRecords = await this.externalTrainingRecordModel.find({ tenantId, userId }).sort({ trainingDate: -1 });
+    const html = employeeRecordHtml(
+      user.fullName,
+      assignments,
+      externalRecords.map((r) => ({
+        title: r.title,
+        trainingProvider: r.trainingProvider,
+        trainingDate: r.trainingDate.toISOString(),
+      })),
+    );
     return this.pdfRenderService.render(html, { preferCSSPageSize: true, ...REPORT_LETTERHEAD_PDF_OPTIONS });
   }
 

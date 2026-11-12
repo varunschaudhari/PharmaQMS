@@ -118,6 +118,25 @@ export interface TrainingMatrixEntryData {
   totalAssessmentFailedMaxAttempts: number;
 }
 
+// TRN-7: a classroom/external training event (induction, external GMP training) — manual QA
+// entry with a mandatory certificate, never tied to a document/version (unlike
+// TrainingAssignment). Flat and immutable once created (Iron Rule 3: no edit, no hard delete) —
+// unlike EQP-8's qualification records, the certificate is required at entry time rather than
+// attachable later, since a QA user doing this manual entry already has the certificate in hand.
+export interface ExternalTrainingRecordData {
+  id: string;
+  tenantId: string;
+  userId: string;
+  title: string;
+  trainingProvider: string;
+  trainingDate: string;
+  certificateFileName: string;
+  certificateContentType: string;
+  notes: string | null;
+  recordedByUserId: string;
+  createdAt: string;
+}
+
 // DOC-9 + TRN-3: broadcast whenever a document's training audience or its currently-required
 // version changes — fired both by editing the distribution list and by a version becoming
 // Effective. Carries a full snapshot so PLT-6/TRN never has to read the Documents module's own

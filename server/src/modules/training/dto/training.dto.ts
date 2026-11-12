@@ -2,4 +2,6 @@
 export {
   completeTrainingAssignmentRequestSchema,
   type CompleteTrainingAssignmentRequest,
+  createExternalTrainingRecordRequestSchema,
+  type CreateExternalTrainingRecordRequest,
 } from '@pharmaqms/shared';
