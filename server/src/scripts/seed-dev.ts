@@ -364,16 +364,16 @@ async function seed(): Promise<void> {
     const prodHead = demoActors.get('prod.head@demo.local')!;
     const qaHead = demoActors.get('qa.head@demo.local')!;
 
-    function dummyPdfFile(label: string): UploadedDocumentFile {
+    const dummyPdfFile = (label: string): UploadedDocumentFile => {
       const buffer = Buffer.from(`%PDF-1.4\n% Seed document — ${label}\n`);
       return { originalname: `${label.toLowerCase().replace(/\s+/g, '-')}.pdf`, mimetype: 'application/pdf', size: buffer.length, buffer };
-    }
+    };
 
     // Approves whatever step a document version is currently pending at, via a REAL e-signature
     // challenge (the approver's real, known DEMO_PASSWORD) — not a bypass. The real
     // DocumentWorkflowListener (already wired into the live app) advances the version's state as
     // a side effect, exactly as it would from a real HTTP request.
-    async function approveCurrentStep(versionId: string, approver: DemoActor): Promise<void> {
+    const approveCurrentStep = async (versionId: string, approver: DemoActor): Promise<void> => {
       const instance = await workflowService.findInstanceForEntity(DEMO_TENANT_ID, DOCUMENT_VERSION_ENTITY_TYPE, versionId);
       if (!instance) throw new Error(`Seed: no pending workflow instance for document version ${versionId}`);
       const { signingToken } = await esignService.challenge(approver.userId, DEMO_TENANT_ID, approver.fullName, DEMO_PASSWORD);
@@ -382,7 +382,7 @@ async function seed(): Promise<void> {
         signingToken,
         entitySnapshot: { entityType: DOCUMENT_VERSION_ENTITY_TYPE, entityId: versionId },
       });
-    }
+    };
 
     interface DocumentSeed {
       title: string;
