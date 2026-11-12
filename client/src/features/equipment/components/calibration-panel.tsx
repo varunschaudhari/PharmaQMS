@@ -1,7 +1,10 @@
 import { CalibrationDispositionOutcome, CalibrationResult, SignatureMeaning } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Button } from '../../../components/ui/button';
+import { Select, Textarea } from '../../../components/ui/form-controls';
 import { SignatureDialog } from '../../../components/ui/signature-dialog';
+import { TwoStepSignDialog } from '../../../components/ui/two-step-sign-dialog';
 import { useAuth } from '../../auth/context/auth-context';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { fetchCalibrationAgencies } from '../../../lib/calibration-agency-api';
@@ -150,112 +153,104 @@ export function CalibrationPanel({ equipmentId }: { equipmentId: string }) {
   }
 
   return (
-    <section className="space-y-4 rounded border border-slate-200 bg-white p-4">
-      <h2 className="text-sm font-semibold text-slate-900">Calibration (EQP-4/EQP-5)</h2>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+    <section className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+      <h2 className="text-sm font-semibold text-neutral-900">Calibration (EQP-4/EQP-5)</h2>
+      {error && <p className="text-sm text-danger-600">{error}</p>}
 
-      <div className="rounded border border-slate-200 p-3">
-        <h3 className="text-xs font-semibold uppercase text-slate-500">Schedule</h3>
+      <div className="rounded border border-neutral-200 p-3">
+        <h3 className="text-xs font-semibold uppercase text-neutral-500">Schedule</h3>
         {schedule ? (
-          <p className="mt-1 text-sm text-slate-700">
+          <p className="mt-1 text-sm text-neutral-700">
             Every {schedule.frequencyMonths} month(s) — {schedule.parameters} ({schedule.toleranceClass}),{' '}
             {schedule.agencyType === 'external' ? schedule.agencyName ?? 'External agency' : 'Internal'}. Next due{' '}
             {schedule.nextDueDate.slice(0, 10)}.
           </p>
         ) : (
-          <p className="mt-1 text-sm text-slate-500">No calibration schedule configured yet.</p>
+          <p className="mt-1 text-sm text-neutral-500">No calibration schedule configured yet.</p>
         )}
 
         {canEdit && (
           <form onSubmit={handleScheduleSubmit} className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <input name="frequencyMonths" type="number" min={1} placeholder="Frequency (months)" required defaultValue={schedule?.frequencyMonths} className="rounded border border-slate-300 px-2 py-1" />
-            <input name="toleranceClass" placeholder="Tolerance class" required defaultValue={schedule?.toleranceClass} className="rounded border border-slate-300 px-2 py-1" />
-            <input name="parameters" placeholder="Parameters" required defaultValue={schedule?.parameters} className="col-span-2 rounded border border-slate-300 px-2 py-1" />
-            <select name="agencyType" defaultValue={schedule?.agencyType ?? 'internal'} className="rounded border border-slate-300 px-2 py-1">
+            <input name="frequencyMonths" type="number" min={1} placeholder="Frequency (months)" required defaultValue={schedule?.frequencyMonths} className="rounded border border-neutral-300 px-2 py-1" />
+            <input name="toleranceClass" placeholder="Tolerance class" required defaultValue={schedule?.toleranceClass} className="rounded border border-neutral-300 px-2 py-1" />
+            <input name="parameters" placeholder="Parameters" required defaultValue={schedule?.parameters} className="col-span-2 rounded border border-neutral-300 px-2 py-1" />
+            <Select name="agencyType" defaultValue={schedule?.agencyType ?? 'internal'}>
               <option value="internal">Internal</option>
               <option value="external">External</option>
-            </select>
-            <input name="agencyName" placeholder="Agency name (free-text, if external)" defaultValue={schedule?.agencyName ?? ''} className="rounded border border-slate-300 px-2 py-1" />
-            <select name="agencyId" aria-label="Calibration agency (EQP-11)" defaultValue={schedule?.agencyId ?? ''} className="col-span-2 rounded border border-slate-300 px-2 py-1">
+            </Select>
+            <input name="agencyName" placeholder="Agency name (free-text, if external)" defaultValue={schedule?.agencyName ?? ''} className="rounded border border-neutral-300 px-2 py-1" />
+            <Select name="agencyId" aria-label="Calibration agency (EQP-11)" defaultValue={schedule?.agencyId ?? ''} className="col-span-2">
               <option value="">No linked agency master record</option>
               {(agencies ?? []).map((agency) => (
                 <option key={agency.id} value={agency.id}>
                   {agency.name}
                 </option>
               ))}
-            </select>
+            </Select>
             <input
               name="nextDueDate"
               aria-label="Next due date"
               type="date"
               required
               defaultValue={schedule?.nextDueDate.slice(0, 10)}
-              className="col-span-2 rounded border border-slate-300 px-2 py-1"
+              className="col-span-2 rounded border border-neutral-300 px-2 py-1"
             />
-            <button type="submit" disabled={scheduleMutation.isPending} className="col-span-2 rounded bg-slate-900 px-3 py-1.5 text-white disabled:opacity-50">
+            <Button type="submit" variant="primary" isLoading={scheduleMutation.isPending} className="col-span-2">
               {schedule ? 'Update schedule' : 'Create schedule'}
-            </button>
+            </Button>
           </form>
         )}
       </div>
 
       {canEdit && (
-        <div className="rounded border border-slate-200 p-3">
-          <h3 className="text-xs font-semibold uppercase text-slate-500">Record a calibration result</h3>
+        <div className="rounded border border-neutral-200 p-3">
+          <h3 className="text-xs font-semibold uppercase text-neutral-500">Record a calibration result</h3>
           <form onSubmit={handleRecordSubmit} className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <input name="performedDate" aria-label="Performed date" type="date" required className="rounded border border-slate-300 px-2 py-1" />
-            <select name="result" className="rounded border border-slate-300 px-2 py-1">
+            <input name="performedDate" aria-label="Performed date" type="date" required className="rounded border border-neutral-300 px-2 py-1" />
+            <Select name="result">
               <option value={CalibrationResult.PASS}>Pass</option>
               <option value={CalibrationResult.FAIL}>Fail (out-of-tolerance)</option>
-            </select>
-            <input name="toleranceNotes" placeholder="Tolerance notes (optional)" className="col-span-2 rounded border border-slate-300 px-2 py-1" />
+            </Select>
+            <input name="toleranceNotes" placeholder="Tolerance notes (optional)" className="col-span-2 rounded border border-neutral-300 px-2 py-1" />
             <textarea
               name="impactAssessmentNote"
               placeholder="Impact-assessment note — required if the result is Fail"
               rows={2}
-              className="col-span-2 rounded border border-slate-300 px-2 py-1"
+              className="col-span-2 rounded border border-neutral-300 px-2 py-1"
             />
             <input name="file" type="file" required className="col-span-2 text-xs" />
-            <button type="submit" disabled={recordMutation.isPending} className="col-span-2 rounded bg-slate-900 px-3 py-1.5 text-white disabled:opacity-50">
+            <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="col-span-2">
               Record result
-            </button>
+            </Button>
           </form>
         </div>
       )}
 
-      <div className="rounded border border-slate-200 p-3">
-        <h3 className="text-xs font-semibold uppercase text-slate-500">Records</h3>
+      <div className="rounded border border-neutral-200 p-3">
+        <h3 className="text-xs font-semibold uppercase text-neutral-500">Records</h3>
         {!records || records.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-500">No calibration records yet.</p>
+          <p className="mt-1 text-sm text-neutral-500">No calibration records yet.</p>
         ) : (
           <ul className="mt-2 space-y-2">
             {records.map((record) => (
-              <li key={record.id} className="rounded border border-slate-200 p-2 text-sm">
+              <li key={record.id} className="rounded border border-neutral-200 p-2 text-sm">
                 <p>
                   {record.performedDate.slice(0, 10)} —{' '}
-                  <span className={record.result === 'fail' ? 'font-semibold text-red-600' : 'font-medium text-emerald-700'}>
+                  <span className={record.result === 'fail' ? 'font-semibold text-danger-600' : 'font-medium text-success-700'}>
                     {record.result.toUpperCase()}
                   </span>{' '}
                   — {record.status.replace(/_/g, ' ')}
                 </p>
-                {record.impactAssessmentNote && <p className="text-xs text-slate-600">Impact: {record.impactAssessmentNote}</p>}
+                {record.impactAssessmentNote && <p className="text-xs text-neutral-600">Impact: {record.impactAssessmentNote}</p>}
                 {canApprove && record.result === 'pass' && record.status === 'pending_qa_verification' && (
-                  <button
-                    type="button"
-                    onClick={() => setSigningRecordId(record.id)}
-                    className="mt-1 rounded border border-slate-300 px-2 py-1 text-xs"
-                  >
+                  <Button type="button" variant="secondary" size="sm" className="mt-1" onClick={() => setSigningRecordId(record.id)}>
                     QA verify
-                  </button>
+                  </Button>
                 )}
                 {canApprove && record.result === 'fail' && record.status === 'pending_qa_verification' && (
-                  <button
-                    type="button"
-                    onClick={() => setDispositionRecordId(record.id)}
-                    className="mt-1 rounded border border-red-300 px-2 py-1 text-xs text-red-700"
-                  >
+                  <Button type="button" variant="secondary" size="sm" className="mt-1 border-danger-300 text-danger-700" onClick={() => setDispositionRecordId(record.id)}>
                     QA disposition
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}
@@ -273,49 +268,29 @@ export function CalibrationPanel({ equipmentId }: { equipmentId: string }) {
         />
       )}
 
-      {dispositionRecordId && dispositionStep === 'note' && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 flex items-center justify-center bg-black/40">
-          <div className="w-full max-w-sm space-y-3 rounded-lg bg-white p-6 shadow-lg">
-            <h2 className="text-base font-semibold text-slate-900">QA Disposition</h2>
-            <select
-              value={dispositionOutcome}
-              onChange={(event) => setDispositionOutcome(event.target.value as CalibrationDispositionOutcome)}
-              className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
-            >
-              <option value={CalibrationDispositionOutcome.RELEASE}>Release — return to Active</option>
-              <option value={CalibrationDispositionOutcome.RETAIN_DO_NOT_USE}>Retain — keep Do Not Use</option>
-            </select>
-            <textarea
-              value={dispositionNote}
-              onChange={(event) => setDispositionNote(event.target.value)}
-              placeholder="Disposition note (required)"
-              rows={3}
-              className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
-            />
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={closeDispositionDialog} className="rounded border border-slate-300 px-3 py-1.5 text-sm">
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!dispositionNote.trim()}
-                onClick={() => setDispositionStep('sign')}
-                className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
-              >
-                Continue to sign
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {dispositionRecordId && dispositionStep === 'sign' && (
-        <SignatureDialog
+      {dispositionRecordId && (
+        <TwoStepSignDialog
+          step={dispositionStep}
+          onStepChange={setDispositionStep}
+          title="QA Disposition"
           meaning={SignatureMeaning.QA_DISPOSITION}
+          noteValid={Boolean(dispositionNote.trim())}
           onSign={async (token) => {
             await dispositionMutation.mutateAsync(token);
           }}
           onCancel={closeDispositionDialog}
-        />
+        >
+          <Select value={dispositionOutcome} onChange={(event) => setDispositionOutcome(event.target.value as CalibrationDispositionOutcome)}>
+            <option value={CalibrationDispositionOutcome.RELEASE}>Release — return to Active</option>
+            <option value={CalibrationDispositionOutcome.RETAIN_DO_NOT_USE}>Retain — keep Do Not Use</option>
+          </Select>
+          <Textarea
+            value={dispositionNote}
+            onChange={(event) => setDispositionNote(event.target.value)}
+            placeholder="Disposition note (required)"
+            rows={3}
+          />
+        </TwoStepSignDialog>
       )}
     </section>
   );

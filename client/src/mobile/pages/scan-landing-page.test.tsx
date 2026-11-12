@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '../../components/ui/toast';
 import { AuthProvider } from '../../features/auth/context/auth-context';
 import { signFakeAccessTokenForTest } from '../../lib/jwt.test-helpers';
 import { ScanLandingPage } from './scan-landing-page';
@@ -28,12 +29,14 @@ function renderScan(initialPath: string) {
   return render(
     <AuthProvider>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[initialPath]}>
-          <Routes>
-            <Route path="/login" element={<LoginProbe />} />
-            <Route path="/s/:code" element={<ScanLandingPage />} />
-          </Routes>
-        </MemoryRouter>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[initialPath]}>
+            <Routes>
+              <Route path="/login" element={<LoginProbe />} />
+              <Route path="/s/:code" element={<ScanLandingPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
       </QueryClientProvider>
     </AuthProvider>,
   );

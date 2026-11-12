@@ -2,6 +2,9 @@ import { SIGNATURE_MEANING_LABELS, type SignatureMeaning } from '@pharmaqms/shar
 import { useState, type FormEvent } from 'react';
 import { extractErrorMessage } from '../../lib/api-error';
 import { challengeSignature } from '../../lib/esign-api';
+import { Button } from './button';
+import { Input } from './form-controls';
+import { Modal } from './modal';
 
 export interface SignatureDialogProps {
   meaning: SignatureMeaning;
@@ -15,6 +18,7 @@ export interface SignatureDialogProps {
 
 // PLT-3 / Iron Rule 4: always re-challenges for a fresh credential — a valid session is never
 // enough to sign. Shared across every regulated entity's approve/review/train/verify action.
+// Only the chrome moved onto <Modal> — the challenge/error/submit logic below is unchanged.
 export function SignatureDialog({ meaning, onSign, onCancel }: SignatureDialogProps) {
   const [credential, setCredential] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -35,46 +39,38 @@ export function SignatureDialog({ meaning, onSign, onCancel }: SignatureDialogPr
   }
 
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 flex items-center justify-center bg-black/40">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-lg bg-white p-6 shadow-lg">
-        <h2 className="text-base font-semibold text-slate-900">{SIGNATURE_MEANING_LABELS[meaning]}</h2>
-        <p className="text-sm text-slate-600">Re-enter your password to sign. A valid session alone is not enough.</p>
-
+    <Modal
+      title={SIGNATURE_MEANING_LABELS[meaning]}
+      description="Re-enter your password to sign. A valid session alone is not enough."
+      onClose={onCancel}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="signature-credential" className="block text-sm font-medium text-slate-700">
+          <label htmlFor="signature-credential" className="block text-sm font-medium text-neutral-700">
             Password
           </label>
-          <input
+          <Input
             id="signature-credential"
             type="password"
             required
             autoFocus
             value={credential}
             onChange={(event) => setCredential(event.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            className="mt-1"
           />
         </div>
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-danger-600">{error}</p>}
 
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isSubmitting}
-            className="rounded border border-slate-300 px-3 py-2 text-sm disabled:opacity-50"
-          >
+          <Button type="button" variant="secondary" onClick={onCancel} disabled={isSubmitting}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting || !credential}
-            className="rounded bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            {isSubmitting ? 'Signing…' : 'Sign'}
-          </button>
+          </Button>
+          <Button type="submit" variant="primary" disabled={!credential} isLoading={isSubmitting}>
+            Sign
+          </Button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

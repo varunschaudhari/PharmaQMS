@@ -1,6 +1,9 @@
 import { RoomCleaningFrequency } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Button } from '../../../components/ui/button';
+import { Select, Textarea } from '../../../components/ui/form-controls';
+import { Modal } from '../../../components/ui/modal';
 import { extractErrorMessage } from '../../../lib/api-error';
 import {
   createRoomCleaningAmendment,
@@ -70,28 +73,28 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
   }
 
   return (
-    <section className="space-y-4 rounded border border-slate-200 bg-white p-4">
-      <h2 className="text-sm font-semibold text-slate-900">Cleaning schedule &amp; log (QRX-1)</h2>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+    <section className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+      <h2 className="text-sm font-semibold text-neutral-900">Cleaning schedule &amp; log (QRX-1)</h2>
+      {error && <p className="text-sm text-danger-600">{error}</p>}
 
-      <div className="rounded border border-slate-200 p-3">
-        <h3 className="text-xs font-semibold uppercase text-slate-500">Schedule</h3>
+      <div className="rounded border border-neutral-200 p-3">
+        <h3 className="text-xs font-semibold uppercase text-neutral-500">Schedule</h3>
         {schedule ? (
-          <p className="mt-1 text-sm text-slate-700">
+          <p className="mt-1 text-sm text-neutral-700">
             Routine: {FREQUENCY_LABELS[schedule.routineFrequency] ?? schedule.routineFrequency} (next due{' '}
             {schedule.nextRoutineDueDate.slice(0, 10)}). Full clean every {schedule.fullCleaningIntervalDays} day(s) (next due{' '}
             {schedule.nextFullDueDate.slice(0, 10)}).
           </p>
         ) : (
-          <p className="mt-1 text-sm text-slate-500">No cleaning schedule configured yet.</p>
+          <p className="mt-1 text-sm text-neutral-500">No cleaning schedule configured yet.</p>
         )}
 
         <form onSubmit={handleScheduleSubmit} className="mt-3 grid grid-cols-2 gap-2 text-sm">
-          <select name="routineFrequency" defaultValue={schedule?.routineFrequency ?? RoomCleaningFrequency.DAILY} className="rounded border border-slate-300 px-2 py-1">
+          <Select name="routineFrequency" defaultValue={schedule?.routineFrequency ?? RoomCleaningFrequency.DAILY}>
             <option value={RoomCleaningFrequency.PER_SHIFT}>Per shift</option>
             <option value={RoomCleaningFrequency.DAILY}>Daily</option>
             <option value={RoomCleaningFrequency.WEEKLY}>Weekly</option>
-          </select>
+          </Select>
           <input
             name="fullCleaningIntervalDays"
             type="number"
@@ -99,10 +102,10 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
             placeholder="Full-clean interval (days)"
             required
             defaultValue={schedule?.fullCleaningIntervalDays}
-            className="rounded border border-slate-300 px-2 py-1"
+            className="rounded border border-neutral-300 px-2 py-1"
           />
           <div>
-            <label htmlFor="next-routine-due" className="block text-xs text-slate-500">
+            <label htmlFor="next-routine-due" className="block text-xs text-neutral-500">
               Next routine due
             </label>
             <input
@@ -111,11 +114,11 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
               type="date"
               required
               defaultValue={schedule?.nextRoutineDueDate.slice(0, 10)}
-              className="w-full rounded border border-slate-300 px-2 py-1"
+              className="w-full rounded border border-neutral-300 px-2 py-1"
             />
           </div>
           <div>
-            <label htmlFor="next-full-due" className="block text-xs text-slate-500">
+            <label htmlFor="next-full-due" className="block text-xs text-neutral-500">
               Next full clean due
             </label>
             <input
@@ -124,34 +127,34 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
               type="date"
               required
               defaultValue={schedule?.nextFullDueDate.slice(0, 10)}
-              className="w-full rounded border border-slate-300 px-2 py-1"
+              className="w-full rounded border border-neutral-300 px-2 py-1"
             />
           </div>
-          <button type="submit" disabled={scheduleMutation.isPending} className="col-span-2 rounded bg-slate-900 px-3 py-1.5 text-white disabled:opacity-50">
+          <Button type="submit" variant="primary" isLoading={scheduleMutation.isPending} className="col-span-2">
             {schedule ? 'Update schedule' : 'Create schedule'}
-          </button>
+          </Button>
         </form>
       </div>
 
-      <div className="rounded border border-slate-200 p-3">
-        <h3 className="text-xs font-semibold uppercase text-slate-500">Cleaning log</h3>
+      <div className="rounded border border-neutral-200 p-3">
+        <h3 className="text-xs font-semibold uppercase text-neutral-500">Cleaning log</h3>
         {!entries || entries.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-500">No cleaning entries yet — logged from the QR scan view.</p>
+          <p className="mt-1 text-sm text-neutral-500">No cleaning entries yet — logged from the QR scan view.</p>
         ) : (
           <ul className="mt-2 space-y-2 text-sm">
             {entries.map((entry) => (
-              <li key={entry.id} className="rounded border border-slate-200 p-2">
-                <p className={entry.entryType === 'amendment' ? 'italic text-slate-700' : 'text-slate-800'}>
+              <li key={entry.id} className="rounded border border-neutral-200 p-2">
+                <p className={entry.entryType === 'amendment' ? 'italic text-neutral-700' : 'text-neutral-800'}>
                   <span className="font-medium">
                     {entry.entryType === 'amendment' ? 'Correction' : entry.cleaningType === 'full' ? 'Full clean' : 'Routine clean'}
                   </span>
                   {' — '}
                   {entry.performedByUserFullName} ({entry.occurredAt.slice(0, 16).replace('T', ' ')})
                 </p>
-                {entry.remarks && <p className="text-xs text-slate-500">{entry.remarks}</p>}
-                {entry.amendsEntryId && <p className="text-xs text-slate-400">Corrects entry {entry.amendsEntryId}</p>}
+                {entry.remarks && <p className="text-xs text-neutral-500">{entry.remarks}</p>}
+                {entry.amendsEntryId && <p className="text-xs text-neutral-400">Corrects entry {entry.amendsEntryId}</p>}
                 {entry.entryType !== 'amendment' && (
-                  <button type="button" onClick={() => setAmendingEntryId(entry.id)} className="mt-1 text-xs text-slate-500 underline">
+                  <button type="button" onClick={() => setAmendingEntryId(entry.id)} className="mt-1 text-xs text-neutral-500 hover:underline">
                     Correct this entry
                   </button>
                 )}
@@ -162,38 +165,31 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
       </div>
 
       {amendingEntryId && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 flex items-center justify-center bg-black/40">
+        <Modal title="Correct this entry" description="The original entry is never edited — this logs a new correction note alongside it." onClose={() => setAmendingEntryId(null)}>
           <form
             onSubmit={(event) => {
               event.preventDefault();
               amendMutation.mutate(amendmentNote);
             }}
-            className="w-full max-w-sm space-y-3 rounded-lg bg-white p-6 shadow-lg"
+            className="space-y-3"
           >
-            <h2 className="text-base font-semibold text-slate-900">Correct this entry</h2>
-            <p className="text-xs text-slate-500">The original entry is never edited — this logs a new correction note alongside it.</p>
-            <textarea
+            <Textarea
               value={amendmentNote}
               onChange={(event) => setAmendmentNote(event.target.value)}
               required
               rows={3}
               placeholder="What was wrong, and what is the correction?"
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
             />
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setAmendingEntryId(null)} className="rounded border border-slate-300 px-3 py-1.5 text-sm">
+              <Button type="button" variant="secondary" onClick={() => setAmendingEntryId(null)}>
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={amendMutation.isPending || !amendmentNote.trim()}
-                className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
-              >
+              </Button>
+              <Button type="submit" variant="primary" disabled={!amendmentNote.trim()} isLoading={amendMutation.isPending}>
                 Log correction
-              </button>
+              </Button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
     </section>
   );

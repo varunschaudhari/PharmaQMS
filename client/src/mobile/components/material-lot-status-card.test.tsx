@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '../../components/ui/toast';
 import { MaterialLotStatusCard } from './material-lot-status-card';
 
 const { fetchMaterialLotScanView, dispositionMaterialLotStatus } = vi.hoisted(() => ({
@@ -20,7 +21,9 @@ function renderCard() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MaterialLotStatusCard lotId="lot-1" />
+      <ToastProvider>
+        <MaterialLotStatusCard lotId="lot-1" />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

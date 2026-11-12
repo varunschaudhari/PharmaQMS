@@ -1,9 +1,18 @@
 import type { DocumentType } from '@pharmaqms/shared';
 import { useQuery } from '@tanstack/react-query';
+import { FileText } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { StatusBadge } from '../../../components/ui/badge';
+import { ButtonLink } from '../../../components/ui/button';
+import { EmptyState } from '../../../components/ui/empty-state';
 import { ExportAuditButton } from '../../../components/ui/export-audit-button';
+import { Input, Select } from '../../../components/ui/form-controls';
+import { PageHeader } from '../../../components/ui/page-header';
+import { SkeletonRow } from '../../../components/ui/skeleton';
+import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchDocuments } from '../../../lib/documents-api';
+import { DOCUMENT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   sop: 'SOP',
@@ -11,15 +20,6 @@ const DOC_TYPE_LABELS: Record<string, string> = {
   protocol: 'Protocol',
   format: 'Format',
   policy: 'Policy',
-};
-
-const STATUS_STYLES: Record<string, string> = {
-  effective: 'bg-emerald-100 text-emerald-700',
-  under_revision: 'bg-amber-100 text-amber-700',
-  under_review: 'bg-sky-100 text-sky-700',
-  under_approval: 'bg-sky-100 text-sky-700',
-  draft: 'bg-slate-200 text-slate-600',
-  obsolete: 'bg-red-100 text-red-700',
 };
 
 // DOC-1/DOC-7: document register with filters; obsolete documents excluded unless requested.
@@ -39,31 +39,35 @@ export function DocumentsPage() {
       }),
   });
 
+  const documents = data?.data ?? [];
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-slate-900">Documents</h1>
-        <div className="flex items-center gap-3">
-          <ExportAuditButton entityType="Document" label="Export audit history (CSV)" />
-          <Link to="/documents/new" className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
-            New document
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="Documents"
+        actions={
+          <>
+            <ExportAuditButton entityType="Document" label="Export audit history (CSV)" />
+            <ButtonLink to="/documents/new" variant="primary" size="sm">
+              New document
+            </ButtonLink>
+          </>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-3">
-        <input
+        <Input
           aria-label="Search documents"
           placeholder="Search number or title…"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="w-64 rounded border border-slate-300 px-3 py-1.5 text-sm"
+          className="w-64"
         />
-        <select
+        <Select
           aria-label="Filter by type"
           value={docType}
           onChange={(event) => setDocType(event.target.value as DocumentType | '')}
-          className="rounded border border-slate-300 px-3 py-1.5 text-sm"
+          className="w-auto"
         >
           <option value="">All types</option>
           {Object.entries(DOC_TYPE_LABELS).map(([value, label]) => (
@@ -71,8 +75,8 @@ export function DocumentsPage() {
               {label}
             </option>
           ))}
-        </select>
-        <label className="flex items-center gap-2 text-sm text-slate-600">
+        </Select>
+        <label className="flex items-center gap-2 text-sm text-neutral-600">
           <input
             type="checkbox"
             checked={includeObsolete}
@@ -82,41 +86,44 @@ export function DocumentsPage() {
         </label>
       </div>
 
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
+      {documents.length === 0 && !isLoading ? (
+        <EmptyState icon={FileText} title="No documents found." description="Try adjusting your search or filters." />
       ) : (
-        <table className="w-full text-left text-sm">
+        <Table>
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">Number</th>
-              <th className="py-1 pr-4 font-medium">Title</th>
-              <th className="py-1 pr-4 font-medium">Type</th>
-              <th className="py-1 pr-4 font-medium">Status</th>
-              <th className="py-1 pr-4 font-medium">Effective</th>
-              <th className="py-1 pr-4 font-medium">Next review</th>
+            <tr>
+              <Th>Number</Th>
+              <Th>Title</Th>
+              <Th>Type</Th>
+              <Th>Status</Th>
+              <Th>Effective</Th>
+              <Th>Next review</Th>
             </tr>
           </thead>
           <tbody>
-            {(data?.data ?? []).map((document) => (
-              <tr key={document.id} className="border-b border-slate-100">
-                <td className="py-2 pr-4 font-medium">
-                  <Link to={`/documents/${document.id}`} className="underline">
-                    {document.docNumber}
-                  </Link>
-                </td>
-                <td className="py-2 pr-4">{document.title}</td>
-                <td className="py-2 pr-4">{DOC_TYPE_LABELS[document.docType]}</td>
-                <td className="py-2 pr-4">
-                  <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[document.status] ?? ''}`}>
-                    {document.status.replace('_', ' ')}
-                  </span>
-                </td>
-                <td className="py-2 pr-4">{document.effectiveVersion?.versionLabel ?? '—'}</td>
-                <td className="py-2 pr-4">{document.nextReviewDate ? document.nextReviewDate.slice(0, 10) : '—'}</td>
-              </tr>
-            ))}
+            {isLoading
+              ? Array.from({ length: 5 }, (_, index) => <SkeletonRow key={index} columns={6} />)
+              : documents.map((document) => {
+                  const { tone, label } = toneFor(DOCUMENT_STATUS_TONE, document.status);
+                  return (
+                    <Tr key={document.id}>
+                      <Td className="font-medium">
+                        <Link to={`/documents/${document.id}`} className="text-brand-700 hover:underline">
+                          {document.docNumber}
+                        </Link>
+                      </Td>
+                      <Td>{document.title}</Td>
+                      <Td>{DOC_TYPE_LABELS[document.docType]}</Td>
+                      <Td>
+                        <StatusBadge tone={tone} label={label} />
+                      </Td>
+                      <Td>{document.effectiveVersion?.versionLabel ?? '—'}</Td>
+                      <Td>{document.nextReviewDate ? document.nextReviewDate.slice(0, 10) : '—'}</Td>
+                    </Tr>
+                  );
+                })}
           </tbody>
-        </table>
+        </Table>
       )}
     </div>
   );

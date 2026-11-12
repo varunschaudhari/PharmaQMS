@@ -1,0 +1,38 @@
+import { clsx } from 'clsx';
+import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+
+const CONTROL_BASE =
+  'block w-full rounded border px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500';
+
+function controlClassName(invalid: boolean | undefined, className: string | undefined): string {
+  return clsx(CONTROL_BASE, invalid ? 'border-danger-400' : 'border-neutral-300', className);
+}
+
+// Replaces the `mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm` input className
+// retyped in essentially every form field across the app. Presentational only — every existing
+// form is uncontrolled (`new FormData(event.currentTarget)`), so these stay plain, ref-forwarding
+// wrappers rather than pulling in a form library.
+export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+  invalid?: boolean;
+}
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ invalid, className, ...rest }, ref) {
+  return <input ref={ref} className={controlClassName(invalid, className)} {...rest} />;
+});
+
+export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  invalid?: boolean;
+}
+export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select({ invalid, className, children, ...rest }, ref) {
+  return (
+    <select ref={ref} className={controlClassName(invalid, className)} {...rest}>
+      {children}
+    </select>
+  );
+});
+
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  invalid?: boolean;
+}
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ invalid, className, ...rest }, ref) {
+  return <textarea ref={ref} className={controlClassName(invalid, className)} {...rest} />;
+});

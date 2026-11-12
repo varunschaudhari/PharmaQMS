@@ -42,7 +42,9 @@ export function employeeRecordHtml(userFullName: string, assignments: TrainingAs
       table { width: 100%; border-collapse: collapse; margin-top: 8mm; }
       th, td { text-align: left; padding: 2mm 3mm; border-bottom: 0.2mm solid #cbd5e1; }
       th { background: #f1f5f9; }
-      @page { size: A4; margin: 0; }
+      /* Reserves space for the shared letterhead header/footer (pdf-letterhead.ts) — Chromium's
+         print engine honors this CSS margin over Puppeteer's own JS-level margin option. */
+      @page { size: A4; margin: 18mm 0 12mm 0; }
     </style></head><body>
       <h1>Training Record — ${escapeHtml(userFullName)}</h1>
       <p class="meta">Generated ${new Date().toISOString().slice(0, 10)} — TRN-4 per-employee training record (SPEC.md §7.2)</p>

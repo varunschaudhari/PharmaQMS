@@ -27,6 +27,11 @@ RUN npm run build -w @pharmaqms/shared && npm run build -w server
 
 FROM base AS runtime
 ENV NODE_ENV=production
+# `npm ci` in the deps stage triggers puppeteer's postinstall Chrome download into
+# /root/.cache/puppeteer — that path is outside /app, so it's easy to leave behind when only
+# node_modules gets copied into this fresh stage. Without this, PdfRenderService fails at runtime
+# with "Could not find Chrome" the first time any PDF (QR label, history report) is generated.
+COPY --from=deps /root/.cache/puppeteer /root/.cache/puppeteer
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/packages/shared/dist ./packages/shared/dist
 COPY --from=build /app/packages/shared/package.json ./packages/shared/package.json

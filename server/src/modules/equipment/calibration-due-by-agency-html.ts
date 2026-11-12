@@ -54,7 +54,9 @@ export function calibrationDueByAgencyHtml(entries: CalibrationDueByAgencyEntryD
       th, td { text-align: left; padding: 1.5mm 2.5mm; border-bottom: 0.2mm solid #cbd5e1; }
       th { background: #f1f5f9; }
       .warn { color: #b45309; font-weight: 600; } .bad { color: #dc2626; font-weight: 600; }
-      @page { size: A4; margin: 0; }
+      /* Reserves space for the shared letterhead header/footer (pdf-letterhead.ts) — Chromium's
+         print engine honors this CSS margin over Puppeteer's own JS-level margin option. */
+      @page { size: A4; margin: 18mm 0 12mm 0; }
     </style></head><body>
       <h1>Calibration Due — By External Agency</h1>
       <p class="meta">Generated ${new Date().toISOString().slice(0, 10)} — EQP-11 (SPEC.md §7.3).</p>

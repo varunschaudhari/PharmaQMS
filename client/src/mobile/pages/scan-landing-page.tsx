@@ -50,24 +50,24 @@ export function ScanLandingPage() {
 function VersionCheckCard({ check, isAuthenticated }: { check: DocVersionCheckData; isAuthenticated: boolean }) {
   const isCurrent = check.status === 'current';
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-neutral-50">
       <main className="mx-auto w-full max-w-md p-4">
         <div
           className={`rounded-lg border-2 p-6 text-center shadow-sm ${
-            isCurrent ? 'border-emerald-500 bg-emerald-50' : 'border-red-500 bg-red-50'
+            isCurrent ? 'border-success-500 bg-success-50' : 'border-danger-500 bg-danger-50'
           }`}
         >
-          <p className={`text-4xl font-bold ${isCurrent ? 'text-emerald-600' : 'text-red-600'}`}>
+          <p className={`text-4xl font-bold ${isCurrent ? 'text-success-600' : 'text-danger-600'}`}>
             {isCurrent ? '✔ CURRENT' : '✘ OBSOLETE'}
           </p>
-          <p className="mt-3 text-sm font-medium text-slate-900">{check.docNumber}</p>
+          <p className="mt-3 text-sm font-medium text-neutral-900">{check.docNumber}</p>
           {isCurrent ? (
-            <p className="mt-1 text-sm text-slate-700">
+            <p className="mt-1 text-sm text-neutral-700">
               v{check.scannedVersion}
               {check.scannedEffectiveDate ? ` — effective ${check.scannedEffectiveDate.slice(0, 10)}` : ''}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-slate-700">
+            <p className="mt-1 text-sm text-neutral-700">
               This printed copy is v{check.scannedVersion}.
               {check.currentVersion
                 ? ` The current version is v${check.currentVersion} — destroy this copy and reprint.`
@@ -77,13 +77,13 @@ function VersionCheckCard({ check, isAuthenticated }: { check: DocVersionCheckDa
         </div>
         <div className="mt-4 text-center">
           {isAuthenticated ? (
-            <Link to={`/documents/${check.documentId}`} className="text-sm text-slate-600 underline">
+            <Link to={`/documents/${check.documentId}`} className="text-sm text-neutral-600 hover:underline">
               Open the document
             </Link>
           ) : (
             <Link
               to={`/login?redirect=${encodeURIComponent(`/documents/${check.documentId}`)}`}
-              className="text-sm text-slate-600 underline"
+              className="text-sm text-neutral-600 hover:underline"
             >
               Log in to open the document
             </Link>
@@ -103,15 +103,15 @@ function ResolvedEntity({ code }: { code: string }) {
   });
 
   if (isLoading) {
-    return <p className="text-sm text-slate-500">Resolving code…</p>;
+    return <p className="text-sm text-neutral-500">Resolving code…</p>;
   }
   if (error || !data) {
     return (
-      <div className="rounded border border-red-200 bg-red-50 p-4">
-        <p className="text-sm font-medium text-red-700">
+      <div className="rounded border border-danger-200 bg-danger-50 p-4">
+        <p className="text-sm font-medium text-danger-700">
           {extractErrorMessage(error) ?? 'This code could not be resolved.'}
         </p>
-        <p className="mt-1 text-xs text-red-600">Check that you are logged into the right site, or contact QA.</p>
+        <p className="mt-1 text-xs text-danger-600">Check that you are logged into the right site, or contact QA.</p>
       </div>
     );
   }
@@ -133,11 +133,11 @@ function ResolvedEntity({ code }: { code: string }) {
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-xs uppercase tracking-wide text-slate-400">{data.entityType}</p>
-      <h1 className="mt-1 text-lg font-semibold text-slate-900">{data.entityCode}</h1>
-      <p className="text-sm text-slate-600">{data.entityName}</p>
-      <p className="mt-4 rounded bg-slate-100 px-3 py-2 text-xs text-slate-500">
+    <div className="rounded-lg border border-neutral-200 bg-surface p-4 shadow-sm">
+      <p className="text-xs uppercase tracking-wide text-neutral-400">{data.entityType}</p>
+      <h1 className="mt-1 text-lg font-semibold text-neutral-900">{data.entityCode}</h1>
+      <p className="text-sm text-neutral-600">{data.entityName}</p>
+      <p className="mt-4 rounded bg-neutral-100 px-3 py-2 text-xs text-neutral-500">
         The {data.entityType} mobile view arrives with its module in Phase 1.
       </p>
     </div>

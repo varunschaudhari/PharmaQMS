@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import { FileText } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EmptyState } from '../../../components/ui/empty-state';
+import { Input, Select } from '../../../components/ui/form-controls';
+import { PageHeader } from '../../../components/ui/page-header';
+import { SkeletonRow } from '../../../components/ui/skeleton';
+import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchCalibrationAgencies, fetchCalibrationCertificateRegistry, openCalibrationRecordCertificate } from '../../../lib/calibration-agency-api';
 
 // EQP-11 (e): certificate registry — every uploaded calibration certificate, filterable by
@@ -15,59 +21,60 @@ export function CalibrationCertificateRegistryPage() {
     queryKey: ['calibration-certificate-registry', agencyId, fromDate, toDate],
     queryFn: () => fetchCalibrationCertificateRegistry({ agencyId: agencyId || undefined, fromDate: fromDate || undefined, toDate: toDate || undefined }),
   });
+  const rows = entries ?? [];
 
   return (
     <div className="space-y-6">
-      <h1 className="text-lg font-semibold text-slate-900">Calibration certificate registry</h1>
+      <PageHeader title="Calibration certificate registry" />
 
       <div className="flex flex-wrap items-center gap-3">
-        <select aria-label="Filter by agency" value={agencyId} onChange={(event) => setAgencyId(event.target.value)} className="rounded border border-slate-300 px-3 py-1.5 text-sm">
+        <Select aria-label="Filter by agency" value={agencyId} onChange={(event) => setAgencyId(event.target.value)} className="w-auto">
           <option value="">All agencies</option>
           {(agencies ?? []).map((agency) => (
             <option key={agency.id} value={agency.id}>
               {agency.name}
             </option>
           ))}
-        </select>
-        <input aria-label="From date" type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} className="rounded border border-slate-300 px-3 py-1.5 text-sm" />
-        <input aria-label="To date" type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} className="rounded border border-slate-300 px-3 py-1.5 text-sm" />
+        </Select>
+        <Input aria-label="From date" type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} className="w-auto" />
+        <Input aria-label="To date" type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} className="w-auto" />
       </div>
 
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
-      ) : (entries ?? []).length === 0 ? (
-        <p className="text-sm text-slate-500">No calibration certificates match these filters.</p>
+      {!isLoading && rows.length === 0 ? (
+        <EmptyState icon={FileText} title="No calibration certificates match these filters." />
       ) : (
-        <table className="w-full text-left text-sm">
+        <Table>
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">Equipment</th>
-              <th className="py-1 pr-4 font-medium">Agency</th>
-              <th className="py-1 pr-4 font-medium">Performed</th>
-              <th className="py-1 pr-4 font-medium">Result</th>
-              <th className="py-1 pr-4 font-medium">Certificate</th>
+            <tr>
+              <Th>Equipment</Th>
+              <Th>Agency</Th>
+              <Th>Performed</Th>
+              <Th>Result</Th>
+              <Th>Certificate</Th>
             </tr>
           </thead>
           <tbody>
-            {(entries ?? []).map((entry) => (
-              <tr key={entry.recordId} className="border-b border-slate-100">
-                <td className="py-2 pr-4">
-                  <Link to={`/equipment/${entry.equipmentId}`} className="underline">
-                    {entry.equipmentCode} — {entry.equipmentName}
-                  </Link>
-                </td>
-                <td className="py-2 pr-4">{entry.agencyName ?? '—'}</td>
-                <td className="py-2 pr-4">{entry.performedDate.slice(0, 10)}</td>
-                <td className={entry.result === 'fail' ? 'py-2 pr-4 font-semibold text-red-600' : 'py-2 pr-4 text-emerald-700'}>{entry.result.toUpperCase()}</td>
-                <td className="py-2 pr-4">
-                  <button type="button" onClick={() => void openCalibrationRecordCertificate(entry.equipmentId, entry.recordId)} className="text-slate-600 underline">
-                    {entry.certificateFileName}
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {isLoading
+              ? Array.from({ length: 4 }, (_, index) => <SkeletonRow key={index} columns={5} />)
+              : rows.map((entry) => (
+                  <Tr key={entry.recordId}>
+                    <Td>
+                      <Link to={`/equipment/${entry.equipmentId}`} className="text-brand-700 hover:underline">
+                        {entry.equipmentCode} — {entry.equipmentName}
+                      </Link>
+                    </Td>
+                    <Td>{entry.agencyName ?? '—'}</Td>
+                    <Td>{entry.performedDate.slice(0, 10)}</Td>
+                    <Td className={entry.result === 'fail' ? 'font-semibold text-danger-600' : 'text-success-700'}>{entry.result.toUpperCase()}</Td>
+                    <Td>
+                      <button type="button" onClick={() => void openCalibrationRecordCertificate(entry.equipmentId, entry.recordId)} className="text-neutral-600 hover:underline">
+                        {entry.certificateFileName}
+                      </button>
+                    </Td>
+                  </Tr>
+                ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </div>
   );

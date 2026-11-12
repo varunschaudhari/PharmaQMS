@@ -1,46 +1,56 @@
 import { useQuery } from '@tanstack/react-query';
+import { GraduationCap } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { EmptyState } from '../../../components/ui/empty-state';
+import { PageHeader } from '../../../components/ui/page-header';
+import { SkeletonRow } from '../../../components/ui/skeleton';
+import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchOverdueTraining } from '../../../lib/training-api';
+import { formatDueRelative } from '../../../lib/relative-time';
 
 // TRN-5: overdue tracking — QA dashboard widget.
 export function TrainingOverduePage() {
   const { data: overdue, isLoading } = useQuery({ queryKey: ['training-overdue'], queryFn: fetchOverdueTraining });
+  const rows = overdue ?? [];
 
   return (
     <div className="space-y-6">
-      <h1 className="text-lg font-semibold text-slate-900">Overdue training</h1>
+      <PageHeader title="Overdue training" />
 
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
-      ) : (overdue ?? []).length === 0 ? (
-        <p className="text-sm text-slate-500">No overdue training.</p>
+      {!isLoading && rows.length === 0 ? (
+        <EmptyState icon={GraduationCap} title="No overdue training." />
       ) : (
-        <table className="w-full text-left text-sm">
+        <Table>
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">Employee</th>
-              <th className="py-1 pr-4 font-medium">Document</th>
-              <th className="py-1 pr-4 font-medium">Version</th>
-              <th className="py-1 pr-4 font-medium">Due date</th>
+            <tr>
+              <Th>Employee</Th>
+              <Th>Document</Th>
+              <Th>Version</Th>
+              <Th>Due date</Th>
             </tr>
           </thead>
           <tbody>
-            {(overdue ?? []).map((assignment) => (
-              <tr key={assignment.id} className="border-b border-slate-100">
-                <td className="py-2 pr-4">
-                  <Link to={`/training/employees/${assignment.userId}`} className="underline">
-                    {assignment.userFullName}
-                  </Link>
-                </td>
-                <td className="py-2 pr-4">
-                  {assignment.docNumber} — {assignment.documentTitle}
-                </td>
-                <td className="py-2 pr-4">{assignment.versionLabel}</td>
-                <td className="py-2 pr-4 font-semibold text-red-600">{assignment.dueDate?.slice(0, 10)}</td>
-              </tr>
-            ))}
+            {isLoading
+              ? Array.from({ length: 4 }, (_, index) => <SkeletonRow key={index} columns={4} />)
+              : rows.map((assignment) => (
+                  <Tr key={assignment.id}>
+                    <Td>
+                      <Link to={`/training/employees/${assignment.userId}`} className="text-brand-700 hover:underline">
+                        {assignment.userFullName}
+                      </Link>
+                    </Td>
+                    <Td>
+                      {assignment.docNumber} — {assignment.documentTitle}
+                    </Td>
+                    <Td>{assignment.versionLabel}</Td>
+                    <Td className="font-semibold text-danger-600">
+                      {assignment.dueDate?.slice(0, 10)}
+                      {assignment.dueDate && <span className="font-normal text-neutral-400"> ({formatDueRelative(assignment.dueDate)})</span>}
+                    </Td>
+                  </Tr>
+                ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </div>
   );

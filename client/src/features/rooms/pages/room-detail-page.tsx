@@ -1,16 +1,16 @@
 import { ROOM_STATUS_TRANSITIONS, RoomStatus } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { Button, ButtonLink } from '../../../components/ui/button';
+import { Card, CardHeader } from '../../../components/ui/card';
+import { Textarea } from '../../../components/ui/form-controls';
 import { HistoryTab } from '../../../components/ui/history-tab';
+import { PageHeader } from '../../../components/ui/page-header';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { downloadRoomLabel, fetchRoom, transitionRoomStatus } from '../../../lib/room-api';
+import { ROOM_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { RoomCleaningPanel } from '../components/room-cleaning-panel';
-
-const STATUS_LABELS: Record<string, string> = {
-  active: 'Active',
-  retired: 'Retired',
-};
 
 const CLASSIFICATION_LABELS: Record<string, string> = {
   general: 'General',
@@ -42,81 +42,85 @@ export function RoomDetailPage() {
   });
 
   if (isLoading || !room) {
-    return <p className="text-sm text-slate-500">Loading…</p>;
+    return <p className="text-sm text-neutral-500">Loading…</p>;
   }
 
   const allowedTransitions = ROOM_STATUS_TRANSITIONS[room.status] ?? [];
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-400">
-            {room.roomCode} — {STATUS_LABELS[room.status]}
-          </p>
-          <h1 className="text-lg font-semibold text-slate-900">{room.name}</h1>
-          <p className="text-sm text-slate-600">
+      <PageHeader
+        backTo={{ to: '/rooms', label: 'Rooms / Areas' }}
+        eyebrow={`${room.roomCode} — ${toneFor(ROOM_STATUS_TONE, room.status).label}`}
+        title={room.name}
+        description={
+          <>
             {room.block ? `${room.block} — ` : ''}
             {CLASSIFICATION_LABELS[room.classification] ?? room.classification}
-          </p>
-        </div>
-        {room.qr && (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => void downloadRoomLabel(room.qr!.code, 'single')}
-              className="rounded border border-slate-300 px-3 py-1.5 text-sm"
-            >
-              Single label PDF
-            </button>
-            <button
-              type="button"
-              onClick={() => void downloadRoomLabel(room.qr!.code, 'a4')}
-              className="rounded border border-slate-300 px-3 py-1.5 text-sm"
-            >
-              A4 sheet PDF
-            </button>
-            <Link to={`/s/${room.qr.code}`} className="rounded border border-slate-300 px-3 py-1.5 text-sm">
-              Open mobile view
-            </Link>
-          </div>
-        )}
-      </div>
+          </>
+        }
+        actions={
+          room.qr && (
+            <>
+              <Button type="button" variant="secondary" onClick={() => void downloadRoomLabel(room.qr!.code, 'single')}>
+                Single label PDF
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => void downloadRoomLabel(room.qr!.code, 'a4')}>
+                A4 sheet PDF
+              </Button>
+              <ButtonLink to={`/s/${room.qr.code}`} variant="secondary">
+                Open mobile view
+              </ButtonLink>
+            </>
+          )
+        }
+      />
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {allowedTransitions.length > 0 && (
-        <section className="rounded border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-semibold text-slate-900">Change status</h2>
-          <textarea
+        <Card>
+          <CardHeader title="Change status" />
+          <Textarea
             aria-label="Reason for status change"
             placeholder="Reason (optional)…"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             rows={2}
-            className="mt-2 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            className="mt-2"
           />
           <div className="mt-2 flex gap-2">
-            {allowedTransitions.map((status) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => transitionMutation.mutate(status)}
-                disabled={transitionMutation.isPending}
-                className="rounded border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50"
-              >
-                {STATUS_LABELS[status]}
-              </button>
-            ))}
+            {allowedTransitions.map((status) => {
+              // Iron Rule 3: Retired is terminal — no un-retiring, a room brought back into
+              // service is a new record. A native confirm() adds a deliberate extra click of
+              // friction before this irreversible transition.
+              const isTerminal = status === RoomStatus.RETIRED;
+              return (
+                <Button
+                  key={status}
+                  type="button"
+                  variant={isTerminal ? 'danger' : 'secondary'}
+                  onClick={() => {
+                    if (isTerminal && !window.confirm('Retire this room? This cannot be undone — a room brought back into service must be entered as a new record.')) {
+                      return;
+                    }
+                    transitionMutation.mutate(status);
+                  }}
+                  disabled={transitionMutation.isPending}
+                >
+                  {toneFor(ROOM_STATUS_TONE, status).label}
+                </Button>
+              );
+            })}
           </div>
-        </section>
+        </Card>
       )}
 
       <RoomCleaningPanel roomId={room.id} />
 
-      <section className="rounded border border-slate-200 bg-white p-4">
+      <Card>
         <HistoryTab entityType="Room" entityId={room.id} />
-      </section>
+      </Card>
     </div>
   );
 }

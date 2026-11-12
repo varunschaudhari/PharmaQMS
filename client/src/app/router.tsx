@@ -1,415 +1,436 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { DepartmentsPage } from '../features/admin/pages/departments-page';
-import { NumberingSchemesPage } from '../features/admin/pages/numbering-schemes-page';
-import { TenantsPage } from '../features/admin/pages/tenants-page';
-import { UsersPage } from '../features/admin/pages/users-page';
+import { Skeleton } from '../components/ui/skeleton';
 import { LoginPage } from '../features/auth/pages/login-page';
 import { QaHomePage } from '../features/dashboard/pages/qa-home-page';
-import { PendingTasksPage } from '../features/workflow/pages/pending-tasks-page';
-import { WorkflowInstancePage } from '../features/workflow/pages/workflow-instance-page';
-import { DocumentCreatePage } from '../features/documents/pages/document-create-page';
-import { DocumentDetailPage } from '../features/documents/pages/document-detail-page';
-import { DocumentNewVersionPage } from '../features/documents/pages/document-new-version-page';
-import { DocumentsPage } from '../features/documents/pages/documents-page';
-import { ReviewDuePage } from '../features/documents/pages/review-due-page';
-import { CalibrationAgenciesListPage } from '../features/equipment/pages/calibration-agencies-list-page';
-import { CalibrationAgencyCreatePage } from '../features/equipment/pages/calibration-agency-create-page';
-import { CalibrationAgencyDetailPage } from '../features/equipment/pages/calibration-agency-detail-page';
-import { CalibrationCertificateRegistryPage } from '../features/equipment/pages/calibration-certificate-registry-page';
-import { CalibrationDueByAgencyPage } from '../features/equipment/pages/calibration-due-by-agency-page';
-import { CalibrationDuePage } from '../features/equipment/pages/calibration-due-page';
-import { EquipmentCreatePage } from '../features/equipment/pages/equipment-create-page';
-import { EquipmentDetailPage } from '../features/equipment/pages/equipment-detail-page';
-import { EquipmentListPage } from '../features/equipment/pages/equipment-list-page';
-import { MaintenanceQueuePage } from '../features/equipment/pages/maintenance-queue-page';
-import { PmQueuePage } from '../features/equipment/pages/pm-queue-page';
-import { MaterialLotCreatePage } from '../features/materials/pages/material-lot-create-page';
-import { MaterialLotDetailPage } from '../features/materials/pages/material-lot-detail-page';
-import { MaterialLotsListPage } from '../features/materials/pages/material-lots-list-page';
-import { RoomCleaningDuePage } from '../features/rooms/pages/room-cleaning-due-page';
-import { RoomCreatePage } from '../features/rooms/pages/room-create-page';
-import { RoomDetailPage } from '../features/rooms/pages/room-detail-page';
-import { RoomsListPage } from '../features/rooms/pages/rooms-list-page';
-import { TestRecordDetailPage } from '../features/test-records/pages/test-record-detail-page';
-import { TestRecordsPage } from '../features/test-records/pages/test-records-page';
-import { EmployeeRecordPage } from '../features/training/pages/employee-record-page';
-import { MyTrainingsPage } from '../features/training/pages/my-trainings-page';
-import { TrainingMatrixPage } from '../features/training/pages/training-matrix-page';
-import { TrainingOverduePage } from '../features/training/pages/training-overdue-page';
 import { ScanLandingPage } from '../mobile/pages/scan-landing-page';
 import { DesktopShell } from './desktop-shell';
 import { PlatformAdminRoute } from './platform-admin-route';
 import { ProtectedRoute } from './protected-route';
 
+// `React.lazy` needs a component wrapped as a default export — every page here is a named
+// export, so each gets a one-line `.then()` adapter. LoginPage/QaHomePage stay static/eager
+// (the two screens seen immediately after loading the app or signing in — no extra network
+// round trip before first paint) along with DesktopShell/ScanLandingPage's ProtectedRoute
+// wrappers, which aren't real "pages." Everything else is a secondary screen, fine to fetch on
+// first visit.
+const DepartmentsPage = lazy(() => import('../features/admin/pages/departments-page').then((m) => ({ default: m.DepartmentsPage })));
+const NumberingSchemesPage = lazy(() => import('../features/admin/pages/numbering-schemes-page').then((m) => ({ default: m.NumberingSchemesPage })));
+const TenantsPage = lazy(() => import('../features/admin/pages/tenants-page').then((m) => ({ default: m.TenantsPage })));
+const UsersPage = lazy(() => import('../features/admin/pages/users-page').then((m) => ({ default: m.UsersPage })));
+const PendingTasksPage = lazy(() => import('../features/workflow/pages/pending-tasks-page').then((m) => ({ default: m.PendingTasksPage })));
+const WorkflowInstancePage = lazy(() => import('../features/workflow/pages/workflow-instance-page').then((m) => ({ default: m.WorkflowInstancePage })));
+const DocumentCreatePage = lazy(() => import('../features/documents/pages/document-create-page').then((m) => ({ default: m.DocumentCreatePage })));
+const DocumentDetailPage = lazy(() => import('../features/documents/pages/document-detail-page').then((m) => ({ default: m.DocumentDetailPage })));
+const DocumentNewVersionPage = lazy(() => import('../features/documents/pages/document-new-version-page').then((m) => ({ default: m.DocumentNewVersionPage })));
+const DocumentsPage = lazy(() => import('../features/documents/pages/documents-page').then((m) => ({ default: m.DocumentsPage })));
+const ReviewDuePage = lazy(() => import('../features/documents/pages/review-due-page').then((m) => ({ default: m.ReviewDuePage })));
+const CalibrationAgenciesListPage = lazy(() => import('../features/equipment/pages/calibration-agencies-list-page').then((m) => ({ default: m.CalibrationAgenciesListPage })));
+const CalibrationAgencyCreatePage = lazy(() => import('../features/equipment/pages/calibration-agency-create-page').then((m) => ({ default: m.CalibrationAgencyCreatePage })));
+const CalibrationAgencyDetailPage = lazy(() => import('../features/equipment/pages/calibration-agency-detail-page').then((m) => ({ default: m.CalibrationAgencyDetailPage })));
+const CalibrationCertificateRegistryPage = lazy(() => import('../features/equipment/pages/calibration-certificate-registry-page').then((m) => ({ default: m.CalibrationCertificateRegistryPage })));
+const CalibrationDueByAgencyPage = lazy(() => import('../features/equipment/pages/calibration-due-by-agency-page').then((m) => ({ default: m.CalibrationDueByAgencyPage })));
+const CalibrationDuePage = lazy(() => import('../features/equipment/pages/calibration-due-page').then((m) => ({ default: m.CalibrationDuePage })));
+const EquipmentCreatePage = lazy(() => import('../features/equipment/pages/equipment-create-page').then((m) => ({ default: m.EquipmentCreatePage })));
+const EquipmentDetailPage = lazy(() => import('../features/equipment/pages/equipment-detail-page').then((m) => ({ default: m.EquipmentDetailPage })));
+const EquipmentListPage = lazy(() => import('../features/equipment/pages/equipment-list-page').then((m) => ({ default: m.EquipmentListPage })));
+const MaintenanceQueuePage = lazy(() => import('../features/equipment/pages/maintenance-queue-page').then((m) => ({ default: m.MaintenanceQueuePage })));
+const PmQueuePage = lazy(() => import('../features/equipment/pages/pm-queue-page').then((m) => ({ default: m.PmQueuePage })));
+const MaterialLotCreatePage = lazy(() => import('../features/materials/pages/material-lot-create-page').then((m) => ({ default: m.MaterialLotCreatePage })));
+const MaterialLotDetailPage = lazy(() => import('../features/materials/pages/material-lot-detail-page').then((m) => ({ default: m.MaterialLotDetailPage })));
+const MaterialLotsListPage = lazy(() => import('../features/materials/pages/material-lots-list-page').then((m) => ({ default: m.MaterialLotsListPage })));
+const RoomCleaningDuePage = lazy(() => import('../features/rooms/pages/room-cleaning-due-page').then((m) => ({ default: m.RoomCleaningDuePage })));
+const RoomCreatePage = lazy(() => import('../features/rooms/pages/room-create-page').then((m) => ({ default: m.RoomCreatePage })));
+const RoomDetailPage = lazy(() => import('../features/rooms/pages/room-detail-page').then((m) => ({ default: m.RoomDetailPage })));
+const RoomsListPage = lazy(() => import('../features/rooms/pages/rooms-list-page').then((m) => ({ default: m.RoomsListPage })));
+const TestRecordDetailPage = lazy(() => import('../features/test-records/pages/test-record-detail-page').then((m) => ({ default: m.TestRecordDetailPage })));
+const TestRecordsPage = lazy(() => import('../features/test-records/pages/test-records-page').then((m) => ({ default: m.TestRecordsPage })));
+const EmployeeRecordPage = lazy(() => import('../features/training/pages/employee-record-page').then((m) => ({ default: m.EmployeeRecordPage })));
+const MyTrainingsPage = lazy(() => import('../features/training/pages/my-trainings-page').then((m) => ({ default: m.MyTrainingsPage })));
+const TrainingMatrixPage = lazy(() => import('../features/training/pages/training-matrix-page').then((m) => ({ default: m.TrainingMatrixPage })));
+const TrainingOverduePage = lazy(() => import('../features/training/pages/training-overdue-page').then((m) => ({ default: m.TrainingOverduePage })));
+
+function RouteFallback() {
+  return (
+    <div className="space-y-4 p-6">
+      <Skeleton className="h-6 w-48" />
+      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-32 w-full" />
+    </div>
+  );
+}
+
 export function AppRouter() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      {/* PLT-7: mobile scan landing — no desktop shell; handles its own auth redirect so the
-          scanned target survives login (SPEC.md §7.3 mobile UX). */}
-      <Route path="/s/:code" element={<ScanLandingPage />} />
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <QaHomePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin/departments"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <DepartmentsPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin/users"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <UsersPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin/numbering"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <NumberingSchemesPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin/tenants"
-        element={
-          <ProtectedRoute>
-            <PlatformAdminRoute>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        {/* PLT-7: mobile scan landing — no desktop shell; handles its own auth redirect so the
+            scanned target survives login (SPEC.md §7.3 mobile UX). */}
+        <Route path="/s/:code" element={<ScanLandingPage />} />
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
               <DesktopShell>
-                <TenantsPage />
+                <QaHomePage />
               </DesktopShell>
-            </PlatformAdminRoute>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/documents"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <DocumentsPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/documents/new"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <DocumentCreatePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/documents/review-due"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <ReviewDuePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/documents/:id"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <DocumentDetailPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/documents/:id/new-version"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <DocumentNewVersionPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/training/my-assignments"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <MyTrainingsPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/training/matrix"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <TrainingMatrixPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/training/overdue"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <TrainingOverduePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/training/employees/:userId"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <EmployeeRecordPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/equipment"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <EquipmentListPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/equipment/new"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <EquipmentCreatePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/equipment/calibration/due"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <CalibrationDuePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/equipment/maintenance-tasks"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <MaintenanceQueuePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/equipment/pm-tasks"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <PmQueuePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/equipment/calibration-agencies"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <CalibrationAgenciesListPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/equipment/calibration-agencies/new"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <CalibrationAgencyCreatePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/equipment/calibration-agencies/due"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <CalibrationDueByAgencyPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/equipment/calibration-agencies/certificates"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <CalibrationCertificateRegistryPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/equipment/calibration-agencies/:id"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <CalibrationAgencyDetailPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/equipment/:id"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <EquipmentDetailPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/rooms"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <RoomsListPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/rooms/new"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <RoomCreatePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/rooms/cleaning/due"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <RoomCleaningDuePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/rooms/:id"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <RoomDetailPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/materials"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <MaterialLotsListPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/materials/new"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <MaterialLotCreatePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/materials/:id"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <MaterialLotDetailPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/test-records"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <TestRecordsPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/test-records/:id"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <TestRecordDetailPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/workflow/pending-tasks"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <PendingTasksPage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/workflow/instances/:id"
-        element={
-          <ProtectedRoute>
-            <DesktopShell>
-              <WorkflowInstancePage />
-            </DesktopShell>
-          </ProtectedRoute>
-        }
-      />
-    </Routes>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/departments"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <DepartmentsPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/users"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <UsersPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/numbering"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <NumberingSchemesPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/tenants"
+          element={
+            <ProtectedRoute>
+              <PlatformAdminRoute>
+                <DesktopShell>
+                  <TenantsPage />
+                </DesktopShell>
+              </PlatformAdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/documents"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <DocumentsPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/documents/new"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <DocumentCreatePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/documents/review-due"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <ReviewDuePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/documents/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <DocumentDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/documents/:id/new-version"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <DocumentNewVersionPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/training/my-assignments"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <MyTrainingsPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/training/matrix"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <TrainingMatrixPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/training/overdue"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <TrainingOverduePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/training/employees/:userId"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <EmployeeRecordPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <EquipmentListPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/new"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <EquipmentCreatePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/calibration/due"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <CalibrationDuePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/maintenance-tasks"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <MaintenanceQueuePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/pm-tasks"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <PmQueuePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/calibration-agencies"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <CalibrationAgenciesListPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/calibration-agencies/new"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <CalibrationAgencyCreatePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/calibration-agencies/due"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <CalibrationDueByAgencyPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/calibration-agencies/certificates"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <CalibrationCertificateRegistryPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/calibration-agencies/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <CalibrationAgencyDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <EquipmentDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/rooms"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <RoomsListPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/rooms/new"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <RoomCreatePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/rooms/cleaning/due"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <RoomCleaningDuePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/rooms/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <RoomDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/materials"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <MaterialLotsListPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/materials/new"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <MaterialLotCreatePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/materials/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <MaterialLotDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/test-records"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <TestRecordsPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/test-records/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <TestRecordDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/workflow/pending-tasks"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <PendingTasksPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/workflow/instances/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <WorkflowInstancePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+      </Routes>
+    </Suspense>
   );
 }

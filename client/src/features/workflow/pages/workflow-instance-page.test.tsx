@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '../../../components/ui/toast';
 import { WorkflowInstancePage } from './workflow-instance-page';
 
 const { fetchWorkflowInstance, actOnWorkflowStep } = vi.hoisted(() => ({
@@ -58,11 +59,13 @@ function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/workflow/instances/instance-1']}>
-        <Routes>
-          <Route path="/workflow/instances/:id" element={<WorkflowInstancePage />} />
-        </Routes>
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/workflow/instances/instance-1']}>
+          <Routes>
+            <Route path="/workflow/instances/:id" element={<WorkflowInstancePage />} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

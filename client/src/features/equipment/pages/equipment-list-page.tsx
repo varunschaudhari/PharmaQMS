@@ -1,23 +1,27 @@
-import type { EquipmentStatus } from '@pharmaqms/shared';
+import { EquipmentStatus } from '@pharmaqms/shared';
 import { useQuery } from '@tanstack/react-query';
+import { Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { StatusBadge } from '../../../components/ui/badge';
+import { ButtonLink } from '../../../components/ui/button';
+import { EmptyState } from '../../../components/ui/empty-state';
 import { ExportAuditButton } from '../../../components/ui/export-audit-button';
+import { Input } from '../../../components/ui/form-controls';
+import { PageHeader } from '../../../components/ui/page-header';
+import { SkeletonRow } from '../../../components/ui/skeleton';
+import { Table, Td, Th, Tr } from '../../../components/ui/table';
+import { EQUIPMENT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { fetchEquipmentList } from '../../../lib/equipment-api';
 
-const STATUS_LABELS: Record<string, string> = {
-  active: 'Active',
-  under_maintenance: 'Under Maintenance',
-  under_qualification: 'Under Qualification',
-  retired: 'Retired',
-};
-
-const STATUS_STYLES: Record<string, string> = {
-  active: 'bg-emerald-100 text-emerald-700',
-  under_maintenance: 'bg-amber-100 text-amber-700',
-  under_qualification: 'bg-sky-100 text-sky-700',
-  retired: 'bg-slate-200 text-slate-600',
-};
+const STATUS_CHIPS: Array<{ value: EquipmentStatus | ''; label: string }> = [
+  { value: '', label: 'All' },
+  { value: EquipmentStatus.ACTIVE, label: 'Active' },
+  { value: EquipmentStatus.UNDER_MAINTENANCE, label: 'Under Maintenance' },
+  { value: EquipmentStatus.UNDER_QUALIFICATION, label: 'Under Qualification' },
+  { value: EquipmentStatus.DO_NOT_USE, label: 'Do Not Use' },
+  { value: EquipmentStatus.RETIRED, label: 'Retired' },
+];
 
 // EQP-1: equipment register.
 export function EquipmentListPage() {
@@ -29,74 +33,79 @@ export function EquipmentListPage() {
     queryFn: () => fetchEquipmentList({ search: search || undefined, status: status || undefined, limit: 50 }),
   });
 
+  const rows = data?.data ?? [];
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-slate-900">Equipment</h1>
-        <div className="flex items-center gap-3">
-          <ExportAuditButton entityType="Equipment" label="Export audit history (CSV)" />
-          <Link to="/equipment/new" className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
-            New equipment
-          </Link>
-        </div>
+      <PageHeader
+        title="Equipment"
+        actions={
+          <>
+            <ExportAuditButton entityType="Equipment" label="Export audit history (CSV)" />
+            <ButtonLink to="/equipment/new" variant="primary">
+              New equipment
+            </ButtonLink>
+          </>
+        }
+      />
+
+      <Input
+        aria-label="Search equipment"
+        placeholder="Search code or name…"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        className="w-64"
+      />
+
+      <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+        {STATUS_CHIPS.map((chip) => (
+          <button
+            key={chip.value}
+            type="button"
+            onClick={() => setStatus(chip.value)}
+            aria-pressed={status === chip.value}
+            className={`rounded-full px-3 py-1 text-xs font-medium ${
+              status === chip.value ? 'bg-brand-600 text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+            }`}
+          >
+            {chip.label}
+          </button>
+        ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          aria-label="Search equipment"
-          placeholder="Search code or name…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className="w-64 rounded border border-slate-300 px-3 py-1.5 text-sm"
-        />
-        <select
-          aria-label="Filter by status"
-          value={status}
-          onChange={(event) => setStatus(event.target.value as EquipmentStatus | '')}
-          className="rounded border border-slate-300 px-3 py-1.5 text-sm"
-        >
-          <option value="">All statuses</option>
-          {Object.entries(STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
+      {!isLoading && rows.length === 0 ? (
+        <EmptyState icon={Wrench} title="No equipment matches these filters." />
       ) : (
-        <table className="w-full text-left text-sm">
+        <Table>
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">Code</th>
-              <th className="py-1 pr-4 font-medium">Name</th>
-              <th className="py-1 pr-4 font-medium">Location</th>
-              <th className="py-1 pr-4 font-medium">GMP-critical</th>
-              <th className="py-1 pr-4 font-medium">Status</th>
+            <tr>
+              <Th>Code</Th>
+              <Th>Name</Th>
+              <Th>Location</Th>
+              <Th>GMP-critical</Th>
+              <Th>Status</Th>
             </tr>
           </thead>
           <tbody>
-            {(data?.data ?? []).map((equipment) => (
-              <tr key={equipment.id} className="border-b border-slate-100">
-                <td className="py-2 pr-4 font-medium">
-                  <Link to={`/equipment/${equipment.id}`} className="underline">
-                    {equipment.equipmentCode}
-                  </Link>
-                </td>
-                <td className="py-2 pr-4">{equipment.name}</td>
-                <td className="py-2 pr-4">{equipment.location}</td>
-                <td className="py-2 pr-4">{equipment.isGmpCritical ? 'Yes' : 'No'}</td>
-                <td className="py-2 pr-4">
-                  <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[equipment.status]}`}>
-                    {STATUS_LABELS[equipment.status]}
-                  </span>
-                </td>
-              </tr>
-            ))}
+            {isLoading
+              ? Array.from({ length: 5 }, (_, index) => <SkeletonRow key={index} columns={5} />)
+              : rows.map((equipment) => (
+                  <Tr key={equipment.id}>
+                    <Td className="font-medium">
+                      <Link to={`/equipment/${equipment.id}`} className="text-brand-700 hover:underline">
+                        {equipment.equipmentCode}
+                      </Link>
+                    </Td>
+                    <Td>{equipment.name}</Td>
+                    <Td>{equipment.location}</Td>
+                    <Td>{equipment.isGmpCritical ? 'Yes' : 'No'}</Td>
+                    <Td>
+                      <StatusBadge {...toneFor(EQUIPMENT_STATUS_TONE, equipment.status)} />
+                    </Td>
+                  </Tr>
+                ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </div>
   );

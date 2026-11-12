@@ -1,8 +1,12 @@
 import { EquipmentStatus, EQUIPMENT_STATUS_TRANSITIONS } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { Button, ButtonLink } from '../../../components/ui/button';
+import { Card, CardHeader } from '../../../components/ui/card';
+import { Textarea } from '../../../components/ui/form-controls';
 import { HistoryTab } from '../../../components/ui/history-tab';
+import { PageHeader } from '../../../components/ui/page-header';
 import { extractErrorMessage } from '../../../lib/api-error';
 import {
   downloadEquipmentHistoryReport,
@@ -10,19 +14,12 @@ import {
   fetchEquipment,
   transitionEquipmentStatus,
 } from '../../../lib/equipment-api';
+import { EQUIPMENT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { CalibrationPanel } from '../components/calibration-panel';
 import { LogbookPanel } from '../components/logbook-panel';
 import { MaintenanceTaskPanel } from '../components/maintenance-task-panel';
 import { PmPanel } from '../components/pm-panel';
 import { QualificationPanel } from '../components/qualification-panel';
-
-const STATUS_LABELS: Record<string, string> = {
-  active: 'Active',
-  under_maintenance: 'Under Maintenance',
-  under_qualification: 'Under Qualification',
-  do_not_use: 'Do Not Use',
-  retired: 'Retired',
-};
 
 // EQP-1/EQP-2: equipment detail — metadata, QR label downloads, status transitions (explicit
 // map, never a direct field write), and the mandatory HistoryTab.
@@ -49,86 +46,87 @@ export function EquipmentDetailPage() {
   });
 
   if (isLoading || !equipment) {
-    return <p className="text-sm text-slate-500">Loading…</p>;
+    return <p className="text-sm text-neutral-500">Loading…</p>;
   }
 
   const allowedTransitions = EQUIPMENT_STATUS_TRANSITIONS[equipment.status] ?? [];
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-400">
-            {equipment.equipmentCode} — {STATUS_LABELS[equipment.status]}
-          </p>
-          <h1 className="text-lg font-semibold text-slate-900">{equipment.name}</h1>
-          <p className="text-sm text-slate-600">
+      <PageHeader
+        backTo={{ to: '/equipment', label: 'Equipment' }}
+        eyebrow={`${equipment.equipmentCode} — ${toneFor(EQUIPMENT_STATUS_TONE, equipment.status).label}`}
+        title={equipment.name}
+        description={
+          <>
             {equipment.location}
             {equipment.make ? ` — ${equipment.make}` : ''}
             {equipment.modelName ? ` ${equipment.modelName}` : ''}
             {equipment.isGmpCritical ? ' — GMP-critical' : ''}
-          </p>
-        </div>
-        {equipment.qr && (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => void downloadEquipmentLabel(equipment.qr!.code, 'single')}
-              className="rounded border border-slate-300 px-3 py-1.5 text-sm"
-            >
-              Single label PDF
-            </button>
-            <button
-              type="button"
-              onClick={() => void downloadEquipmentLabel(equipment.qr!.code, 'a4')}
-              className="rounded border border-slate-300 px-3 py-1.5 text-sm"
-            >
-              A4 sheet PDF
-            </button>
-            <Link to={`/s/${equipment.qr.code}`} className="rounded border border-slate-300 px-3 py-1.5 text-sm">
-              Open mobile view
-            </Link>
-          </div>
-        )}
-      </div>
+          </>
+        }
+        actions={
+          equipment.qr && (
+            <>
+              <Button type="button" variant="secondary" onClick={() => void downloadEquipmentLabel(equipment.qr!.code, 'single')}>
+                Single label PDF
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => void downloadEquipmentLabel(equipment.qr!.code, 'a4')}>
+                A4 sheet PDF
+              </Button>
+              <ButtonLink to={`/s/${equipment.qr.code}`} variant="secondary">
+                Open mobile view
+              </ButtonLink>
+            </>
+          )
+        }
+      />
 
       <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => void downloadEquipmentHistoryReport(equipment.id)}
-          className="rounded border border-slate-300 px-3 py-1.5 text-sm"
-        >
+        <Button type="button" variant="secondary" onClick={() => void downloadEquipmentHistoryReport(equipment.id)}>
           Download history report (EQP-10)
-        </button>
+        </Button>
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {allowedTransitions.length > 0 && (
-        <section className="rounded border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-semibold text-slate-900">Change status</h2>
-          <textarea
+        <Card>
+          <CardHeader title="Change status" />
+          <Textarea
             aria-label="Reason for status change"
             placeholder="Reason (optional)…"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             rows={2}
-            className="mt-2 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            className="mt-2"
           />
           <div className="mt-2 flex gap-2">
-            {allowedTransitions.map((status) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => transitionMutation.mutate(status)}
-                disabled={transitionMutation.isPending}
-                className="rounded border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50"
-              >
-                {STATUS_LABELS[status]}
-              </button>
-            ))}
+            {allowedTransitions.map((status) => {
+              // Iron Rule 3: Retired is terminal — no un-retiring, a returned-to-service
+              // instrument gets a new record. A native confirm() is a deliberate extra click of
+              // friction before an irreversible transition, distinct from the reversible ones
+              // above (Active <-> Under Maintenance/Under Qualification) which fire immediately.
+              const isTerminal = status === EquipmentStatus.RETIRED;
+              return (
+                <Button
+                  key={status}
+                  type="button"
+                  variant={isTerminal ? 'danger' : 'secondary'}
+                  onClick={() => {
+                    if (isTerminal && !window.confirm('Retire this equipment? This cannot be undone — a returned-to-service instrument must be entered as a new record.')) {
+                      return;
+                    }
+                    transitionMutation.mutate(status);
+                  }}
+                  disabled={transitionMutation.isPending}
+                >
+                  {toneFor(EQUIPMENT_STATUS_TONE, status).label}
+                </Button>
+              );
+            })}
           </div>
-        </section>
+        </Card>
       )}
 
       <CalibrationPanel equipmentId={equipment.id} />
@@ -141,9 +139,9 @@ export function EquipmentDetailPage() {
 
       <MaintenanceTaskPanel equipmentId={equipment.id} />
 
-      <section className="rounded border border-slate-200 bg-white p-4">
+      <Card>
         <HistoryTab entityType="Equipment" entityId={equipment.id} />
-      </section>
+      </Card>
     </div>
   );
 }

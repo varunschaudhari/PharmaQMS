@@ -1,15 +1,25 @@
 import { SignatureMeaning } from '@pharmaqms/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileCheck2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Button } from '../../../components/ui/button';
+import { EmptyState } from '../../../components/ui/empty-state';
+import { Input } from '../../../components/ui/form-controls';
+import { PageHeader } from '../../../components/ui/page-header';
 import { SignatureDialog } from '../../../components/ui/signature-dialog';
+import { Skeleton } from '../../../components/ui/skeleton';
+import { Table, Td, Th, Tr } from '../../../components/ui/table';
+import { useToast } from '../../../components/ui/toast';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { fetchReviewDue, reaffirmDocument } from '../../../lib/documents-api';
+import { formatDueRelative } from '../../../lib/relative-time';
 
 // DOC-6: QA dashboard widget — documents past (or approaching) their periodic review, with the
 // two outcomes: reaffirm (e-signed, minor version) or revise (starts a new version draft).
 export function ReviewDuePage() {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const { data: documents, isLoading } = useQuery({ queryKey: ['review-due'], queryFn: fetchReviewDue });
 
   const [error, setError] = useState<string | null>(null);
@@ -23,74 +33,78 @@ export function ReviewDuePage() {
       setSigningDocumentId(null);
       setError(null);
       void queryClient.invalidateQueries({ queryKey: ['review-due'] });
+      showToast('Reaffirmed successfully.');
     } catch (err) {
       setSigningDocumentId(null);
       setError(extractErrorMessage(err) ?? 'Failed to reaffirm.');
     }
   }
 
+  const rows = documents ?? [];
+
   return (
     <div className="space-y-6">
-      <h1 className="text-lg font-semibold text-slate-900">Periodic review due</h1>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      <PageHeader title="Periodic review due" />
+      {error && <p className="text-sm text-danger-600">{error}</p>}
 
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
-      ) : (documents ?? []).length === 0 ? (
-        <p className="text-sm text-slate-500">No documents due for review.</p>
+      {!isLoading && rows.length === 0 ? (
+        <EmptyState icon={FileCheck2} title="No documents due for review." />
       ) : (
-        <table className="w-full text-left text-sm">
+        <Table>
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">Number</th>
-              <th className="py-1 pr-4 font-medium">Title</th>
-              <th className="py-1 pr-4 font-medium">Review due</th>
-              <th className="py-1 pr-4 font-medium">Outcome</th>
+            <tr>
+              <Th>Number</Th>
+              <Th>Title</Th>
+              <Th>Review due</Th>
+              <Th>Outcome</Th>
             </tr>
           </thead>
           <tbody>
-            {(documents ?? []).map((document) => {
-              const overdue = document.nextReviewDate ? new Date(document.nextReviewDate) <= new Date() : false;
-              const note = notes[document.id] ?? '';
-              return (
-                <tr key={document.id} className="border-b border-slate-100">
-                  <td className="py-2 pr-4 font-medium">
-                    <Link to={`/documents/${document.id}`} className="underline">
-                      {document.docNumber}
-                    </Link>
-                  </td>
-                  <td className="py-2 pr-4">{document.title}</td>
-                  <td className={`py-2 pr-4 ${overdue ? 'font-semibold text-red-600' : ''}`}>
-                    {document.nextReviewDate?.slice(0, 10)}
-                    {overdue ? ' (overdue)' : ''}
-                  </td>
-                  <td className="py-2 pr-4">
-                    <div className="flex items-center gap-2">
-                      <input
-                        aria-label={`Review note for ${document.docNumber}`}
-                        placeholder="Review note…"
-                        value={note}
-                        onChange={(event) => setNotes((current) => ({ ...current, [document.id]: event.target.value }))}
-                        className="w-44 rounded border border-slate-300 px-2 py-1 text-xs"
-                      />
-                      <button
-                        type="button"
-                        disabled={!note.trim()}
-                        onClick={() => setSigningDocumentId(document.id)}
-                        className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-50"
-                      >
-                        Reaffirm…
-                      </button>
-                      <Link to={`/documents/${document.id}/new-version`} className="text-xs underline">
-                        Revise
-                      </Link>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+            {isLoading
+              ? Array.from({ length: 4 }, (_, index) => <SkeletonRow key={index} />)
+              : rows.map((document) => {
+                  const overdue = document.nextReviewDate ? new Date(document.nextReviewDate) <= new Date() : false;
+                  const note = notes[document.id] ?? '';
+                  return (
+                    <Tr key={document.id}>
+                      <Td className="font-medium">
+                        <Link to={`/documents/${document.id}`} className="text-brand-700 hover:underline">
+                          {document.docNumber}
+                        </Link>
+                      </Td>
+                      <Td>{document.title}</Td>
+                      <Td className={overdue ? 'font-semibold text-danger-600' : ''}>
+                        {document.nextReviewDate?.slice(0, 10)}
+                        {document.nextReviewDate && <span className="font-normal text-neutral-400"> ({formatDueRelative(document.nextReviewDate)})</span>}
+                      </Td>
+                      <Td>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            aria-label={`Review note for ${document.docNumber}`}
+                            placeholder="Review note…"
+                            value={note}
+                            onChange={(event) => setNotes((current) => ({ ...current, [document.id]: event.target.value }))}
+                            className="w-44 py-1 text-xs"
+                          />
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={!note.trim()}
+                            onClick={() => setSigningDocumentId(document.id)}
+                          >
+                            Reaffirm…
+                          </Button>
+                          <Link to={`/documents/${document.id}/new-version`} className="text-xs text-neutral-600 hover:underline">
+                            Revise
+                          </Link>
+                        </div>
+                      </Td>
+                    </Tr>
+                  );
+                })}
           </tbody>
-        </table>
+        </Table>
       )}
 
       {signingDocumentId && (
@@ -101,5 +115,17 @@ export function ReviewDuePage() {
         />
       )}
     </div>
+  );
+}
+
+function SkeletonRow() {
+  return (
+    <tr>
+      {Array.from({ length: 4 }, (_, index) => (
+        <td key={index} className="px-3 py-2">
+          <Skeleton className="h-4 w-full" />
+        </td>
+      ))}
+    </tr>
   );
 }

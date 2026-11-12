@@ -13,6 +13,7 @@ import {
 import { Model } from 'mongoose';
 import type { SigningContext } from '../../common/decorators/current-signing-context.decorator';
 import { AppException } from '../../common/exceptions/app.exception';
+import { REPORT_LETTERHEAD_PDF_OPTIONS } from '../../common/pdf/pdf-letterhead';
 import { PdfRenderService } from '../../common/pdf/pdf-render.service';
 import { AuditService } from '../../platform/audit/audit.service';
 import { User, UserDocument } from '../../platform/auth/schemas/user.schema';
@@ -260,7 +261,7 @@ export class TrainingService {
       throw new AppException(ErrorCode.NOT_FOUND, 'Employee not found.', HttpStatus.NOT_FOUND);
     }
     const html = employeeRecordHtml(user.fullName, assignments);
-    return this.pdfRenderService.render(html, { preferCSSPageSize: true });
+    return this.pdfRenderService.render(html, { preferCSSPageSize: true, ...REPORT_LETTERHEAD_PDF_OPTIONS });
   }
 
   // Retargets an open PENDING task in place (TRN-3 retraining) or creates a fresh one — never

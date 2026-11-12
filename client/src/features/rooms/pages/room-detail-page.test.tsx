@@ -75,6 +75,8 @@ describe('QRX-1 RoomDetailPage', () => {
       meta: { page: 1, limit: 20, total: 1 },
     });
     transitionRoomStatus.mockResolvedValue({ status: 'retired' });
+    // Retired is a terminal transition (Iron Rule 3) — the page confirms before firing it.
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     renderPage();
 
@@ -85,6 +87,7 @@ describe('QRX-1 RoomDetailPage', () => {
     expect(screen.getByRole('button', { name: 'Retired' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Retired' }));
+    expect(window.confirm).toHaveBeenCalled();
     await waitFor(() => expect(transitionRoomStatus).toHaveBeenCalledWith('room-1', { status: 'retired', reason: undefined }));
 
     await user.click(screen.getByRole('button', { name: 'Single label PDF' }));

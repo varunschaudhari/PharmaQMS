@@ -1,72 +1,76 @@
 import { useQuery } from '@tanstack/react-query';
+import { Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { StatusBadge } from '../../../components/ui/badge';
+import { ButtonLink } from '../../../components/ui/button';
+import { EmptyState } from '../../../components/ui/empty-state';
+import { PageHeader } from '../../../components/ui/page-header';
+import { SkeletonRow } from '../../../components/ui/skeleton';
+import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchCalibrationAgencies } from '../../../lib/calibration-agency-api';
-
-const STATUS_STYLES: Record<string, string> = {
-  active: 'bg-emerald-100 text-emerald-700',
-  suspended: 'bg-amber-100 text-amber-700',
-};
+import { CALIBRATION_AGENCY_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 
 // EQP-11: external calibration agency register.
 export function CalibrationAgenciesListPage() {
   const { data: agencies, isLoading } = useQuery({ queryKey: ['calibration-agencies'], queryFn: fetchCalibrationAgencies });
+  const rows = agencies ?? [];
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-slate-900">Calibration Agencies</h1>
-        <div className="flex items-center gap-3">
-          <Link to="/equipment/calibration-agencies/due" className="text-sm text-slate-600 underline">
-            Due by agency
-          </Link>
-          <Link to="/equipment/calibration-agencies/certificates" className="text-sm text-slate-600 underline">
-            Certificate registry
-          </Link>
-          <Link to="/equipment/calibration-agencies/new" className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
-            New agency
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="Calibration Agencies"
+        actions={
+          <>
+            <Link to="/equipment/calibration-agencies/due" className="text-sm text-neutral-600 hover:underline">
+              Due by agency
+            </Link>
+            <Link to="/equipment/calibration-agencies/certificates" className="text-sm text-neutral-600 hover:underline">
+              Certificate registry
+            </Link>
+            <ButtonLink to="/equipment/calibration-agencies/new" variant="primary">
+              New agency
+            </ButtonLink>
+          </>
+        }
+      />
 
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
-      ) : (agencies ?? []).length === 0 ? (
-        <p className="text-sm text-slate-500">No calibration agencies configured yet.</p>
+      {!isLoading && rows.length === 0 ? (
+        <EmptyState icon={Building2} title="No calibration agencies configured yet." />
       ) : (
-        <table className="w-full text-left text-sm">
+        <Table>
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">Name</th>
-              <th className="py-1 pr-4 font-medium">Accreditation No.</th>
-              <th className="py-1 pr-4 font-medium">Valid until</th>
-              <th className="py-1 pr-4 font-medium">Status</th>
+            <tr>
+              <Th>Name</Th>
+              <Th>Accreditation No.</Th>
+              <Th>Valid until</Th>
+              <Th>Status</Th>
             </tr>
           </thead>
           <tbody>
-            {(agencies ?? []).map((agency) => {
-              const expired = agency.accreditationValidUntil !== null && new Date(agency.accreditationValidUntil) < new Date();
-              return (
-                <tr key={agency.id} className="border-b border-slate-100">
-                  <td className="py-2 pr-4 font-medium">
-                    <Link to={`/equipment/calibration-agencies/${agency.id}`} className="underline">
-                      {agency.name}
-                    </Link>
-                  </td>
-                  <td className="py-2 pr-4">{agency.accreditationNumber ?? '—'}</td>
-                  <td className={`py-2 pr-4 ${expired ? 'font-semibold text-red-600' : ''}`}>
-                    {agency.accreditationValidUntil ? agency.accreditationValidUntil.slice(0, 10) : '—'}
-                    {expired && ' (expired)'}
-                  </td>
-                  <td className="py-2 pr-4">
-                    <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[agency.status]}`}>
-                      {agency.status === 'active' ? 'Active' : 'Suspended'}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
+            {isLoading
+              ? Array.from({ length: 4 }, (_, index) => <SkeletonRow key={index} columns={4} />)
+              : rows.map((agency) => {
+                  const expired = agency.accreditationValidUntil !== null && new Date(agency.accreditationValidUntil) < new Date();
+                  return (
+                    <Tr key={agency.id}>
+                      <Td className="font-medium">
+                        <Link to={`/equipment/calibration-agencies/${agency.id}`} className="text-brand-700 hover:underline">
+                          {agency.name}
+                        </Link>
+                      </Td>
+                      <Td>{agency.accreditationNumber ?? '—'}</Td>
+                      <Td className={expired ? 'font-semibold text-danger-600' : ''}>
+                        {agency.accreditationValidUntil ? agency.accreditationValidUntil.slice(0, 10) : '—'}
+                        {expired && ' (expired)'}
+                      </Td>
+                      <Td>
+                        <StatusBadge {...toneFor(CALIBRATION_AGENCY_STATUS_TONE, agency.status)} />
+                      </Td>
+                    </Tr>
+                  );
+                })}
           </tbody>
-        </table>
+        </Table>
       )}
     </div>
   );

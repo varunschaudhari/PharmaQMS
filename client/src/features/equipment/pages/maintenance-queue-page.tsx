@@ -1,47 +1,52 @@
 import { useQuery } from '@tanstack/react-query';
+import { Hammer } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { StatusBadge } from '../../../components/ui/badge';
+import { EmptyState } from '../../../components/ui/empty-state';
+import { PageHeader } from '../../../components/ui/page-header';
+import { SkeletonRow } from '../../../components/ui/skeleton';
+import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchOpenMaintenanceTasks } from '../../../lib/equipment-api';
-
-const STATUS_LABELS: Record<string, string> = {
-  open: 'Open',
-  pending_verification: 'Pending Verification',
-};
+import { MAINTENANCE_TASK_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 
 // EQP-7: QA/engineering-facing maintenance queue — every task not yet fully closed, tenant-wide.
 export function MaintenanceQueuePage() {
   const { data: tasks, isLoading } = useQuery({ queryKey: ['maintenance-tasks-open'], queryFn: fetchOpenMaintenanceTasks });
+  const rows = tasks ?? [];
 
   return (
     <div className="space-y-6">
-      <h1 className="text-lg font-semibold text-slate-900">Maintenance queue</h1>
+      <PageHeader title="Maintenance queue" />
 
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
-      ) : (tasks ?? []).length === 0 ? (
-        <p className="text-sm text-slate-500">No open maintenance tasks.</p>
+      {!isLoading && rows.length === 0 ? (
+        <EmptyState icon={Hammer} title="No open maintenance tasks." />
       ) : (
-        <table className="w-full text-left text-sm">
+        <Table>
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">Equipment</th>
-              <th className="py-1 pr-4 font-medium">Status</th>
-              <th className="py-1 pr-4 font-medium">Created</th>
+            <tr>
+              <Th>Equipment</Th>
+              <Th>Status</Th>
+              <Th>Created</Th>
             </tr>
           </thead>
           <tbody>
-            {(tasks ?? []).map((task) => (
-              <tr key={task.id} className="border-b border-slate-100">
-                <td className="py-2 pr-4">
-                  <Link to={`/equipment/${task.equipmentId}`} className="underline">
-                    {task.equipmentCode} — {task.equipmentName}
-                  </Link>
-                </td>
-                <td className="py-2 pr-4">{STATUS_LABELS[task.status] ?? task.status}</td>
-                <td className="py-2 pr-4">{task.createdAt.slice(0, 10)}</td>
-              </tr>
-            ))}
+            {isLoading
+              ? Array.from({ length: 4 }, (_, index) => <SkeletonRow key={index} columns={3} />)
+              : rows.map((task) => (
+                  <Tr key={task.id}>
+                    <Td>
+                      <Link to={`/equipment/${task.equipmentId}`} className="text-brand-700 hover:underline">
+                        {task.equipmentCode} — {task.equipmentName}
+                      </Link>
+                    </Td>
+                    <Td>
+                      <StatusBadge {...toneFor(MAINTENANCE_TASK_STATUS_TONE, task.status)} />
+                    </Td>
+                    <Td>{task.createdAt.slice(0, 10)}</Td>
+                  </Tr>
+                ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </div>
   );

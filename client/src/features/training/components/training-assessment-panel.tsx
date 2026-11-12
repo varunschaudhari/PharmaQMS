@@ -1,11 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { Button } from '../../../components/ui/button';
+import { StatusBadge } from '../../../components/ui/badge';
+import { Input } from '../../../components/ui/form-controls';
 import { extractErrorMessage } from '../../../lib/api-error';
 import {
   approveTrainingAssessment,
   fetchTrainingAssessmentForAuthoring,
   upsertTrainingAssessment,
 } from '../../../lib/training-assessment-api';
+import { TRAINING_ASSESSMENT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { useAuth } from '../../auth/context/auth-context';
 
 const EDIT_PERMISSION = 'training:edit';
@@ -100,30 +104,25 @@ export function TrainingAssessmentPanel({
   }
 
   return (
-    <section className="space-y-4 rounded border border-slate-200 bg-white p-4">
+    <section className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-900">Assessment (TRN-6) — v{versionLabel}</h2>
-        {assessment && (
-          <span className={`rounded px-2 py-0.5 text-xs font-medium ${assessment.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-            {assessment.status === 'approved' ? 'Approved' : 'Draft'}
-          </span>
-        )}
+        <h2 className="text-sm font-semibold text-neutral-900">Assessment (TRN-6) — v{versionLabel}</h2>
+        {assessment && <StatusBadge {...toneFor(TRAINING_ASSESSMENT_STATUS_TONE, assessment.status)} />}
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {canEdit && (
         <div className="space-y-3">
           {questions.map((question, qIndex) => (
-            <div key={qIndex} className="rounded border border-slate-200 p-3">
+            <div key={qIndex} className="rounded border border-neutral-200 p-3">
               <div className="flex items-center justify-between gap-2">
-                <input
+                <Input
                   aria-label={`Question ${qIndex + 1} text`}
                   placeholder={`Question ${qIndex + 1}`}
                   value={question.questionText}
                   onChange={(event) => updateQuestion(qIndex, { questionText: event.target.value })}
-                  className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
                 />
-                <button type="button" onClick={() => setQuestions((prev) => prev.filter((_, i) => i !== qIndex))} className="text-xs text-red-600 underline">
+                <button type="button" onClick={() => setQuestions((prev) => prev.filter((_, i) => i !== qIndex))} className="text-xs text-danger-600 hover:underline">
                   Remove
                 </button>
               </div>
@@ -137,22 +136,22 @@ export function TrainingAssessmentPanel({
                       checked={question.correctOptionIndex === oIndex}
                       onChange={() => updateQuestion(qIndex, { correctOptionIndex: oIndex })}
                     />
-                    <input
+                    <Input
                       aria-label={`Question ${qIndex + 1} option ${oIndex + 1}`}
                       placeholder={`Option ${oIndex + 1}`}
                       value={option}
                       onChange={(event) => updateOption(qIndex, oIndex, event.target.value)}
-                      className="flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
+                      className="flex-1"
                     />
                     {question.options.length > 2 && (
-                      <button type="button" onClick={() => removeOption(qIndex, oIndex)} className="text-xs text-slate-400 underline">
+                      <button type="button" onClick={() => removeOption(qIndex, oIndex)} className="text-xs text-neutral-400 hover:underline">
                         Remove
                       </button>
                     )}
                   </div>
                 ))}
                 {question.options.length < 6 && (
-                  <button type="button" onClick={() => addOption(qIndex)} className="text-xs text-slate-600 underline">
+                  <button type="button" onClick={() => addOption(qIndex)} className="text-xs text-neutral-600 hover:underline">
                     Add option
                   </button>
                 )}
@@ -160,33 +159,29 @@ export function TrainingAssessmentPanel({
             </div>
           ))}
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setQuestions((prev) => [...prev, blankQuestion()])} className="rounded border border-slate-300 px-3 py-1.5 text-sm">
+            <Button type="button" variant="secondary" onClick={() => setQuestions((prev) => [...prev, blankQuestion()])}>
               Add question
-            </button>
-            <button
-              type="button"
-              disabled={saveMutation.isPending || questions.length === 0}
-              onClick={() => saveMutation.mutate()}
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-            >
+            </Button>
+            <Button type="button" variant="primary" disabled={questions.length === 0} isLoading={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
               Save question bank
-            </button>
+            </Button>
             {canApprove && assessment && assessment.status === 'draft' && (
-              <button
+              <Button
                 type="button"
-                disabled={approveMutation.isPending}
+                variant="secondary"
+                className="border-success-600 text-success-700"
+                isLoading={approveMutation.isPending}
                 onClick={() => approveMutation.mutate()}
-                className="rounded border border-emerald-600 px-3 py-1.5 text-sm font-medium text-emerald-700 disabled:opacity-50"
               >
                 Approve for trainees
-              </button>
+              </Button>
             )}
           </div>
         </div>
       )}
 
       {!canEdit && assessment && (
-        <p className="text-sm text-slate-600">{assessment.questions.length} question(s) configured — {assessment.status}.</p>
+        <p className="text-sm text-neutral-600">{assessment.questions.length} question(s) configured — {assessment.status}.</p>
       )}
     </section>
   );

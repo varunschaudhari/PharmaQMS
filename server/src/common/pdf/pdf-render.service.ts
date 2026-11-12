@@ -11,7 +11,13 @@ export class PdfRenderService implements OnModuleDestroy {
   private getBrowser(): Promise<Browser> {
     if (!this.browserPromise) {
       this.logger.log('Launching headless browser for PDF rendering…');
-      this.browserPromise = launch({ headless: true });
+      // The server container runs as root with no extra sandbox privileges, so Chromium's own
+      // sandbox refuses to start ("Running as root without --no-sandbox is not supported").
+      // The container boundary is already the isolation layer here, and this service only ever
+      // renders server-generated HTML (QR labels, audit reports) — never arbitrary user content —
+      // so disabling Chromium's internal sandbox is the standard, accepted practice for
+      // Puppeteer-in-Docker (see https://pptr.dev/troubleshooting).
+      this.browserPromise = launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
     }
     return this.browserPromise;
   }

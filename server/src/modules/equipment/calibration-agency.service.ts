@@ -16,6 +16,7 @@ import {
 } from '@pharmaqms/shared';
 import { Model, Types } from 'mongoose';
 import { AppException } from '../../common/exceptions/app.exception';
+import { REPORT_LETTERHEAD_PDF_OPTIONS } from '../../common/pdf/pdf-letterhead';
 import { PdfRenderService } from '../../common/pdf/pdf-render.service';
 import { FILE_STORAGE, type FileStorage } from '../../common/storage/file-storage.interface';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -345,7 +346,7 @@ export class CalibrationAgencyService {
   async generateDueByAgencyPdf(tenantId: string): Promise<Buffer> {
     const entries = await this.listDueByAgency(tenantId);
     const html = calibrationDueByAgencyHtml(entries);
-    return this.pdfRenderService.render(html, { preferCSSPageSize: true });
+    return this.pdfRenderService.render(html, { preferCSSPageSize: true, ...REPORT_LETTERHEAD_PDF_OPTIONS });
   }
 
   private assertValidCertificate(file: UploadedAccreditationCertificateFile): void {

@@ -1,6 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
+import { PageHeader } from '../../../components/ui/page-header';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { createCalibrationAgency } from '../../../lib/calibration-agency-api';
 
@@ -37,63 +41,38 @@ export function CalibrationAgencyCreatePage() {
 
   return (
     <div className="max-w-lg space-y-6">
-      <h1 className="text-lg font-semibold text-slate-900">New calibration agency</h1>
-      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-slate-200 bg-white p-4">
-        <div>
-          <label htmlFor="agency-name" className="block text-sm font-medium text-slate-700">
-            Name
-          </label>
-          <input id="agency-name" required value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
-        </div>
+      <PageHeader backTo={{ to: '/equipment/calibration-agencies', label: 'Calibration Agencies' }} title="New calibration agency" />
+      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+        <FormField label="Name" htmlFor="agency-name" required>
+          <Input id="agency-name" required value={name} onChange={(event) => setName(event.target.value)} />
+        </FormField>
+
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="agency-contact-name" className="block text-sm font-medium text-slate-700">
-              Contact name
-            </label>
-            <input id="agency-contact-name" value={contactName} onChange={(event) => setContactName(event.target.value)} className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label htmlFor="agency-contact-phone" className="block text-sm font-medium text-slate-700">
-              Contact phone
-            </label>
-            <input id="agency-contact-phone" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
-          </div>
+          <FormField label="Contact name" htmlFor="agency-contact-name">
+            <Input id="agency-contact-name" value={contactName} onChange={(event) => setContactName(event.target.value)} />
+          </FormField>
+          <FormField label="Contact phone" htmlFor="agency-contact-phone">
+            <Input id="agency-contact-phone" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} />
+          </FormField>
         </div>
-        <div>
-          <label htmlFor="agency-contact-email" className="block text-sm font-medium text-slate-700">
-            Contact email
-          </label>
-          <input id="agency-contact-email" type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" />
-        </div>
+
+        <FormField label="Contact email" htmlFor="agency-contact-email">
+          <Input id="agency-contact-email" type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} />
+        </FormField>
+
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="agency-accreditation-number" className="block text-sm font-medium text-slate-700">
-              Accreditation no. (e.g. NABL)
-            </label>
-            <input
-              id="agency-accreditation-number"
-              value={accreditationNumber}
-              onChange={(event) => setAccreditationNumber(event.target.value)}
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="agency-accreditation-valid-until" className="block text-sm font-medium text-slate-700">
-              Accreditation valid until
-            </label>
-            <input
-              id="agency-accreditation-valid-until"
-              type="date"
-              value={accreditationValidUntil}
-              onChange={(event) => setAccreditationValidUntil(event.target.value)}
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
+          <FormField label="Accreditation no. (e.g. NABL)" htmlFor="agency-accreditation-number">
+            <Input id="agency-accreditation-number" value={accreditationNumber} onChange={(event) => setAccreditationNumber(event.target.value)} />
+          </FormField>
+          <FormField label="Accreditation valid until" htmlFor="agency-accreditation-valid-until">
+            <Input id="agency-accreditation-valid-until" type="date" value={accreditationValidUntil} onChange={(event) => setAccreditationValidUntil(event.target.value)} />
+          </FormField>
         </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <button type="submit" disabled={createMutation.isPending} className="rounded bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
+
+        {error && <p className="text-sm text-danger-600">{error}</p>}
+        <Button type="submit" variant="primary" isLoading={createMutation.isPending}>
           Create agency
-        </button>
+        </Button>
       </form>
     </div>
   );

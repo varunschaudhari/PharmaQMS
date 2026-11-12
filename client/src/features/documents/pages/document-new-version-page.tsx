@@ -1,6 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Button } from '../../../components/ui/button';
+import { Textarea } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
+import { PageHeader } from '../../../components/ui/page-header';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { createDocumentVersion, fetchDocument } from '../../../lib/documents-api';
 
@@ -37,12 +41,13 @@ export function DocumentNewVersionPage() {
 
   return (
     <div className="max-w-lg space-y-6">
-      <h1 className="text-lg font-semibold text-slate-900">
-        New version{document ? ` — ${document.docNumber}` : ''}
-      </h1>
-      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-slate-200 bg-white p-4">
+      <PageHeader
+        backTo={{ to: document ? `/documents/${document.id}` : '/documents', label: 'Back' }}
+        title={`New version${document ? ` — ${document.docNumber}` : ''}`}
+      />
+      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
         <fieldset>
-          <legend className="text-sm font-medium text-slate-700">Version bump</legend>
+          <legend className="text-sm font-medium text-neutral-700">Version bump</legend>
           <label className="mr-4 mt-1 inline-flex items-center gap-2 text-sm">
             <input type="radio" checked={bump === 'major'} onChange={() => setBump('major')} />
             Major (content change)
@@ -52,23 +57,12 @@ export function DocumentNewVersionPage() {
             Minor (editorial)
           </label>
         </fieldset>
-        <div>
-          <label htmlFor="version-change-summary" className="block text-sm font-medium text-slate-700">
-            Change summary — what changed and why (required)
-          </label>
-          <textarea
-            id="version-change-summary"
-            required
-            rows={3}
-            value={changeSummary}
-            onChange={(event) => setChangeSummary(event.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label htmlFor="version-file" className="block text-sm font-medium text-slate-700">
-            File (PDF or DOCX)
-          </label>
+
+        <FormField label="Change summary — what changed and why (required)" htmlFor="version-change-summary" required>
+          <Textarea id="version-change-summary" required rows={3} value={changeSummary} onChange={(event) => setChangeSummary(event.target.value)} />
+        </FormField>
+
+        <FormField label="File (PDF or DOCX)" htmlFor="version-file">
           <input
             id="version-file"
             type="file"
@@ -76,15 +70,12 @@ export function DocumentNewVersionPage() {
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             className="mt-1 w-full text-sm"
           />
-        </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <button
-          type="submit"
-          disabled={createMutation.isPending || !changeSummary.trim()}
-          className="rounded bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
-        >
+        </FormField>
+
+        {error && <p className="text-sm text-danger-600">{error}</p>}
+        <Button type="submit" variant="primary" disabled={!changeSummary.trim()} isLoading={createMutation.isPending}>
           Create draft version
-        </button>
+        </Button>
       </form>
     </div>
   );

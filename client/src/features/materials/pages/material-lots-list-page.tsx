@@ -1,23 +1,26 @@
-import type { MaterialLotStatus } from '@pharmaqms/shared';
+import { MaterialLotStatus } from '@pharmaqms/shared';
 import { useQuery } from '@tanstack/react-query';
+import { Package } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { StatusBadge } from '../../../components/ui/badge';
+import { ButtonLink } from '../../../components/ui/button';
+import { EmptyState } from '../../../components/ui/empty-state';
 import { ExportAuditButton } from '../../../components/ui/export-audit-button';
+import { Input } from '../../../components/ui/form-controls';
+import { PageHeader } from '../../../components/ui/page-header';
+import { SkeletonRow } from '../../../components/ui/skeleton';
+import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchMaterialLotList } from '../../../lib/material-lot-api';
+import { MATERIAL_LOT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 
-const STATUS_LABELS: Record<string, string> = {
-  quarantine: 'Quarantine',
-  under_test: 'Under Test',
-  approved: 'Approved',
-  rejected: 'Rejected',
-};
-
-const STATUS_STYLES: Record<string, string> = {
-  quarantine: 'bg-amber-100 text-amber-700',
-  under_test: 'bg-amber-100 text-amber-700',
-  approved: 'bg-emerald-100 text-emerald-700',
-  rejected: 'bg-red-100 text-red-700',
-};
+const STATUS_CHIPS: Array<{ value: MaterialLotStatus | ''; label: string }> = [
+  { value: '', label: 'All' },
+  { value: MaterialLotStatus.QUARANTINE, label: 'Quarantine' },
+  { value: MaterialLotStatus.UNDER_TEST, label: 'Under Test' },
+  { value: MaterialLotStatus.APPROVED, label: 'Approved' },
+  { value: MaterialLotStatus.REJECTED, label: 'Rejected' },
+];
 
 // QRX-2: material lot register (SPEC.md §7.4) — status verification only, no quantities.
 export function MaterialLotsListPage() {
@@ -29,74 +32,79 @@ export function MaterialLotsListPage() {
     queryFn: () => fetchMaterialLotList({ search: search || undefined, status: status || undefined, limit: 50 }),
   });
 
+  const rows = data?.data ?? [];
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-slate-900">Material Lots</h1>
-        <div className="flex items-center gap-3">
-          <ExportAuditButton entityType="MaterialLot" label="Export audit history (CSV)" />
-          <Link to="/materials/new" className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
-            New lot
-          </Link>
-        </div>
+      <PageHeader
+        title="Material Lots"
+        actions={
+          <>
+            <ExportAuditButton entityType="MaterialLot" label="Export audit history (CSV)" />
+            <ButtonLink to="/materials/new" variant="primary">
+              New lot
+            </ButtonLink>
+          </>
+        }
+      />
+
+      <Input
+        aria-label="Search material lots"
+        placeholder="Search lot code or material…"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        className="w-64"
+      />
+
+      <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+        {STATUS_CHIPS.map((chip) => (
+          <button
+            key={chip.value}
+            type="button"
+            onClick={() => setStatus(chip.value)}
+            aria-pressed={status === chip.value}
+            className={`rounded-full px-3 py-1 text-xs font-medium ${
+              status === chip.value ? 'bg-brand-600 text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+            }`}
+          >
+            {chip.label}
+          </button>
+        ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          aria-label="Search material lots"
-          placeholder="Search lot code or material…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className="w-64 rounded border border-slate-300 px-3 py-1.5 text-sm"
-        />
-        <select
-          aria-label="Filter by status"
-          value={status}
-          onChange={(event) => setStatus(event.target.value as MaterialLotStatus | '')}
-          className="rounded border border-slate-300 px-3 py-1.5 text-sm"
-        >
-          <option value="">All statuses</option>
-          {Object.entries(STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
+      {!isLoading && rows.length === 0 ? (
+        <EmptyState icon={Package} title="No material lots match these filters." />
       ) : (
-        <table className="w-full text-left text-sm">
+        <Table>
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">Lot code</th>
-              <th className="py-1 pr-4 font-medium">Material</th>
-              <th className="py-1 pr-4 font-medium">Manufacturer</th>
-              <th className="py-1 pr-4 font-medium">Received</th>
-              <th className="py-1 pr-4 font-medium">Status</th>
+            <tr>
+              <Th>Lot code</Th>
+              <Th>Material</Th>
+              <Th>Manufacturer</Th>
+              <Th>Received</Th>
+              <Th>Status</Th>
             </tr>
           </thead>
           <tbody>
-            {(data?.data ?? []).map((lot) => (
-              <tr key={lot.id} className="border-b border-slate-100">
-                <td className="py-2 pr-4 font-medium">
-                  <Link to={`/materials/${lot.id}`} className="underline">
-                    {lot.lotCode}
-                  </Link>
-                </td>
-                <td className="py-2 pr-4">{lot.materialName}</td>
-                <td className="py-2 pr-4">{lot.manufacturer ?? '—'}</td>
-                <td className="py-2 pr-4">{lot.receivedDate.slice(0, 10)}</td>
-                <td className="py-2 pr-4">
-                  <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[lot.status]}`}>
-                    {STATUS_LABELS[lot.status]}
-                  </span>
-                </td>
-              </tr>
-            ))}
+            {isLoading
+              ? Array.from({ length: 5 }, (_, index) => <SkeletonRow key={index} columns={5} />)
+              : rows.map((lot) => (
+                  <Tr key={lot.id}>
+                    <Td className="font-medium">
+                      <Link to={`/materials/${lot.id}`} className="text-brand-700 hover:underline">
+                        {lot.lotCode}
+                      </Link>
+                    </Td>
+                    <Td>{lot.materialName}</Td>
+                    <Td>{lot.manufacturer ?? '—'}</Td>
+                    <Td>{lot.receivedDate.slice(0, 10)}</Td>
+                    <Td>
+                      <StatusBadge {...toneFor(MATERIAL_LOT_STATUS_TONE, lot.status)} />
+                    </Td>
+                  </Tr>
+                ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </div>
   );

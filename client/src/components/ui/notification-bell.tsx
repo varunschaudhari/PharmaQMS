@@ -1,12 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { fetchNotifications, fetchUnreadCount, markNotificationsRead } from '../../lib/notifications-api';
 
 const UNREAD_POLL_INTERVAL_MS = 30_000;
 
+export interface NotificationBellProps {
+  // Icon-only for the collapsed tablet-width sidebar — the unread count moves to a small corner
+  // dot on the bell icon instead of an inline pill, since there's no room for both icon and text.
+  compact?: boolean;
+}
+
 // PLT-6: the notification bell — unread badge + dropdown list of unread notifications with a
-// mark-all-read action. Lives in the desktop shell header on every page.
-export function NotificationBell() {
+// mark-all-read action. Lives in the sidebar footer of the desktop shell, on every page. The
+// dropdown opens upward/rightward (bottom-full left-0) since the bell sits at the bottom of a
+// narrow left sidebar — anchoring right-0 here would push the panel off the left edge of the
+// viewport instead of into the main content area.
+export function NotificationBell({ compact = false }: NotificationBellProps) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
 
@@ -37,42 +47,51 @@ export function NotificationBell() {
         type="button"
         aria-label={`Notifications${unread > 0 ? ` (${unread} unread)` : ''}`}
         onClick={() => setOpen((current) => !current)}
-        className="relative rounded p-1.5 text-slate-600 hover:bg-slate-100"
+        title="Notifications"
+        className={
+          compact
+            ? 'relative flex w-full items-center justify-center rounded py-2 text-neutral-600 hover:bg-neutral-100'
+            : 'relative flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100'
+        }
       >
-        {/* Bell glyph — keeping the shell dependency-free (no icon library). */}
-        <span aria-hidden="true" className="text-lg leading-none">
-          🔔
-        </span>
+        <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {!compact && 'Notifications'}
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">
+          <span
+            className={
+              compact
+                ? 'absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-800 px-1 text-[10px] font-semibold text-white'
+                : 'ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-800 px-1 text-[10px] font-semibold text-white'
+            }
+          >
             {unread > 99 ? '99+' : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 z-20 mt-2 w-80 rounded border border-slate-200 bg-white shadow-lg">
-          <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
-            <span className="text-sm font-semibold text-slate-900">Notifications</span>
+        <div className="absolute bottom-full left-0 z-20 mb-2 w-80 rounded border border-neutral-200 bg-surface shadow-lg">
+          <div className="flex items-center justify-between border-b border-neutral-100 px-3 py-2">
+            <span className="text-sm font-semibold text-neutral-900">Notifications</span>
             <button
               type="button"
               disabled={unread === 0 || markAllRead.isPending}
               onClick={() => markAllRead.mutate()}
-              className="text-xs text-slate-500 underline disabled:no-underline disabled:opacity-50"
+              className="text-xs text-neutral-500 underline disabled:no-underline disabled:opacity-50"
             >
               Mark all read
             </button>
           </div>
 
           {(unreadList?.data ?? []).length === 0 ? (
-            <p className="px-3 py-4 text-sm text-slate-500">No unread notifications.</p>
+            <p className="px-3 py-4 text-sm text-neutral-500">No unread notifications.</p>
           ) : (
-            <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
+            <ul className="max-h-96 divide-y divide-neutral-100 overflow-y-auto">
               {(unreadList?.data ?? []).map((notification) => (
                 <li key={notification.id} className="px-3 py-2">
-                  <p className="text-sm font-medium text-slate-900">{notification.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-600">{notification.body}</p>
-                  <p className="mt-0.5 text-[10px] uppercase tracking-wide text-slate-400">
+                  <p className="text-sm font-medium text-neutral-900">{notification.title}</p>
+                  <p className="mt-0.5 text-xs text-neutral-600">{notification.body}</p>
+                  <p className="mt-0.5 text-[10px] uppercase tracking-wide text-neutral-400">
                     {new Date(notification.createdAt).toLocaleString()}
                   </p>
                 </li>

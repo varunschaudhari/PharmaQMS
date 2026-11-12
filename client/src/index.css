@@ -1,3 +1,160 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Every shade below is a CSS custom property (space-separated R G B, per Tailwind's
+ * `rgb(var(--x) / <alpha-value>)` convention — see tailwind.config.js) so every existing
+ * `bg-neutral-50` / `text-brand-700` / etc. class becomes theme-aware automatically once `.dark`
+ * is toggled on <html>, with zero changes to the ~50 files that already consume these tokens.
+ *
+ * Dark values are NOT a mechanical "shade 950 minus N" inversion for the five semantic tones
+ * (brand/danger/success/warning/info) — a pure inversion washes saturated hues out to
+ * near-white, which reads as "faded," not "dark-mode error red." Instead, each tone's dominant
+ * TEXT shade (600/700, used far more often than as a background — confirmed via a full grep
+ * before choosing these) is promoted to that hue's own light-mode 200/300 value: bright and
+ * clearly colored against a dark background, not just technically high-contrast. Tint
+ * backgrounds (50/100) invert to that hue's own dark 900/950 value, and mid shades/borders
+ * shift moderately. `neutral` (grayscale, no hue to preserve) is the one token that DOES get a
+ * clean, full ramp inversion — dark-mode heading text going all the way to near-white is exactly
+ * the standard/expected look.
+ *
+ * The few shades used as a SOLID background paired with `text-white` (buttons, badges, the
+ * workflow-stepper's completed dot) can't share a variable with the dominant text role above
+ * without one of the two becoming unreadable — see the `800`/`900`/`950` shades below, and the
+ * matching class renames in button.tsx/toast.tsx/workflow-stepper.tsx/notification-bell.tsx/
+ * equipment-status-card.tsx/room-status-card.tsx/mobile-shell.tsx. Those shades are deliberately
+ * NOT inverted — they stay dark/vivid in both themes, since a solid colored surface doesn't need
+ * to change with the page theme, only the page background around it does.
+ */
+:root {
+  --color-neutral-50: 248 250 252;
+  --color-neutral-100: 241 245 249;
+  --color-neutral-200: 226 232 240;
+  --color-neutral-300: 203 213 225;
+  --color-neutral-400: 148 163 184;
+  --color-neutral-500: 100 116 139;
+  --color-neutral-600: 71 85 105;
+  --color-neutral-700: 51 65 85;
+  --color-neutral-800: 30 41 59;
+  --color-neutral-900: 15 23 42;
+  --color-neutral-950: 2 6 23;
+
+  --color-surface: 255 255 255;
+
+  --color-brand-50: 243 247 252;
+  --color-brand-500: 70 114 164;
+  --color-brand-600: 50 89 133;
+  --color-brand-700: 37 69 106;
+  --color-brand-900: 18 37 58;
+
+  --color-danger-50: 254 242 242;
+  --color-danger-100: 254 226 226;
+  --color-danger-200: 254 202 202;
+  --color-danger-300: 252 165 165;
+  --color-danger-400: 248 113 113;
+  --color-danger-500: 239 68 68;
+  --color-danger-600: 220 38 38;
+  --color-danger-700: 185 28 28;
+  --color-danger-800: 153 27 27;
+  --color-danger-900: 127 29 29;
+
+  --color-success-50: 236 253 245;
+  --color-success-100: 209 250 229;
+  --color-success-300: 110 231 183;
+  --color-success-500: 16 185 129;
+  --color-success-600: 5 150 105;
+  --color-success-700: 4 120 87;
+  --color-success-800: 6 95 70;
+
+  --color-warning-100: 254 243 199;
+  --color-warning-300: 252 211 77;
+  --color-warning-500: 245 158 11;
+  --color-warning-600: 217 119 6;
+  --color-warning-700: 180 83 9;
+
+  --color-info-100: 224 242 254;
+  --color-info-300: 125 211 252;
+  --color-info-500: 14 165 233;
+  --color-info-700: 3 105 161;
+}
+
+.dark {
+  --color-neutral-50: 15 23 42;
+  --color-neutral-100: 30 41 59;
+  --color-neutral-200: 51 65 85;
+  --color-neutral-300: 71 85 105;
+  --color-neutral-400: 100 116 139;
+  --color-neutral-500: 148 163 184;
+  --color-neutral-600: 203 213 225;
+  --color-neutral-700: 226 232 240;
+  --color-neutral-800: 241 245 249;
+  --color-neutral-900: 248 250 252;
+  --color-neutral-950: 2 6 23;
+
+  --color-surface: 30 41 59;
+
+  --color-brand-50: 27 52 80;
+  --color-brand-500: 110 150 196;
+  --color-brand-600: 70 114 164;
+  --color-brand-700: 159 187 219;
+  --color-brand-900: 18 37 58;
+
+  --color-danger-50: 69 10 10;
+  --color-danger-100: 127 29 29;
+  --color-danger-200: 153 27 27;
+  --color-danger-300: 185 28 28;
+  --color-danger-400: 220 38 38;
+  --color-danger-500: 239 68 68;
+  --color-danger-600: 252 165 165;
+  --color-danger-700: 254 202 202;
+  --color-danger-800: 185 28 28;
+  --color-danger-900: 69 10 10;
+
+  --color-success-50: 2 44 34;
+  --color-success-100: 6 78 59;
+  --color-success-300: 5 150 105;
+  --color-success-500: 52 211 153;
+  --color-success-600: 110 231 183;
+  --color-success-700: 167 243 208;
+  --color-success-800: 4 120 87;
+
+  --color-warning-100: 120 53 15;
+  --color-warning-300: 217 119 6;
+  --color-warning-500: 251 191 36;
+  --color-warning-600: 252 211 77;
+  --color-warning-700: 253 230 138;
+
+  --color-info-100: 12 74 110;
+  --color-info-300: 2 132 199;
+  --color-info-500: 56 189 248;
+  --color-info-700: 186 230 253;
+}
+
+@layer base {
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-surface;
+  }
+
+  /*
+   * Until now, nothing set a default text/background color anywhere — every element that never
+   * applied its own `text-neutral-*` class (Table's `Td` among others) just inherited the
+   * browser's implicit black-on-transparent default, which happened to look fine as long as
+   * every background in the app was light. Dark mode breaks that assumption (black text on a
+   * dark card is unreadable), so the fix belongs once at the root of inheritance, not patched
+   * into every individual component that was relying on it.
+   */
+  body {
+    @apply bg-neutral-50 text-neutral-900;
+  }
+
+  input,
+  select,
+  textarea {
+    @apply bg-surface text-neutral-900;
+  }
+}

@@ -9,6 +9,7 @@ import type {
   PmTaskData,
   QualificationRecordData,
 } from '@pharmaqms/shared';
+import { REPORT_LETTERHEAD_PDF_OPTIONS } from '../../common/pdf/pdf-letterhead';
 import { PdfRenderService } from '../../common/pdf/pdf-render.service';
 import { CalibrationService } from './calibration.service';
 import { equipmentHistoryReportHtml } from './equipment-history-report-html';
@@ -66,6 +67,6 @@ export class EquipmentHistoryReportService {
   async generatePdf(tenantId: string, equipmentId: string): Promise<Buffer> {
     const report = await this.buildReport(tenantId, equipmentId);
     const html = equipmentHistoryReportHtml(report);
-    return this.pdfRenderService.render(html, { preferCSSPageSize: true });
+    return this.pdfRenderService.render(html, { preferCSSPageSize: true, ...REPORT_LETTERHEAD_PDF_OPTIONS });
   }
 }

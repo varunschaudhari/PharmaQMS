@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../../auth/context/auth-context';
+import { ToastProvider } from '../../../components/ui/toast';
 import { signFakeAccessTokenForTest } from '../../../lib/jwt.test-helpers';
 import { DocumentDetailPage } from './document-detail-page';
 
@@ -68,11 +69,13 @@ function renderPage() {
   return render(
     <AuthProvider>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/documents/doc-1']}>
-          <Routes>
-            <Route path="/documents/:id" element={<DocumentDetailPage />} />
-          </Routes>
-        </MemoryRouter>
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/documents/doc-1']}>
+            <Routes>
+              <Route path="/documents/:id" element={<DocumentDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
       </QueryClientProvider>
     </AuthProvider>,
   );

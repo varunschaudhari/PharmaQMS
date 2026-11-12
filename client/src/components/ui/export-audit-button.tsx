@@ -29,10 +29,10 @@ export function ExportAuditButton({ entityType, entityId, label }: ExportAuditBu
 
   return (
     <span>
-      <button type="button" onClick={() => void handleClick()} className="text-xs text-slate-600 underline">
+      <button type="button" onClick={() => void handleClick()} className="text-xs text-neutral-600 hover:underline">
         {label ?? 'Export CSV'}
       </button>
-      {error && <span className="ml-2 text-xs text-red-600">{error}</span>}
+      {error && <span className="ml-2 text-xs text-danger-600">{error}</span>}
     </span>
   );
 }

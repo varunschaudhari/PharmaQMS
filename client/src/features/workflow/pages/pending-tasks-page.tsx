@@ -1,43 +1,49 @@
 import { useQuery } from '@tanstack/react-query';
+import { ListChecks } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { EmptyState } from '../../../components/ui/empty-state';
+import { PageHeader } from '../../../components/ui/page-header';
+import { SkeletonRow } from '../../../components/ui/skeleton';
+import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchMyPendingTasks } from '../../../lib/workflow-api';
 
 export function PendingTasksPage() {
   const { data: tasks, isLoading } = useQuery({ queryKey: ['my-pending-tasks'], queryFn: fetchMyPendingTasks });
+  const rows = tasks ?? [];
 
   return (
     <div className="space-y-6">
-      <h1 className="text-lg font-semibold text-slate-900">My pending tasks</h1>
+      <PageHeader title="My pending tasks" />
 
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
-      ) : (tasks ?? []).length === 0 ? (
-        <p className="text-sm text-slate-500">Nothing awaiting your action.</p>
+      {!isLoading && rows.length === 0 ? (
+        <EmptyState icon={ListChecks} title="Nothing awaiting your action." />
       ) : (
-        <table className="w-full text-left text-sm">
+        <Table>
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">Entity type</th>
-              <th className="py-1 pr-4 font-medium">Entity</th>
-              <th className="py-1 pr-4 font-medium">Current step</th>
-              <th className="py-1 pr-4 font-medium">Action</th>
+            <tr>
+              <Th>Entity type</Th>
+              <Th>Entity</Th>
+              <Th>Current step</Th>
+              <Th>Action</Th>
             </tr>
           </thead>
           <tbody>
-            {(tasks ?? []).map((task) => (
-              <tr key={task.id} className="border-b border-slate-100">
-                <td className="py-2 pr-4">{task.entityType}</td>
-                <td className="py-2 pr-4">{task.entityId}</td>
-                <td className="py-2 pr-4">{task.currentStep?.name ?? '—'}</td>
-                <td className="py-2 pr-4">
-                  <Link to={`/workflow/instances/${task.id}`} className="text-slate-600 underline">
-                    Review
-                  </Link>
-                </td>
-              </tr>
-            ))}
+            {isLoading
+              ? Array.from({ length: 4 }, (_, index) => <SkeletonRow key={index} columns={4} />)
+              : rows.map((task) => (
+                  <Tr key={task.id}>
+                    <Td>{task.entityType}</Td>
+                    <Td>{task.entityId}</Td>
+                    <Td>{task.currentStep?.name ?? '—'}</Td>
+                    <Td>
+                      <Link to={`/workflow/instances/${task.id}`} className="text-brand-700 hover:underline">
+                        Review
+                      </Link>
+                    </Td>
+                  </Tr>
+                ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </div>
   );

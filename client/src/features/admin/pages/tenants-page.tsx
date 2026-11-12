@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
+import { PageHeader } from '../../../components/ui/page-header';
+import { SkeletonRow } from '../../../components/ui/skeleton';
+import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { createTenant, fetchTenants } from '../../../lib/admin-api';
 
@@ -41,112 +47,57 @@ export function TenantsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-lg font-semibold text-slate-900">Tenants</h1>
-      <p className="text-sm text-slate-600">Platform administrator only.</p>
+      <PageHeader title="Tenants" description="Platform administrator only." />
 
-      <form onSubmit={handleSubmit} className="space-y-3 rounded border border-slate-200 p-4">
+      <form onSubmit={handleSubmit} className="space-y-3 rounded border border-neutral-200 bg-surface p-4">
         <div className="flex flex-wrap gap-3">
-          <div>
-            <label htmlFor="tenant-name" className="block text-xs font-medium text-slate-700">
-              Tenant name
-            </label>
-            <input
-              id="tenant-name"
-              required
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="mt-1 rounded border border-slate-300 px-2 py-1 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="tenant-slug" className="block text-xs font-medium text-slate-700">
-              Slug
-            </label>
-            <input
-              id="tenant-slug"
-              required
-              placeholder="acme-pharma"
-              value={slug}
-              onChange={(event) => setSlug(event.target.value)}
-              className="mt-1 rounded border border-slate-300 px-2 py-1 text-sm"
-            />
-          </div>
+          <FormField label="Tenant name" htmlFor="tenant-name">
+            <Input id="tenant-name" required value={name} onChange={(event) => setName(event.target.value)} />
+          </FormField>
+          <FormField label="Slug" htmlFor="tenant-slug">
+            <Input id="tenant-slug" required placeholder="acme-pharma" value={slug} onChange={(event) => setSlug(event.target.value)} />
+          </FormField>
         </div>
-        <p className="text-xs font-medium text-slate-500">Initial tenant admin</p>
+        <p className="text-xs font-medium text-neutral-500">Initial tenant admin</p>
         <div className="flex flex-wrap gap-3">
-          <div>
-            <label htmlFor="admin-email" className="block text-xs font-medium text-slate-700">
-              Email
-            </label>
-            <input
-              id="admin-email"
-              type="email"
-              required
-              value={adminEmail}
-              onChange={(event) => setAdminEmail(event.target.value)}
-              className="mt-1 rounded border border-slate-300 px-2 py-1 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="admin-fullname" className="block text-xs font-medium text-slate-700">
-              Full name
-            </label>
-            <input
-              id="admin-fullname"
-              required
-              value={adminFullName}
-              onChange={(event) => setAdminFullName(event.target.value)}
-              className="mt-1 rounded border border-slate-300 px-2 py-1 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="admin-password" className="block text-xs font-medium text-slate-700">
-              Password
-            </label>
-            <input
-              id="admin-password"
-              type="password"
-              required
-              value={adminPassword}
-              onChange={(event) => setAdminPassword(event.target.value)}
-              className="mt-1 rounded border border-slate-300 px-2 py-1 text-sm"
-            />
-          </div>
+          <FormField label="Email" htmlFor="admin-email">
+            <Input id="admin-email" type="email" required value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} />
+          </FormField>
+          <FormField label="Full name" htmlFor="admin-fullname">
+            <Input id="admin-fullname" required value={adminFullName} onChange={(event) => setAdminFullName(event.target.value)} />
+          </FormField>
+          <FormField label="Password" htmlFor="admin-password">
+            <Input id="admin-password" type="password" required value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} />
+          </FormField>
         </div>
-        <button
-          type="submit"
-          disabled={createMutation.isPending}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-        >
+        <Button type="submit" variant="primary" isLoading={createMutation.isPending}>
           Provision tenant
-        </button>
+        </Button>
       </form>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger-600">{error}</p>}
 
-      {isLoading ? (
-        <p className="text-sm text-slate-500">Loading…</p>
-      ) : (
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">Name</th>
-              <th className="py-1 pr-4 font-medium">Slug</th>
-              <th className="py-1 pr-4 font-medium">Timezone</th>
-              <th className="py-1 pr-4 font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(tenants ?? []).map((tenant) => (
-              <tr key={tenant.id} className="border-b border-slate-100">
-                <td className="py-2 pr-4">{tenant.name}</td>
-                <td className="py-2 pr-4">{tenant.slug}</td>
-                <td className="py-2 pr-4">{tenant.settings.timezone}</td>
-                <td className="py-2 pr-4">{tenant.isActive ? 'Active' : 'Inactive'}</td>
-              </tr>
+      <Table>
+        <thead>
+          <tr>
+            <Th>Name</Th>
+            <Th>Slug</Th>
+            <Th>Timezone</Th>
+            <Th>Status</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {isLoading && Array.from({ length: 3 }, (_, index) => <SkeletonRow key={index} columns={4} />)}
+          {!isLoading &&
+            (tenants ?? []).map((tenant) => (
+              <Tr key={tenant.id}>
+                <Td>{tenant.name}</Td>
+                <Td>{tenant.slug}</Td>
+                <Td>{tenant.settings.timezone}</Td>
+                <Td>{tenant.isActive ? 'Active' : 'Inactive'}</Td>
+              </Tr>
             ))}
-          </tbody>
-        </table>
-      )}
+        </tbody>
+      </Table>
     </div>
   );
 }

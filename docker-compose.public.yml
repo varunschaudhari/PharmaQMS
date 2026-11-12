@@ -1,0 +1,34 @@
+# Overlay for exposing this app publicly via a Cloudflare quick tunnel — no domain, no account,
+# free HTTPS at Cloudflare's edge. Run alongside the base file, never alone (it doesn't redefine
+# mongo/redis and has no networks/volumes of its own):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --build
+#
+# Only `client`'s port is ever tunneled. The client's nginx reverse-proxies /api/* to `server`
+# internally (see client/nginx.conf), so the whole app is reachable through ONE origin — the
+# tunnel URL — with no CORS configuration needed. `server`/`mongo`/`redis` stay bound to
+# 127.0.0.1 on the host (see docker-compose.yml) and are never exposed by the tunnel itself.
+#
+# APP_BASE_URL below is a placeholder: cloudflared only knows the public URL after it connects
+# (`docker compose -f docker-compose.yml -f docker-compose.public.yml logs cloudflared`), and
+# PLT-7's QR /s/:code links are built from it. Once you have the real URL, put it here and run
+# `docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --no-deps server`
+# to pick it up (no rebuild needed — it's a plain env var).
+services:
+  server:
+    environment:
+      APP_BASE_URL: 'https://progressive-childhood-applied-classes.trycloudflare.com'
+
+  client:
+    build:
+      args:
+        # Relative, same-origin — see client/nginx.conf's /api/ proxy block. Overrides the base
+        # file's absolute http://localhost:4000/api/v1 (which only works for direct host access).
+        VITE_API_URL: /api/v1
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://client:80
+    depends_on:
+      - client
+    restart: unless-stopped

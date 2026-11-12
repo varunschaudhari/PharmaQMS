@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { fetchAuditHistory } from '../../lib/audit-api';
+import { Button } from './button';
 import { ExportAuditButton } from './export-audit-button';
+import { Table, Td, Th, Tr } from './table';
 
 export interface HistoryTabProps {
   entityType: string;
@@ -20,10 +22,10 @@ export function HistoryTab({ entityType, entityId, pageSize = 20 }: HistoryTabPr
   });
 
   if (isLoading) {
-    return <p className="text-sm text-slate-500">Loading history…</p>;
+    return <p className="text-sm text-neutral-500">Loading history…</p>;
   }
   if (isError) {
-    return <p className="text-sm text-red-600">Failed to load history.</p>;
+    return <p className="text-sm text-danger-600">Failed to load history.</p>;
   }
 
   const events = data?.data ?? [];
@@ -33,30 +35,30 @@ export function HistoryTab({ entityType, entityId, pageSize = 20 }: HistoryTabPr
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-900">History</h2>
+        <h2 className="text-sm font-semibold text-neutral-900">History</h2>
         <ExportAuditButton entityType={entityType} entityId={entityId} />
       </div>
 
       {events.length === 0 ? (
-        <p className="text-sm text-slate-500">No history yet.</p>
+        <p className="text-sm text-neutral-500">No history yet.</p>
       ) : (
-        <table className="w-full text-left text-sm">
+        <Table>
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">When</th>
-              <th className="py-1 pr-4 font-medium">Who</th>
-              <th className="py-1 pr-4 font-medium">Action</th>
-              <th className="py-1 pr-4 font-medium">Changes</th>
-              <th className="py-1 pr-4 font-medium">Reason</th>
+            <tr>
+              <Th>When</Th>
+              <Th>Who</Th>
+              <Th>Action</Th>
+              <Th>Changes</Th>
+              <Th>Reason</Th>
             </tr>
           </thead>
           <tbody>
             {events.map((event) => (
-              <tr key={event.id} className="border-b border-slate-100 align-top">
-                <td className="whitespace-nowrap py-2 pr-4">{new Date(event.occurredAt).toLocaleString()}</td>
-                <td className="py-2 pr-4">{event.actorName ?? '—'}</td>
-                <td className="py-2 pr-4">{event.action}</td>
-                <td className="py-2 pr-4">
+              <Tr key={event.id}>
+                <Td className="whitespace-nowrap align-top">{new Date(event.occurredAt).toLocaleString()}</Td>
+                <Td className="align-top">{event.actorName ?? '—'}</Td>
+                <Td className="align-top">{event.action}</Td>
+                <Td className="align-top">
                   {event.changes.length === 0 ? (
                     '—'
                   ) : (
@@ -69,35 +71,25 @@ export function HistoryTab({ entityType, entityId, pageSize = 20 }: HistoryTabPr
                       ))}
                     </ul>
                   )}
-                </td>
-                <td className="py-2 pr-4">{event.reason ?? '—'}</td>
-              </tr>
+                </Td>
+                <Td className="align-top">{event.reason ?? '—'}</Td>
+              </Tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center gap-2 text-sm text-slate-600">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => current - 1)}
-            className="rounded border border-slate-300 px-2 py-1 disabled:opacity-50"
-          >
+        <div className="flex items-center gap-2 text-sm text-neutral-600">
+          <Button type="button" variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>
             Previous
-          </button>
+          </Button>
           <span>
             Page {page} of {totalPages}
           </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => current + 1)}
-            className="rounded border border-slate-300 px-2 py-1 disabled:opacity-50"
-          >
+          <Button type="button" variant="secondary" size="sm" disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)}>
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>

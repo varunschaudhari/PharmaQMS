@@ -2,9 +2,15 @@ import { DocumentVersionState, SignatureMeaning } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { Button, ButtonLink } from '../../../components/ui/button';
+import { Card, CardHeader } from '../../../components/ui/card';
+import { Textarea } from '../../../components/ui/form-controls';
 import { HistoryTab } from '../../../components/ui/history-tab';
+import { PageHeader } from '../../../components/ui/page-header';
 import { SignatureDialog } from '../../../components/ui/signature-dialog';
 import { SignatureManifest } from '../../../components/ui/signature-manifest';
+import { Table, Td, Th, Tr } from '../../../components/ui/table';
+import { useToast } from '../../../components/ui/toast';
 import { WorkflowStepper } from '../../../components/ui/workflow-stepper';
 import { fetchDepartments, fetchRoles } from '../../../lib/admin-api';
 import { extractErrorMessage } from '../../../lib/api-error';
@@ -26,6 +32,7 @@ import { TrainingAssessmentPanel } from '../../training/components/training-asse
 export function DocumentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const [error, setError] = useState<string | null>(null);
   const [obsoleteReason, setObsoleteReason] = useState('');
   const [showObsoleteDialog, setShowObsoleteDialog] = useState(false);
@@ -75,7 +82,10 @@ export function DocumentDetailPage() {
 
   const submitMutation = useMutation({
     mutationFn: () => submitDocumentVersion(id as string, latest!.id),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      showToast('Submitted for review.');
+    },
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to submit.'),
   });
 
@@ -105,148 +115,135 @@ export function DocumentDetailPage() {
     setShowObsoleteDialog(false);
     setObsoleteReason('');
     invalidate();
+    showToast('Document marked obsolete.');
   }
 
   if (!document || !versions) {
-    return <p className="text-sm text-slate-500">Loading…</p>;
+    return <p className="text-sm text-neutral-500">Loading…</p>;
   }
 
   const signatures = [...(versionSignatures ?? []), ...(documentSignatures ?? [])];
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-400">
-            {document.docType.toUpperCase()} — {document.status.replace('_', ' ')}
-          </p>
-          <h1 className="text-lg font-semibold text-slate-900">
-            {document.docNumber} — {document.title}
-          </h1>
-          <p className="text-sm text-slate-600">
+      <PageHeader
+        backTo={{ to: '/documents', label: 'Documents' }}
+        eyebrow={`${document.docType.toUpperCase()} — ${document.status.replace('_', ' ')}`}
+        title={`${document.docNumber} — ${document.title}`}
+        description={
+          <>
             Review every {document.reviewFrequencyMonths} months
             {document.nextReviewDate ? ` — next due ${document.nextReviewDate.slice(0, 10)}` : ''}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {latest?.state === DocumentVersionState.DRAFT && (
-            <button
-              type="button"
-              onClick={() => submitMutation.mutate()}
-              disabled={submitMutation.isPending}
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-            >
-              Submit for review
-            </button>
-          )}
-          {document.effectiveVersion && (
-            <button
-              type="button"
-              onClick={() => void downloadControlledCopy(document.id, document.effectiveVersion!)}
-              className="rounded border border-slate-300 px-3 py-1.5 text-sm"
-            >
-              Print controlled copy
-            </button>
-          )}
-          {document.effectiveVersion && !latestInFlight && (
-            <Link
-              to={`/documents/${document.id}/new-version`}
-              className="rounded border border-slate-300 px-3 py-1.5 text-sm"
-            >
-              Revise (new version)
-            </Link>
-          )}
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <>
+            {latest?.state === DocumentVersionState.DRAFT && (
+              <Button type="button" variant="primary" size="sm" onClick={() => submitMutation.mutate()} isLoading={submitMutation.isPending}>
+                Submit for review
+              </Button>
+            )}
+            {document.effectiveVersion && (
+              <Button type="button" variant="secondary" size="sm" onClick={() => void downloadControlledCopy(document.id, document.effectiveVersion!)}>
+                Print controlled copy
+              </Button>
+            )}
+            {document.effectiveVersion && !latestInFlight && (
+              <ButtonLink to={`/documents/${document.id}/new-version`} variant="secondary" size="sm">
+                Revise (new version)
+              </ButtonLink>
+            )}
+          </>
+        }
+      />
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {workflow && latestInFlight && (
-        <section className="rounded border border-slate-200 bg-white p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Approval workflow</h2>
-            <Link to={`/workflow/instances/${workflow.id}`} className="text-sm text-slate-600 underline">
-              Open approval task
-            </Link>
-          </div>
+        <Card>
+          <CardHeader
+            title="Approval workflow"
+            actions={
+              <Link to={`/workflow/instances/${workflow.id}`} className="text-sm text-neutral-600 underline">
+                Open approval task
+              </Link>
+            }
+          />
           <div className="mt-2">
             <WorkflowStepper instance={workflow} />
           </div>
-        </section>
+        </Card>
       )}
 
-      <section className="rounded border border-slate-200 bg-white p-4">
-        <h2 className="mb-2 text-sm font-semibold text-slate-900">Version history</h2>
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-1 pr-4 font-medium">Version</th>
-              <th className="py-1 pr-4 font-medium">State</th>
-              <th className="py-1 pr-4 font-medium">Change summary</th>
-              <th className="py-1 pr-4 font-medium">Effective</th>
-              <th className="py-1 pr-4 font-medium">File</th>
-            </tr>
-          </thead>
-          <tbody>
-            {versions.map((version) => (
-              <tr key={version.id} className="border-b border-slate-100 align-top">
-                <td className="py-2 pr-4 font-medium">{version.versionLabel}</td>
-                <td className="py-2 pr-4">{version.state.replace('_', ' ')}</td>
-                <td className="py-2 pr-4">{version.changeSummary ?? 'Initial issue'}</td>
-                <td className="py-2 pr-4">{version.effectiveDate ? version.effectiveDate.slice(0, 10) : '—'}</td>
-                <td className="py-2 pr-4">
-                  <button
-                    type="button"
-                    onClick={() => void downloadVersionFile(document.id, version)}
-                    className="text-slate-600 underline"
-                  >
-                    {version.fileName}
-                  </button>
-                </td>
+      <Card>
+        <CardHeader title="Version history" />
+        <div className="mt-2">
+          <Table>
+            <thead>
+              <tr>
+                <Th>Version</Th>
+                <Th>State</Th>
+                <Th>Change summary</Th>
+                <Th>Effective</Th>
+                <Th>File</Th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+            </thead>
+            <tbody>
+              {versions.map((version) => (
+                <Tr key={version.id}>
+                  <Td className="font-medium">{version.versionLabel}</Td>
+                  <Td>{version.state.replace('_', ' ')}</Td>
+                  <Td>{version.changeSummary ?? 'Initial issue'}</Td>
+                  <Td>{version.effectiveDate ? version.effectiveDate.slice(0, 10) : '—'}</Td>
+                  <Td>
+                    <button type="button" onClick={() => void downloadVersionFile(document.id, version)} className="text-neutral-600 underline">
+                      {version.fileName}
+                    </button>
+                  </Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+        </div>
+      </Card>
 
-      <section className="rounded border border-slate-200 bg-white p-4">
-        <h2 className="mb-2 text-sm font-semibold text-slate-900">Signatures</h2>
-        <SignatureManifest signatures={signatures} />
-      </section>
+      <Card>
+        <CardHeader title="Signatures" />
+        <div className="mt-2">
+          <SignatureManifest signatures={signatures} />
+        </div>
+      </Card>
 
       {document.effectiveVersion && (
-        <section className="rounded border border-red-200 bg-white p-4">
-          <h2 className="text-sm font-semibold text-red-700">Obsolete this document (DOC-7)</h2>
-          <p className="mt-1 text-xs text-slate-500">
+        // Deliberately a plain div, not <Card> — overriding Card's own border-neutral-200 via a
+        // className string is a CSS-specificity gamble (source order in Tailwind's generated
+        // stylesheet decides the winner, not class-list order), not worth it for this one
+        // rare danger-tinted section.
+        <div className="rounded border border-danger-200 bg-surface p-4">
+          <h2 className="text-sm font-semibold text-danger-700">Obsolete this document (DOC-7)</h2>
+          <p className="mt-1 text-xs text-neutral-500">
+            This cannot be undone — an obsoleted document cannot be reactivated; a superseding version is a new record.
             Requires QA disposition e-signature. The document leaves user-facing search but is retained and auditable.
           </p>
-          <textarea
+          <Textarea
             aria-label="Reason for obsolescence"
             placeholder="Reason (required)…"
             value={obsoleteReason}
             onChange={(event) => setObsoleteReason(event.target.value)}
             rows={2}
-            className="mt-2 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            className="mt-2"
           />
-          <button
-            type="button"
-            disabled={!obsoleteReason.trim()}
-            onClick={() => setShowObsoleteDialog(true)}
-            className="mt-2 rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-          >
+          <Button type="button" variant="danger" size="sm" disabled={!obsoleteReason.trim()} onClick={() => setShowObsoleteDialog(true)} className="mt-2">
             Obsolete with e-signature…
-          </button>
-        </section>
+          </Button>
+        </div>
       )}
 
-      <section className="rounded border border-slate-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-slate-900">Training distribution (DOC-9)</h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Roles/departments checked here must read-and-understand this document (TRN-1).
-        </p>
+      <Card>
+        <CardHeader title="Training distribution (DOC-9)" description="Roles/departments checked here must read-and-understand this document (TRN-1)." />
         <div className="mt-3 grid grid-cols-2 gap-4">
           <div>
-            <p className="text-xs font-medium uppercase text-slate-400">Roles</p>
+            <p className="text-xs font-medium uppercase text-neutral-400">Roles</p>
             <ul className="mt-1 space-y-1">
               {(roles ?? []).map((role) => (
                 <li key={role.id}>
@@ -263,7 +260,7 @@ export function DocumentDetailPage() {
             </ul>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase text-slate-400">Departments</p>
+            <p className="text-xs font-medium uppercase text-neutral-400">Departments</p>
             <ul className="mt-1 space-y-1">
               {(departments ?? []).map((department) => (
                 <li key={department.id}>
@@ -280,15 +277,15 @@ export function DocumentDetailPage() {
             </ul>
           </div>
         </div>
-      </section>
+      </Card>
 
       {latest && (
         <TrainingAssessmentPanel documentId={document.id} versionId={latest.id} versionLabel={latest.versionLabel} docNumber={document.docNumber} />
       )}
 
-      <section className="rounded border border-slate-200 bg-white p-4">
+      <Card>
         <HistoryTab entityType="Document" entityId={document.id} />
-      </section>
+      </Card>
 
       {showObsoleteDialog && (
         <SignatureDialog

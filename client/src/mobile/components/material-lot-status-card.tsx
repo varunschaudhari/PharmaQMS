@@ -1,35 +1,35 @@
 import { MATERIAL_LOT_STATUS_TRANSITIONS, MaterialLotStatus, SignatureMeaning } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { SignatureDialog } from '../../components/ui/signature-dialog';
+import type { BadgeTone } from '../../components/ui/badge';
+import { Textarea } from '../../components/ui/form-controls';
+import { TwoStepSignDialog } from '../../components/ui/two-step-sign-dialog';
+import { useToast } from '../../components/ui/toast';
 import { extractErrorMessage } from '../../lib/api-error';
 import { dispositionMaterialLotStatus, fetchMaterialLotScanView } from '../../lib/material-lot-api';
+import { MATERIAL_LOT_STATUS_TONE, toneFor } from '../../lib/status-tone';
 
-// QRX-2: large color-coded status banner (SPEC.md §7.4) — green Approved, amber Quarantine/Under
-// Test, red Rejected. Reuses no shared enum for styling (this is presentation-only, same as
-// EQP-3/QRX-1's own STYLES maps).
-const STATUS_STYLES: Record<MaterialLotStatus, { label: string; className: string }> = {
-  [MaterialLotStatus.QUARANTINE]: { label: 'QUARANTINE', className: 'bg-amber-100 text-amber-700 border-amber-300' },
-  [MaterialLotStatus.UNDER_TEST]: { label: 'UNDER TEST', className: 'bg-amber-100 text-amber-700 border-amber-300' },
-  [MaterialLotStatus.APPROVED]: { label: 'APPROVED', className: 'bg-emerald-100 text-emerald-700 border-emerald-300' },
-  [MaterialLotStatus.REJECTED]: { label: 'REJECTED', className: 'bg-red-100 text-red-700 border-red-300' },
+// The large color-coded status banner is a mobile-card-only presentation (uppercase, bg+border) —
+// derived from the same MATERIAL_LOT_STATUS_TONE tone used by the desktop list/detail pages,
+// same technique as the equipment status card's calibration box.
+const TONE_BOX_CLASSES: Record<BadgeTone, string> = {
+  success: 'bg-success-100 text-success-700 border-success-300',
+  warning: 'bg-warning-100 text-warning-700 border-warning-300',
+  danger: 'bg-danger-100 text-danger-700 border-danger-300',
+  neutral: 'bg-neutral-100 text-neutral-500 border-neutral-300',
+  info: 'bg-info-100 text-info-700 border-info-300',
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  quarantine: 'Quarantine',
-  under_test: 'Under Test',
-  approved: 'Approved',
-  rejected: 'Rejected',
-};
-
-type DispositionStep = { toStatus: MaterialLotStatus; phase: 'note' | 'sign' } | null;
+type DispositionStep = { toStatus: MaterialLotStatus; step: 'note' | 'sign' } | null;
 
 // QRX-2: the scan-to-status view (SPEC.md §7.4, Non-Goals §3 — status verification only, no
 // quantities/movement). View-only for non-QA roles; QA sees status-change buttons (one per allowed
-// transition) gated behind a note-then-signature two-step, same pattern as EQP-5's calibration
-// disposition — never both the note form and the signature dialog at once.
+// transition) gated behind a note-then-signature two-step (TwoStepSignDialog — the same
+// consolidated component the desktop material-lot-detail-page uses, since this was previously a
+// near-verbatim duplicate of that page's own note+signature dialog pair).
 export function MaterialLotStatusCard({ lotId }: { lotId: string }) {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const [disposition, setDisposition] = useState<DispositionStep>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +49,7 @@ export function MaterialLotStatusCard({ lotId }: { lotId: string }) {
     onSuccess: () => {
       closeDisposition();
       void queryClient.invalidateQueries({ queryKey: ['material-lot-scan-view', lotId] });
+      showToast('Status updated.');
     },
     onError: (err) => {
       closeDisposition();
@@ -57,39 +58,39 @@ export function MaterialLotStatusCard({ lotId }: { lotId: string }) {
   });
 
   if (isLoading || !card) {
-    return <p className="text-sm text-slate-500">Loading status…</p>;
+    return <p className="text-sm text-neutral-500">Loading status…</p>;
   }
 
-  const style = STATUS_STYLES[card.status];
+  const tone = toneFor(MATERIAL_LOT_STATUS_TONE, card.status);
   const allowedTransitions = MATERIAL_LOT_STATUS_TRANSITIONS[card.status] ?? [];
   const canChangeStatus = card.availableActions.includes('change_status');
 
   return (
     <div className="space-y-4">
-      <div className={`rounded-lg border-2 p-6 text-center shadow-sm ${style.className}`}>
-        <p className="text-4xl font-bold">{style.label}</p>
+      <div className={`rounded-lg border-2 p-6 text-center shadow-sm ${TONE_BOX_CLASSES[tone.tone]}`}>
+        <p className="text-4xl font-bold">{tone.label.toUpperCase()}</p>
         <p className="mt-2 text-sm font-medium">{card.lotCode}</p>
       </div>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-        <h1 className="text-lg font-semibold text-slate-900">{card.materialName}</h1>
-        {card.manufacturer && <p className="text-sm text-slate-600">{card.manufacturer}</p>}
-        <p className="text-sm text-slate-600">Received {card.receivedDate.slice(0, 10)}</p>
+      <div className="rounded-lg border border-neutral-200 bg-surface p-4 shadow-sm">
+        <h1 className="text-lg font-semibold text-neutral-900">{card.materialName}</h1>
+        {card.manufacturer && <p className="text-sm text-neutral-600">{card.manufacturer}</p>}
+        <p className="text-sm text-neutral-600">Received {card.receivedDate.slice(0, 10)}</p>
       </div>
 
-      <div className="rounded border border-slate-200 bg-white p-3">
-        <p className="text-xs uppercase text-slate-400">Disposition</p>
+      <div className="rounded border border-neutral-200 bg-surface p-3">
+        <p className="text-xs uppercase text-neutral-400">Disposition</p>
         {card.lastDisposition ? (
-          <p className="mt-1 text-sm text-slate-700">
+          <p className="mt-1 text-sm text-neutral-700">
             {card.lastDisposition.userFullName} — {card.lastDisposition.signedAt.slice(0, 16).replace('T', ' ')}
-            {card.lastDisposition.reason && <span className="block text-xs text-slate-500">{card.lastDisposition.reason}</span>}
+            {card.lastDisposition.reason && <span className="block text-xs text-neutral-500">{card.lastDisposition.reason}</span>}
           </p>
         ) : (
-          <p className="mt-1 text-sm text-slate-500">No QA disposition recorded yet.</p>
+          <p className="mt-1 text-sm text-neutral-500">No QA disposition recorded yet.</p>
         )}
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {canChangeStatus && allowedTransitions.length > 0 && (
         <div className="grid grid-cols-1 gap-2">
@@ -99,50 +100,36 @@ export function MaterialLotStatusCard({ lotId }: { lotId: string }) {
               type="button"
               onClick={() => {
                 setError(null);
-                setDisposition({ toStatus, phase: 'note' });
+                setDisposition({ toStatus, step: 'note' });
               }}
-              className="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900"
+              className="min-h-[44px] rounded border border-neutral-300 bg-surface px-3 py-3 text-sm font-medium text-neutral-900"
             >
-              Move to {STATUS_LABELS[toStatus] ?? toStatus}
+              Move to {toneFor(MATERIAL_LOT_STATUS_TONE, toStatus).label}
             </button>
           ))}
         </div>
       )}
 
-      {disposition?.phase === 'note' && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 flex items-center justify-center bg-black/40">
-          <div className="w-full max-w-sm space-y-3 rounded-lg bg-white p-6 shadow-lg">
-            <h2 className="text-base font-semibold text-slate-900">QA Disposition — {STATUS_LABELS[disposition.toStatus]}</h2>
-            <textarea
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder="Disposition note (optional)"
-              rows={3}
-              className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
-            />
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={closeDisposition} className="rounded border border-slate-300 px-3 py-1.5 text-sm">
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => setDisposition({ toStatus: disposition.toStatus, phase: 'sign' })}
-                className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white"
-              >
-                Continue to sign
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {disposition?.phase === 'sign' && (
-        <SignatureDialog
+      {disposition && (
+        <TwoStepSignDialog
+          step={disposition.step}
+          onStepChange={(step) => setDisposition({ toStatus: disposition.toStatus, step })}
+          title={`QA Disposition — ${toneFor(MATERIAL_LOT_STATUS_TONE, disposition.toStatus).label}`}
           meaning={SignatureMeaning.QA_DISPOSITION}
+          noteValid
           onSign={async (token) => {
             await dispositionMutation.mutateAsync(token);
           }}
           onCancel={closeDisposition}
-        />
+        >
+          {(disposition.toStatus === MaterialLotStatus.APPROVED || disposition.toStatus === MaterialLotStatus.REJECTED) && (
+            <p className="text-xs font-medium text-danger-600">
+              {toneFor(MATERIAL_LOT_STATUS_TONE, disposition.toStatus).label} is terminal — this cannot be undone. A lot found bad after
+              approval gets a new record.
+            </p>
+          )}
+          <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Disposition note (optional)" rows={3} />
+        </TwoStepSignDialog>
       )}
     </div>
   );

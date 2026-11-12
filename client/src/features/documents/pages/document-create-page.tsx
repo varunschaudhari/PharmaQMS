@@ -2,6 +2,10 @@ import { DocumentType } from '@pharmaqms/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Button } from '../../../components/ui/button';
+import { Input, Select } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
+import { PageHeader } from '../../../components/ui/page-header';
 import { fetchDepartments } from '../../../lib/admin-api';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { createDocument } from '../../../lib/documents-api';
@@ -36,61 +40,35 @@ export function DocumentCreatePage() {
 
   return (
     <div className="max-w-lg space-y-6">
-      <h1 className="text-lg font-semibold text-slate-900">New document</h1>
-      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-slate-200 bg-white p-4">
-        <div>
-          <label htmlFor="doc-title" className="block text-sm font-medium text-slate-700">
-            Title
-          </label>
-          <input
-            id="doc-title"
-            required
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label htmlFor="doc-type" className="block text-sm font-medium text-slate-700">
-            Type
-          </label>
-          <select
-            id="doc-type"
-            value={docType}
-            onChange={(event) => setDocType(event.target.value as DocumentType)}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
-          >
+      <PageHeader backTo={{ to: '/documents', label: 'Documents' }} title="New document" />
+      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+        <FormField label="Title" htmlFor="doc-title" required>
+          <Input id="doc-title" required value={title} onChange={(event) => setTitle(event.target.value)} />
+        </FormField>
+
+        <FormField label="Type" htmlFor="doc-type" required>
+          <Select id="doc-type" value={docType} onChange={(event) => setDocType(event.target.value as DocumentType)}>
             <option value={DocumentType.SOP}>SOP</option>
             <option value={DocumentType.SPECIFICATION}>Specification</option>
             <option value={DocumentType.PROTOCOL}>Protocol</option>
             <option value={DocumentType.FORMAT}>Format</option>
             <option value={DocumentType.POLICY}>Policy</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="doc-department" className="block text-sm font-medium text-slate-700">
-            Department
-          </label>
-          <select
-            id="doc-department"
-            required
-            value={departmentId}
-            onChange={(event) => setDepartmentId(event.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
-          >
+          </Select>
+        </FormField>
+
+        <FormField label="Department" htmlFor="doc-department" required>
+          <Select id="doc-department" required value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
             <option value="">Select department…</option>
             {(departments ?? []).map((department) => (
               <option key={department.id} value={department.id}>
                 {department.name} ({department.code})
               </option>
             ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="doc-review-frequency" className="block text-sm font-medium text-slate-700">
-            Review frequency (months)
-          </label>
-          <input
+          </Select>
+        </FormField>
+
+        <FormField label="Review frequency (months)" htmlFor="doc-review-frequency" required>
+          <Input
             id="doc-review-frequency"
             type="number"
             min={1}
@@ -98,13 +76,10 @@ export function DocumentCreatePage() {
             required
             value={reviewFrequencyMonths}
             onChange={(event) => setReviewFrequencyMonths(Number(event.target.value))}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
           />
-        </div>
-        <div>
-          <label htmlFor="doc-file" className="block text-sm font-medium text-slate-700">
-            File (PDF or DOCX)
-          </label>
+        </FormField>
+
+        <FormField label="File (PDF or DOCX)" htmlFor="doc-file">
           <input
             id="doc-file"
             type="file"
@@ -112,15 +87,12 @@ export function DocumentCreatePage() {
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             className="mt-1 w-full text-sm"
           />
-        </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <button
-          type="submit"
-          disabled={createMutation.isPending}
-          className="rounded bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
-        >
+        </FormField>
+
+        {error && <p className="text-sm text-danger-600">{error}</p>}
+        <Button type="submit" variant="primary" isLoading={createMutation.isPending}>
           Create document
-        </button>
+        </Button>
       </form>
     </div>
   );
