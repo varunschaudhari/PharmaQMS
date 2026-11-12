@@ -12,12 +12,14 @@ const { resolveQrCode, checkDocVersion } = vi.hoisted(() => ({
   checkDocVersion: vi.fn(),
 }));
 const { fetchEquipmentStatusCard } = vi.hoisted(() => ({ fetchEquipmentStatusCard: vi.fn() }));
+const { fetchTrainingSessionScanView } = vi.hoisted(() => ({ fetchTrainingSessionScanView: vi.fn() }));
 
 vi.mock('../../lib/qr-api', () => ({
   resolveQrCode,
   checkDocVersion,
 }));
 vi.mock('../../lib/equipment-api', () => ({ fetchEquipmentStatusCard }));
+vi.mock('../../lib/training-api', () => ({ fetchTrainingSessionScanView }));
 
 function LoginProbe() {
   const location = useLocation();
@@ -110,6 +112,33 @@ describe('PLT-7 mobile scan landing (/s/:code)', () => {
     await waitFor(() => expect(fetchEquipmentStatusCard).toHaveBeenCalledWith('eqp-1'));
     expect(await screen.findByText('NOT SCHEDULED')).toBeInTheDocument();
     // The generic stub's "arrives with its module" text must NOT appear for Equipment.
+    expect(screen.queryByText(/arrives with its module/)).not.toBeInTheDocument();
+  });
+
+  it('TRN-8: an authenticated scan of a TrainingSession code renders the mark-attendance card, not the generic stub', async () => {
+    localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ fullName: 'Shop Floor Op' }));
+    resolveQrCode.mockResolvedValue({
+      code: 'ABCDE23456',
+      entityType: 'TrainingSession',
+      entityId: 'session-1',
+      entityCode: 'TRS-0001',
+      entityName: 'GMP Awareness Refresher',
+    });
+    fetchTrainingSessionScanView.mockResolvedValue({
+      id: 'session-1',
+      sessionCode: 'TRS-0001',
+      title: 'GMP Awareness Refresher',
+      trainerName: 'Quinn QA',
+      scheduledAt: '2026-08-05T10:00:00.000Z',
+      location: 'Training Room A',
+      attendeeCount: 0,
+      hasCheckedIn: false,
+    });
+
+    renderScan('/s/ABCDE23456');
+
+    await waitFor(() => expect(fetchTrainingSessionScanView).toHaveBeenCalledWith('session-1'));
+    expect(await screen.findByRole('button', { name: 'Mark my attendance' })).toBeInTheDocument();
     expect(screen.queryByText(/arrives with its module/)).not.toBeInTheDocument();
   });
 

@@ -137,6 +137,51 @@ export interface ExternalTrainingRecordData {
   createdAt: string;
 }
 
+// TRN-8: a trainer-led session (SPEC.md §7.2) — a scheduled event with its own PLT-5 code and
+// PLT-7 QR, scanned by attendees to mark their own presence. Deliberately has no lifecycle/status
+// (unlike Room/Equipment/MaterialLot) — a session is just a record of an event and its attendees,
+// with nothing else to transition. Not linked to a document/version, same "standalone" scoping
+// decision as TRN-7's ExternalTrainingRecord — SPEC's one-line requirement is purely about
+// attendance capture, not about proving completion of a specific document's training.
+export interface TrainingSessionData {
+  id: string;
+  tenantId: string;
+  // PLT-5: e.g. TRS-0001 — assigned by the numbering service at creation, never inline.
+  sessionCode: string;
+  title: string;
+  trainerName: string;
+  scheduledAt: string;
+  location: string | null;
+  attendeeCount: number;
+  qr: { code: string; scanUrl: string } | null;
+  createdByUserId: string;
+  createdAt: string;
+}
+
+// TRN-8: one attendee's check-in — immutable once created (Iron Rule 3), at most one per
+// (session, user) so a re-scan is harmless rather than a duplicate record.
+export interface TrainingSessionAttendanceData {
+  id: string;
+  tenantId: string;
+  sessionId: string;
+  userId: string;
+  userFullName: string;
+  checkedInAt: string;
+}
+
+// TRN-8: the mobile scan-view projection — mirrors QRX-1/QRX-2's own scan-view shape (a viewer-
+// scoped read model, not the full admin record) — `hasCheckedIn` is scoped to the CURRENT viewer.
+export interface TrainingSessionScanViewData {
+  id: string;
+  sessionCode: string;
+  title: string;
+  trainerName: string;
+  scheduledAt: string;
+  location: string | null;
+  attendeeCount: number;
+  hasCheckedIn: boolean;
+}
+
 // DOC-9 + TRN-3: broadcast whenever a document's training audience or its currently-required
 // version changes — fired both by editing the distribution list and by a version becoming
 // Effective. Carries a full snapshot so PLT-6/TRN never has to read the Documents module's own

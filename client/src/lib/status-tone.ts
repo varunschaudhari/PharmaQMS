@@ -8,6 +8,7 @@ import {
   PmTaskStatus,
   QualificationStatus,
   RoomStatus,
+  SparePartStatus,
   TrainingAssessmentStatus,
   TrainingAssignmentStatus,
   WorkflowInstanceStatus,
@@ -80,6 +81,12 @@ export const QUALIFICATION_STATUS_TONE: Record<QualificationStatus, ToneEntry> =
 export const CALIBRATION_AGENCY_STATUS_TONE: Record<CalibrationAgencyStatus, ToneEntry> = {
   [CalibrationAgencyStatus.ACTIVE]: { tone: 'success', label: 'Active' },
   [CalibrationAgencyStatus.SUSPENDED]: { tone: 'warning', label: 'Suspended' },
+};
+
+// EQP-12: spare-parts-list-page.tsx/spare-part-detail-page.tsx's catalog status.
+export const SPARE_PART_STATUS_TONE: Record<SparePartStatus, ToneEntry> = {
+  [SparePartStatus.ACTIVE]: { tone: 'success', label: 'Active' },
+  [SparePartStatus.DISCONTINUED]: { tone: 'warning', label: 'Discontinued' },
 };
 
 // EQP-7: maintenance-queue-page.tsx/maintenance-task-panel.tsx's task status.

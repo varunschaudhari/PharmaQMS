@@ -5,7 +5,9 @@ import { StorageModule } from '../../common/storage/storage.module';
 import { AuditModule } from '../../platform/audit/audit.module';
 import { User, UserSchema } from '../../platform/auth/schemas/user.schema';
 import { EsignModule } from '../../platform/esign/esign.module';
+import { NumberingModule } from '../../platform/numbering/numbering.module';
 import { DueDateScannerRegistry } from '../../platform/notifications/due-date/due-date-scanner.registry';
+import { QrModule } from '../../platform/qr/qr.module';
 import { Department, DepartmentSchema } from '../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantSchema } from '../../platform/tenant/schemas/tenant.schema';
 import {
@@ -16,6 +18,8 @@ import { ExternalTrainingRecord, ExternalTrainingRecordSchema } from './schemas/
 import { TrainingAssessmentAttempt, TrainingAssessmentAttemptSchema } from './schemas/training-assessment-attempt.schema';
 import { TrainingAssessment, TrainingAssessmentSchema } from './schemas/training-assessment.schema';
 import { TrainingAssignment, TrainingAssignmentSchema } from './schemas/training-assignment.schema';
+import { TrainingSession, TrainingSessionSchema } from './schemas/training-session.schema';
+import { TrainingSessionAttendance, TrainingSessionAttendanceSchema } from './schemas/training-session-attendance.schema';
 import { ExternalTrainingController } from './external-training.controller';
 import { ExternalTrainingService } from './external-training.service';
 import { TrainingAssessmentController } from './training-assessment.controller';
@@ -23,6 +27,8 @@ import { TrainingAssessmentService } from './training-assessment.service';
 import { TrainingController } from './training.controller';
 import { TrainingOverdueScanner } from './training-overdue.scanner';
 import { TrainingService } from './training.service';
+import { TrainingSessionController } from './training-session.controller';
+import { TrainingSessionService } from './training-session.service';
 import { TrainingSyncListener } from './training-sync.listener';
 
 // TRN module (SPEC.md §7.2) — depends only on platform services (User/Tenant/Department
@@ -35,6 +41,10 @@ import { TrainingSyncListener } from './training-sync.listener';
 // TrainingAssessmentService — has no document/version linkage at all and no dependency on
 // TrainingService, so it needs only its own model + User (StorageModule imported for its
 // certificate uploads, the one new infra dependency this module didn't already need).
+// TRN-8's TrainingSessionService is likewise independent of TrainingService (no document/version
+// linkage), but — unlike ExternalTrainingService — its sessions are PLT-5 numbered and PLT-7
+// QR-minted (same "master entity, scannable from birth" precedent as Room/Equipment), hence the
+// NumberingModule/QrModule imports.
 @Module({
   imports: [
     MongooseModule.forFeature([
@@ -43,6 +53,8 @@ import { TrainingSyncListener } from './training-sync.listener';
       { name: TrainingAssessment.name, schema: TrainingAssessmentSchema },
       { name: TrainingAssessmentAttempt.name, schema: TrainingAssessmentAttemptSchema },
       { name: ExternalTrainingRecord.name, schema: ExternalTrainingRecordSchema },
+      { name: TrainingSession.name, schema: TrainingSessionSchema },
+      { name: TrainingSessionAttendance.name, schema: TrainingSessionAttendanceSchema },
       { name: User.name, schema: UserSchema },
       { name: Tenant.name, schema: TenantSchema },
       { name: Department.name, schema: DepartmentSchema },
@@ -51,10 +63,19 @@ import { TrainingSyncListener } from './training-sync.listener';
     EsignModule,
     PdfModule,
     StorageModule,
+    NumberingModule,
+    QrModule,
   ],
-  controllers: [TrainingController, TrainingAssessmentController, ExternalTrainingController],
-  providers: [TrainingService, TrainingAssessmentService, ExternalTrainingService, TrainingSyncListener, TrainingOverdueScanner],
-  exports: [TrainingService, TrainingAssessmentService, ExternalTrainingService],
+  controllers: [TrainingController, TrainingAssessmentController, ExternalTrainingController, TrainingSessionController],
+  providers: [
+    TrainingService,
+    TrainingAssessmentService,
+    ExternalTrainingService,
+    TrainingSessionService,
+    TrainingSyncListener,
+    TrainingOverdueScanner,
+  ],
+  exports: [TrainingService, TrainingAssessmentService, ExternalTrainingService, TrainingSessionService],
 })
 export class TrainingModule implements OnModuleInit {
   constructor(

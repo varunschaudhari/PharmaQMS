@@ -7,6 +7,7 @@ import { checkDocVersion, resolveQrCode } from '../../lib/qr-api';
 import { EquipmentStatusCard } from '../components/equipment-status-card';
 import { MaterialLotStatusCard } from '../components/material-lot-status-card';
 import { RoomStatusCard } from '../components/room-status-card';
+import { TrainingSessionCard } from '../components/training-session-card';
 import { MobileShell } from '../mobile-shell';
 
 // PLT-7 / DOC-5: /s/:code — the scan landing router. Printed controlled-copy codes resolve to
@@ -130,6 +131,11 @@ function ResolvedEntity({ code }: { code: string }) {
   // QRX-2: material lot scans render the status-verification card.
   if (data.entityType === 'MaterialLot') {
     return <MaterialLotStatusCard lotId={data.entityId} />;
+  }
+
+  // TRN-8: trainer-led session scans render the mark-my-attendance card.
+  if (data.entityType === 'TrainingSession') {
+    return <TrainingSessionCard sessionId={data.entityId} />;
   }
 
   return (

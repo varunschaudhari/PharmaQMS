@@ -44,6 +44,7 @@ import { ROOM_NUMBERING_TYPE } from '../modules/rooms/room-entity-types';
 import { Room, RoomDocument } from '../modules/rooms/schemas/room.schema';
 import { RoomCleaningService, type RoomCleaningActor } from '../modules/rooms/room-cleaning.service';
 import { RoomService } from '../modules/rooms/room.service';
+import { TRAINING_SESSION_NUMBERING_TYPE } from '../modules/training/training-entity-types';
 import { Role, RoleDocument } from '../platform/auth/schemas/role.schema';
 import { User, UserDocument } from '../platform/auth/schemas/user.schema';
 import { EsignService } from '../platform/esign/esign.service';
@@ -146,6 +147,7 @@ const NUMBERING_SCHEMES = [
   { entityType: ROOM_NUMBERING_TYPE, prefix: 'ROOM', useDepartmentToken: false, paddingWidth: 3, yearlyReset: false },
   { entityType: MATERIAL_LOT_NUMBERING_TYPE, prefix: 'LOT', useDepartmentToken: false, paddingWidth: 3, yearlyReset: false },
   { entityType: TEST_RECORD_NUMBERING_TYPE, prefix: 'TR', useDepartmentToken: false, paddingWidth: 4, yearlyReset: false },
+  { entityType: TRAINING_SESSION_NUMBERING_TYPE, prefix: 'TRS', useDepartmentToken: false, paddingWidth: 4, yearlyReset: false },
 ];
 
 const USERS: Array<{ email: string; fullName: string; role: string; department: string | null }> = [

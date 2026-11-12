@@ -1,4 +1,13 @@
-import type { ExternalTrainingRecordData, TrainingAssignmentData, TrainingMatrixEntryData } from '@pharmaqms/shared';
+import type {
+  CreateTrainingSessionRequest,
+  ExternalTrainingRecordData,
+  PaginationMeta,
+  TrainingAssignmentData,
+  TrainingMatrixEntryData,
+  TrainingSessionAttendanceData,
+  TrainingSessionData,
+  TrainingSessionScanViewData,
+} from '@pharmaqms/shared';
 import { apiClient } from './api-client';
 
 export async function fetchMyTrainingAssignments(): Promise<TrainingAssignmentData[]> {
@@ -69,4 +78,55 @@ export async function openExternalTrainingCertificate(userId: string, recordId: 
   const url = URL.createObjectURL(response.data as Blob);
   window.open(url, '_blank');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+// TRN-8: trainer-led sessions + QR attendance capture.
+export interface TrainingSessionListResponse {
+  data: TrainingSessionData[];
+  meta: PaginationMeta;
+}
+
+export async function fetchTrainingSessionList(options?: { page?: number; limit?: number; search?: string }): Promise<TrainingSessionListResponse> {
+  const response = await apiClient.get('/training/sessions', {
+    params: { page: options?.page ?? 1, limit: options?.limit ?? 20, ...(options?.search ? { search: options.search } : {}) },
+  });
+  return response.data;
+}
+
+export async function fetchTrainingSession(id: string): Promise<TrainingSessionData> {
+  const response = await apiClient.get(`/training/sessions/${id}`);
+  return response.data.data;
+}
+
+export async function createTrainingSession(payload: CreateTrainingSessionRequest): Promise<TrainingSessionData> {
+  const response = await apiClient.post('/training/sessions', payload);
+  return response.data.data;
+}
+
+export async function fetchTrainingSessionAttendees(id: string): Promise<TrainingSessionAttendanceData[]> {
+  const response = await apiClient.get(`/training/sessions/${id}/attendees`);
+  return response.data.data;
+}
+
+// TRN-8: reached by the mobile scan flow — hasCheckedIn is scoped to the current viewer.
+export async function fetchTrainingSessionScanView(id: string): Promise<TrainingSessionScanViewData> {
+  const response = await apiClient.get(`/training/sessions/${id}/scan-view`);
+  return response.data.data;
+}
+
+// TRN-8: "attendee scans session QR to mark presence" — needs only authentication, no body.
+export async function markTrainingSessionAttendance(id: string): Promise<TrainingSessionAttendanceData> {
+  const response = await apiClient.post(`/training/sessions/${id}/attendance`);
+  return response.data.data;
+}
+
+// TRN-8: label PDFs are JWT-authenticated — fetch as a blob, same pattern as downloadRoomLabel.
+export async function downloadTrainingSessionLabel(code: string, size: 'single' | 'a4'): Promise<void> {
+  const response = await apiClient.get(`/qr/codes/${code}/label.pdf`, { params: { size }, responseType: 'blob' });
+  const url = URL.createObjectURL(response.data as Blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `qr-label-${code}-${size}.pdf`;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }

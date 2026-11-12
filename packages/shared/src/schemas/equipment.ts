@@ -8,6 +8,7 @@ import {
   QualificationType,
 } from '../enums/equipment';
 import { CleaningType } from '../enums/logbook';
+import { SparePartStatus } from '../enums/spare-part';
 
 export const createEquipmentRequestSchema = z.object({
   name: z.string().min(1, 'name is required'),
@@ -208,3 +209,40 @@ export const listEquipmentQuerySchema = z.object({
   search: z.string().optional(),
 });
 export type ListEquipmentQuery = z.infer<typeof listEquipmentQuerySchema>;
+
+// EQP-12: spare-parts catalog — partNumber is plain user input (the manufacturer/supplier's own
+// identifier), not PLT-5-numbered. linkedEquipmentIds is unvalidated at this layer (existence is
+// checked in the service, same "opaque id, service validates" pattern as CalibrationSchedule's
+// agencyId within this same module).
+export const createSparePartRequestSchema = z.object({
+  partNumber: z.string().min(1, 'partNumber is required'),
+  name: z.string().min(1, 'name is required'),
+  description: z.string().optional(),
+  supplier: z.string().optional(),
+  linkedEquipmentIds: z.array(z.string().min(1)).default([]),
+});
+export type CreateSparePartRequest = z.infer<typeof createSparePartRequestSchema>;
+
+export const updateSparePartRequestSchema = z.object({
+  partNumber: z.string().min(1).optional(),
+  name: z.string().min(1).optional(),
+  description: z.string().optional(),
+  supplier: z.string().optional(),
+  linkedEquipmentIds: z.array(z.string().min(1)).optional(),
+});
+export type UpdateSparePartRequest = z.infer<typeof updateSparePartRequestSchema>;
+
+// EQP-12: the only way status changes — never a direct field write (CLAUDE.md transition maps).
+export const transitionSparePartStatusRequestSchema = z.object({
+  status: z.nativeEnum(SparePartStatus),
+});
+export type TransitionSparePartStatusRequest = z.infer<typeof transitionSparePartStatusRequestSchema>;
+
+export const listSparePartsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  status: z.nativeEnum(SparePartStatus).optional(),
+  linkedEquipmentId: z.string().optional(),
+  search: z.string().optional(),
+});
+export type ListSparePartsQuery = z.infer<typeof listSparePartsQuerySchema>;

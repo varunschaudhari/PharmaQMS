@@ -53,6 +53,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/training/my-assignments', label: 'My trainings' },
       { to: '/training/matrix', label: 'Training matrix' },
       { to: '/training/overdue', label: 'Overdue' },
+      { to: '/training/sessions', label: 'Sessions' },
     ],
   },
   {
@@ -65,6 +66,8 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/equipment/maintenance-tasks', label: 'Maintenance queue' },
       { to: '/equipment/pm-tasks', label: 'PM queue' },
       { to: '/equipment/calibration-agencies', label: 'Calibration agencies', end: true },
+      { to: '/equipment/spare-parts', label: 'Spare parts', end: true },
+      { to: '/equipment/utilization', label: 'Utilization' },
     ],
   },
   {

@@ -28,6 +28,10 @@ const ReviewDuePage = lazy(() => import('../features/documents/pages/review-due-
 const CalibrationAgenciesListPage = lazy(() => import('../features/equipment/pages/calibration-agencies-list-page').then((m) => ({ default: m.CalibrationAgenciesListPage })));
 const CalibrationAgencyCreatePage = lazy(() => import('../features/equipment/pages/calibration-agency-create-page').then((m) => ({ default: m.CalibrationAgencyCreatePage })));
 const CalibrationAgencyDetailPage = lazy(() => import('../features/equipment/pages/calibration-agency-detail-page').then((m) => ({ default: m.CalibrationAgencyDetailPage })));
+const SparePartsListPage = lazy(() => import('../features/equipment/pages/spare-parts-list-page').then((m) => ({ default: m.SparePartsListPage })));
+const SparePartCreatePage = lazy(() => import('../features/equipment/pages/spare-part-create-page').then((m) => ({ default: m.SparePartCreatePage })));
+const SparePartDetailPage = lazy(() => import('../features/equipment/pages/spare-part-detail-page').then((m) => ({ default: m.SparePartDetailPage })));
+const EquipmentUtilizationPage = lazy(() => import('../features/equipment/pages/equipment-utilization-page').then((m) => ({ default: m.EquipmentUtilizationPage })));
 const CalibrationCertificateRegistryPage = lazy(() => import('../features/equipment/pages/calibration-certificate-registry-page').then((m) => ({ default: m.CalibrationCertificateRegistryPage })));
 const CalibrationDueByAgencyPage = lazy(() => import('../features/equipment/pages/calibration-due-by-agency-page').then((m) => ({ default: m.CalibrationDueByAgencyPage })));
 const CalibrationDuePage = lazy(() => import('../features/equipment/pages/calibration-due-page').then((m) => ({ default: m.CalibrationDuePage })));
@@ -49,6 +53,9 @@ const EmployeeRecordPage = lazy(() => import('../features/training/pages/employe
 const MyTrainingsPage = lazy(() => import('../features/training/pages/my-trainings-page').then((m) => ({ default: m.MyTrainingsPage })));
 const TrainingMatrixPage = lazy(() => import('../features/training/pages/training-matrix-page').then((m) => ({ default: m.TrainingMatrixPage })));
 const TrainingOverduePage = lazy(() => import('../features/training/pages/training-overdue-page').then((m) => ({ default: m.TrainingOverduePage })));
+const TrainingSessionsListPage = lazy(() => import('../features/training/pages/training-sessions-list-page').then((m) => ({ default: m.TrainingSessionsListPage })));
+const TrainingSessionCreatePage = lazy(() => import('../features/training/pages/training-session-create-page').then((m) => ({ default: m.TrainingSessionCreatePage })));
+const TrainingSessionDetailPage = lazy(() => import('../features/training/pages/training-session-detail-page').then((m) => ({ default: m.TrainingSessionDetailPage })));
 
 function RouteFallback() {
   return (
@@ -211,6 +218,36 @@ export function AppRouter() {
           }
         />
         <Route
+          path="/training/sessions"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <TrainingSessionsListPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/training/sessions/new"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <TrainingSessionCreatePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/training/sessions/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <TrainingSessionDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/equipment"
           element={
             <ProtectedRoute>
@@ -306,6 +343,46 @@ export function AppRouter() {
             <ProtectedRoute>
               <DesktopShell>
                 <CalibrationAgencyDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/spare-parts"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <SparePartsListPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/spare-parts/new"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <SparePartCreatePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/spare-parts/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <SparePartDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/equipment/utilization"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <EquipmentUtilizationPage />
               </DesktopShell>
             </ProtectedRoute>
           }

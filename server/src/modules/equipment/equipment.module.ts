@@ -22,6 +22,8 @@ import { EquipmentHistoryReportService } from './equipment-history-report.servic
 import { EquipmentPmScanner } from './equipment-pm.scanner';
 import { EquipmentQualificationScanner } from './equipment-qualification.scanner';
 import { EquipmentService } from './equipment.service';
+import { EquipmentUtilizationController } from './equipment-utilization.controller';
+import { EquipmentUtilizationService } from './equipment-utilization.service';
 import { LogbookController } from './logbook.controller';
 import { LogbookService } from './logbook.service';
 import { MaintenanceController } from './maintenance.controller';
@@ -39,6 +41,9 @@ import { MaintenanceTask, MaintenanceTaskSchema } from './schemas/maintenance-ta
 import { PmPlan, PmPlanSchema } from './schemas/pm-plan.schema';
 import { PmTask, PmTaskSchema } from './schemas/pm-task.schema';
 import { QualificationRecord, QualificationRecordSchema } from './schemas/qualification-record.schema';
+import { SparePart, SparePartSchema } from './schemas/spare-part.schema';
+import { SparePartController } from './spare-part.controller';
+import { SparePartService } from './spare-part.service';
 
 // EQP module (SPEC.md §7.3) — depends only on platform services (Department/Tenant/User
 // re-registered per the established cross-module convention). EQP-4/5 calibration, EQP-6/7
@@ -60,6 +65,7 @@ import { QualificationRecord, QualificationRecordSchema } from './schemas/qualif
       { name: PmPlan.name, schema: PmPlanSchema },
       { name: PmTask.name, schema: PmTaskSchema },
       { name: CalibrationAgency.name, schema: CalibrationAgencySchema },
+      { name: SparePart.name, schema: SparePartSchema },
     ]),
     NumberingModule,
     QrModule,
@@ -76,6 +82,8 @@ import { QualificationRecord, QualificationRecordSchema } from './schemas/qualif
     QualificationController,
     PmController,
     EquipmentHistoryController,
+    SparePartController,
+    EquipmentUtilizationController,
     EquipmentController,
   ],
   providers: [
@@ -91,8 +99,20 @@ import { QualificationRecord, QualificationRecordSchema } from './schemas/qualif
     EquipmentQualificationScanner,
     EquipmentPmScanner,
     EquipmentHistoryReportService,
+    SparePartService,
+    EquipmentUtilizationService,
   ],
-  exports: [EquipmentService, CalibrationService, CalibrationAgencyService, MaintenanceService, LogbookService, QualificationService, PmService],
+  exports: [
+    EquipmentService,
+    CalibrationService,
+    CalibrationAgencyService,
+    MaintenanceService,
+    LogbookService,
+    QualificationService,
+    PmService,
+    SparePartService,
+    EquipmentUtilizationService,
+  ],
 })
 export class EquipmentModule implements OnModuleInit {
   constructor(

@@ -16,6 +16,7 @@ import {
 } from '../../../lib/equipment-api';
 import { EQUIPMENT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { CalibrationPanel } from '../components/calibration-panel';
+import { EquipmentUtilizationPanel } from '../components/equipment-utilization-panel';
 import { LogbookPanel } from '../components/logbook-panel';
 import { MaintenanceTaskPanel } from '../components/maintenance-task-panel';
 import { PmPanel } from '../components/pm-panel';
@@ -138,6 +139,8 @@ export function EquipmentDetailPage() {
       <LogbookPanel equipmentId={equipment.id} />
 
       <MaintenanceTaskPanel equipmentId={equipment.id} />
+
+      <EquipmentUtilizationPanel equipmentId={equipment.id} />
 
       <Card>
         <HistoryTab entityType="Equipment" entityId={equipment.id} />

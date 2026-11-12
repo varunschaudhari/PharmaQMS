@@ -6,3 +6,7 @@ export const TRAINING_ASSESSMENT_ENTITY_TYPE = 'TrainingAssessment';
 // per record) — same "audit against the record itself" precedent as TrainingAssessment/
 // TrainingAssignment, rather than a synthetic "User" entity type that doesn't exist elsewhere.
 export const EXTERNAL_TRAINING_RECORD_ENTITY_TYPE = 'ExternalTrainingRecord';
+// TRN-8: a trainer-led session's own identity for audit/QR records — mirrors Room/Equipment's
+// own entity-type + numbering-type pair exactly, since sessions are scanned/labeled the same way.
+export const TRAINING_SESSION_ENTITY_TYPE = 'TrainingSession';
+export const TRAINING_SESSION_NUMBERING_TYPE = 'TRAINING_SESSION';

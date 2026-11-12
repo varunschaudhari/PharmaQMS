@@ -67,4 +67,8 @@ export enum AuditAction {
   // TRN-7: recorded against the ExternalTrainingRecord itself when a classroom/external training
   // event is manually entered.
   EXTERNAL_TRAINING_RECORDED = 'external_training_recorded',
+  // TRN-8: recorded against the TrainingSession — once when scheduled, and once per attendee
+  // check-in (so the session's own HistoryTab doubles as its attendance audit trail).
+  TRAINING_SESSION_CREATED = 'training_session_created',
+  TRAINING_SESSION_ATTENDANCE_MARKED = 'training_session_attendance_marked',
 }

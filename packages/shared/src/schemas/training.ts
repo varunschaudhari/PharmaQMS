@@ -58,3 +58,21 @@ export const createExternalTrainingRecordRequestSchema = z.object({
   notes: z.string().optional(),
 });
 export type CreateExternalTrainingRecordRequest = z.infer<typeof createExternalTrainingRecordRequestSchema>;
+
+// TRN-8: scheduling a trainer-led session — no e-signature, no status (see TrainingSessionData's
+// header comment for why); attendance itself needs no request body at all (marking is "the
+// current authenticated user checked in," nothing else to validate).
+export const createTrainingSessionRequestSchema = z.object({
+  title: z.string().min(1, 'title is required'),
+  trainerName: z.string().min(1, 'trainerName is required'),
+  scheduledAt: z.string().min(1, 'scheduledAt is required'),
+  location: z.string().optional(),
+});
+export type CreateTrainingSessionRequest = z.infer<typeof createTrainingSessionRequestSchema>;
+
+export const listTrainingSessionsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  search: z.string().optional(),
+});
+export type ListTrainingSessionsQuery = z.infer<typeof listTrainingSessionsQuerySchema>;

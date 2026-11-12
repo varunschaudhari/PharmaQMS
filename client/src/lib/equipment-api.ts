@@ -9,6 +9,7 @@ import type {
   EquipmentData,
   EquipmentStatus,
   EquipmentStatusCardData,
+  EquipmentUtilizationData,
   LogbookEntryData,
   MaintenanceTaskData,
   PaginationMeta,
@@ -307,4 +308,15 @@ export async function downloadEquipmentHistoryReport(equipmentId: string): Promi
   anchor.download = `equipment-history-${equipmentId}.pdf`;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+// EQP-12: usage-based utilization analytics, derived from EQP-6's own logbook entries.
+export async function fetchEquipmentUtilization(equipmentId: string): Promise<EquipmentUtilizationData> {
+  const response = await apiClient.get(`/equipment/${equipmentId}/utilization`);
+  return response.data.data;
+}
+
+export async function fetchAllEquipmentUtilization(): Promise<EquipmentUtilizationData[]> {
+  const response = await apiClient.get('/equipment/utilization');
+  return response.data.data;
 }
