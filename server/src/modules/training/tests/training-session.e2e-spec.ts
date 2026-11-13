@@ -76,6 +76,19 @@ describe('TRN-8 Training Session HTTP surface', () => {
   let sessionId: string;
   let scanCode: string;
 
+  // Runs first on purpose: the next test asserts the first VALID session is TRS-0001, which proves
+  // these rejected requests consumed no PLT-5 number (no gap in the sequence).
+  it('TRN-8 / PLT-5 / Iron Rule 7: an invalid scheduledAt is rejected at the edge and consumes no session number', async () => {
+    for (const scheduledAt of ['not-a-date', '2026-02-30T10:00:00Z', '2026-08-05T10:00']) {
+      const response = await request(server())
+        .post('/api/v1/training/sessions')
+        .set('Authorization', `Bearer ${qaToken}`)
+        .send({ title: 'Bad date', trainerName: 'Quinn QA', scheduledAt });
+      expect(response.status).toBe(HttpStatus.BAD_REQUEST);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    }
+  });
+
   it('TRN-8: QA (training:create) schedules a trainer-led session with a PLT-5 code and a QR code', async () => {
     const response = await request(server())
       .post('/api/v1/training/sessions')

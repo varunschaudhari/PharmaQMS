@@ -6,6 +6,7 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { AuditExportService } from './audit-export.service';
 import { AuditService } from './audit.service';
 import { auditEventsToCsv } from './csv.util';
+import { contentDisposition } from '../../common/http/content-disposition';
 
 // PLT-2: generic per-record history + CSV export, shared by every future business module.
 // No extra @RequirePermission() beyond authentication (already enforced globally) — a caller can
@@ -79,6 +80,6 @@ function safeFileName(value: string): string {
 
 function sendFile(res: Response, contentType: string, filename: string, body: string | Buffer): void {
   res.setHeader('Content-Type', contentType);
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Content-Disposition', contentDisposition('attachment', filename));
   res.send(body);
 }

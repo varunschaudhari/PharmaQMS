@@ -17,6 +17,7 @@ import {
   type TransitionCalibrationAgencyStatusRequest,
   type UpdateCalibrationAgencyRequest,
 } from './dto/equipment.dto';
+import { contentDisposition } from '../../common/http/content-disposition';
 
 // EQP-11 (SPEC.md §7.3): external calibration agency master, agency-wise due list, and the
 // certificate registry — all equipment:view/edit gated, same permission split calibration
@@ -53,7 +54,7 @@ export class CalibrationAgencyController {
   async exportDueCsv(@CurrentTenant() tenantId: string, @Res() res: Response): Promise<void> {
     const csv = await this.agencyService.exportDueByAgencyCsv(tenantId);
     res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', 'attachment; filename="calibration-due-by-agency.csv"');
+    res.setHeader('Content-Disposition', contentDisposition('attachment', 'calibration-due-by-agency.csv'));
     res.send(csv);
   }
 
@@ -64,7 +65,7 @@ export class CalibrationAgencyController {
   async exportDuePdf(@CurrentTenant() tenantId: string, @Res() res: Response): Promise<void> {
     const pdf = await this.agencyService.generateDueByAgencyPdf(tenantId);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'attachment; filename="calibration-due-by-agency.pdf"');
+    res.setHeader('Content-Disposition', contentDisposition('attachment', 'calibration-due-by-agency.pdf'));
     res.send(pdf);
   }
 
@@ -120,7 +121,7 @@ export class CalibrationAgencyController {
   async downloadCertificate(@CurrentTenant() tenantId: string, @Param('id') id: string, @Param('certificateId') certificateId: string, @Res() res: Response): Promise<void> {
     const file = await this.agencyService.getCertificateFile(tenantId, id, certificateId);
     res.setHeader('Content-Type', file.contentType);
-    res.setHeader('Content-Disposition', `inline; filename="${file.fileName.replace(/"/g, '')}"`);
+    res.setHeader('Content-Disposition', contentDisposition('inline', file.fileName));
     res.send(file.buffer);
   }
 }

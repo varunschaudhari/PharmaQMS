@@ -155,6 +155,28 @@ describe('PLT-1 PLT-8 Role / permission-matrix administration (SPEC §5.3)', () 
     expect(allowed.status).toBe(HttpStatus.OK);
   });
 
+  it('PLT-1: deactivating the last active admin, or moving them to a non-admin role, is refused too', async () => {
+    const soloTenantId = new mongoose.Types.ObjectId().toString();
+    const soloAdminRole = await roleModel.create({ tenantId: soloTenantId, name: 'Tenant Admin', permissions: ALL_PERMISSION_KEYS });
+    const viewerRole = await roleModel.create({ tenantId: soloTenantId, name: 'Viewer', permissions: ['documents:view'] });
+    await seedUser(soloTenantId, 'solo.admin@example.com', soloAdminRole._id);
+    const soloAdmin = await userModel.findOne({ tenantId: soloTenantId, email: 'solo.admin@example.com' });
+    const soloToken = (await login(soloTenantId, 'solo.admin@example.com')).accessToken;
+    const patchSelf = (body: Record<string, unknown>) =>
+      request(server()).patch(`/api/v1/admin/users/${soloAdmin?._id.toString() as string}`).set('Authorization', `Bearer ${soloToken}`).send(body);
+
+    const deactivate = await patchSelf({ isActive: false, reason: 'Leaving.' });
+    expect(deactivate.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(deactivate.body.error.message).toContain('admin:edit');
+
+    const demote = await patchSelf({ roleId: viewerRole._id.toString(), reason: 'Stepping down.' });
+    expect(demote.status).toBe(HttpStatus.BAD_REQUEST);
+
+    // Once a second active admin exists, the same change is allowed.
+    await seedUser(soloTenantId, 'second.admin@example.com', soloAdminRole._id);
+    expect((await patchSelf({ roleId: viewerRole._id.toString(), reason: 'Handing over to the second admin.' })).status).toBe(HttpStatus.OK);
+  });
+
   it('PLT-1: a user without admin permissions cannot list or edit roles', async () => {
     const operator = await login(tenantId, 'operator@example.com');
     const list = await request(server()).get('/api/v1/admin/roles').set('Authorization', `Bearer ${operator.accessToken}`);

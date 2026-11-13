@@ -18,6 +18,11 @@ const PASSWORD = 'Correct1!';
 // (the assessment/attempt endpoints operate on documentId/versionId as opaque strings, same as
 // TrainingAssignment itself — they don't require the full DOC-3/DOC-9 approval chain that
 // training.e2e-spec.ts already covers for TRN-1..TRN-5).
+// Document/version ids come from the Documents module and are always Mongo ObjectIds in production;
+// malformed route ids are rejected with 404 by the global ObjectIdParamsGuard (Iron Rule 7).
+const DOC_ID = '64f000000000000000000d01';
+const VER_ID = '64f000000000000000000e01';
+
 describe('TRN-6 Assessments HTTP surface', () => {
   let app: INestApplication;
   let mongod: MongoMemoryServer;
@@ -66,10 +71,10 @@ describe('TRN-6 Assessments HTTP surface', () => {
     const assignment = await assignmentModel.create({
       tenantId,
       userId: operator._id.toString(),
-      documentId: 'doc-1',
+      documentId: DOC_ID,
       docNumber: 'SOP-QA-001',
       documentTitle: 'Cleaning of pH meters',
-      versionId: 'ver-1',
+      versionId: VER_ID,
       versionLabel: '1.0',
       status: 'pending',
       assignedAt: new Date(),
@@ -87,7 +92,7 @@ describe('TRN-6 Assessments HTTP surface', () => {
 
   it('TRN-6: an operator without training:edit cannot author an assessment', async () => {
     const response = await request(server())
-      .put('/api/v1/training/documents/doc-1/versions/ver-1/assessment')
+      .put(`/api/v1/training/documents/${DOC_ID}/versions/${VER_ID}/assessment`)
       .set('Authorization', `Bearer ${operatorToken}`)
       .send({ docNumber: 'SOP-QA-001', versionLabel: '1.0', questions: [{ questionText: 'Q1?', options: ['A', 'B'], correctOptionIndex: 0 }] });
     expect(response.status).toBe(HttpStatus.FORBIDDEN);
@@ -95,7 +100,7 @@ describe('TRN-6 Assessments HTTP surface', () => {
 
   it('TRN-6: QA authors then approves an assessment', async () => {
     const upserted = await request(server())
-      .put('/api/v1/training/documents/doc-1/versions/ver-1/assessment')
+      .put(`/api/v1/training/documents/${DOC_ID}/versions/${VER_ID}/assessment`)
       .set('Authorization', `Bearer ${qaToken}`)
       .send({
         docNumber: 'SOP-QA-001',
@@ -108,7 +113,7 @@ describe('TRN-6 Assessments HTTP surface', () => {
     expect(upserted.body.data.status).toBe('draft');
 
     const approved = await request(server())
-      .post('/api/v1/training/documents/doc-1/versions/ver-1/assessment/approve')
+      .post(`/api/v1/training/documents/${DOC_ID}/versions/${VER_ID}/assessment/approve`)
       .set('Authorization', `Bearer ${qaToken}`);
     expect(approved.status).toBe(HttpStatus.CREATED);
     expect(approved.body.data.status).toBe('approved');
@@ -148,7 +153,7 @@ describe('TRN-6 Assessments HTTP surface', () => {
     const getAttempt = await request(server()).get(`/api/v1/training/assignments/${assignmentId}/assessment`).set('Authorization', `Bearer ${outsiderToken}`);
     expect(getAttempt.status).toBe(HttpStatus.NOT_FOUND);
 
-    const authoring = await request(server()).get('/api/v1/training/documents/doc-1/versions/ver-1/assessment').set('Authorization', `Bearer ${outsiderToken}`);
+    const authoring = await request(server()).get(`/api/v1/training/documents/${DOC_ID}/versions/${VER_ID}/assessment`).set('Authorization', `Bearer ${outsiderToken}`);
     expect(authoring.body.data).toBeNull();
   });
 });

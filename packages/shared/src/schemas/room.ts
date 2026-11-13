@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CleaningType } from '../enums/logbook';
 import { RoomCleaningFrequency, RoomClassification, RoomStatus } from '../enums/room';
 import { changeReasonSchema } from './change-reason';
+import { dateInputSchema } from './date-input';
 
 // QRX-1: room/area master create/update — mirrors createEquipmentRequestSchema's shape.
 export const createRoomRequestSchema = z.object({
@@ -43,8 +44,8 @@ export type TransitionRoomStatusRequest = z.infer<typeof transitionRoomStatusReq
 export const upsertRoomCleaningScheduleRequestSchema = z.object({
   routineFrequency: z.nativeEnum(RoomCleaningFrequency),
   fullCleaningIntervalDays: z.coerce.number().int().min(1).max(365),
-  nextRoutineDueDate: z.string().min(1, 'nextRoutineDueDate is required'),
-  nextFullDueDate: z.string().min(1, 'nextFullDueDate is required'),
+  nextRoutineDueDate: dateInputSchema('nextRoutineDueDate'),
+  nextFullDueDate: dateInputSchema('nextFullDueDate'),
 });
 export type UpsertRoomCleaningScheduleRequest = z.infer<typeof upsertRoomCleaningScheduleRequestSchema>;
 

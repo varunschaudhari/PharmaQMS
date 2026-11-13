@@ -2,8 +2,6 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
   ErrorCode,
-  PermissionAction,
-  PermissionModule,
   type CreateRoleRequest,
   type PermissionKey,
   type RoleData,
@@ -13,9 +11,9 @@ import { Model, Types } from 'mongoose';
 import { AppException } from '../../common/exceptions/app.exception';
 import { Role, RoleDocument } from '../auth/schemas/role.schema';
 import { User, UserDocument } from '../auth/schemas/user.schema';
+import { ADMIN_EDIT, assertActiveAdminRemains } from './admin-continuity.util';
 
 const MONGO_DUPLICATE_KEY = 11000;
-const ADMIN_EDIT: PermissionKey = `${PermissionModule.ADMIN}:${PermissionAction.EDIT}`;
 
 // PLT-1 / PLT-8 (SPEC.md §5.3): "Role-based access control with per-module permissions … Roles are
 // tenant-configurable from a permission matrix." Roles are never deleted (Iron Rule 3 — users and
@@ -57,7 +55,7 @@ export class RoleAdminService {
     // Lock-out guard: a tenant must always keep at least one ACTIVE user who can administer it,
     // otherwise nobody could ever reassign roles again (short of a platform-support intervention).
     if (role.permissions.includes(ADMIN_EDIT) && !nextPermissions.includes(ADMIN_EDIT)) {
-      await this.assertAnotherActiveAdminRemains(tenantId, role._id);
+      await assertActiveAdminRemains(this.roleModel, this.userModel, tenantId, { roleId: role._id });
     }
 
     if (dto.name !== undefined) role.name = dto.name;
@@ -80,19 +78,6 @@ export class RoleAdminService {
     return role;
   }
 
-  private async assertAnotherActiveAdminRemains(tenantId: string, changingRoleId: Types.ObjectId): Promise<void> {
-    const otherAdminRoles = await this.roleModel.find({ tenantId, _id: { $ne: changingRoleId }, permissions: ADMIN_EDIT }, { _id: 1 });
-    const activeAdmins = otherAdminRoles.length
-      ? await this.userModel.countDocuments({ tenantId, isActive: true, roleId: { $in: otherAdminRoles.map((r) => r._id) } })
-      : 0;
-    if (activeAdmins === 0) {
-      throw new AppException(
-        ErrorCode.VALIDATION_ERROR,
-        `At least one active user must keep the "${ADMIN_EDIT}" permission — removing it from this role would leave nobody able to administer the tenant.`,
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-  }
 }
 
 function dedupe(permissions: PermissionKey[]): PermissionKey[] {

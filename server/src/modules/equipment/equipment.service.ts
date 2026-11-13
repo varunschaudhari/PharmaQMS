@@ -114,7 +114,8 @@ export class EquipmentService {
     if (dto.location !== undefined) equipment.location = dto.location;
     if (dto.roomId !== undefined) equipment.roomId = dto.roomId as unknown as EquipmentDocument['roomId'];
     if (dto.isGmpCritical !== undefined) equipment.isGmpCritical = dto.isGmpCritical;
-    if (dto.installDate !== undefined) equipment.installDate = new Date(dto.installDate);
+    // An empty string clears the install date (it never becomes an Invalid Date).
+    if (dto.installDate !== undefined) equipment.installDate = dto.installDate ? new Date(dto.installDate) : null;
     await equipment.save();
 
     return { before, after: await this.toData(tenantId, equipment) };

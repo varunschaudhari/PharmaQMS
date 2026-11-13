@@ -9,6 +9,7 @@ import { AppException } from '../../common/exceptions/app.exception';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { createExternalTrainingRecordRequestSchema, type CreateExternalTrainingRecordRequest } from './dto/training.dto';
 import { ExternalTrainingService, type UploadedCertificateFile } from './external-training.service';
+import { contentDisposition } from '../../common/http/content-disposition';
 
 const TRAINING_VIEW_PERMISSION = `${PermissionModule.TRAINING}:${PermissionAction.VIEW}`;
 
@@ -58,7 +59,7 @@ export class ExternalTrainingController {
     this.assertCanViewRecord(user, userId);
     const file = await this.externalTrainingService.getCertificate(tenantId, userId, recordId);
     res.setHeader('Content-Type', file.contentType);
-    res.setHeader('Content-Disposition', `inline; filename="${file.fileName.replace(/"/g, '')}"`);
+    res.setHeader('Content-Disposition', contentDisposition('inline', file.fileName));
     res.send(file.buffer);
   }
 

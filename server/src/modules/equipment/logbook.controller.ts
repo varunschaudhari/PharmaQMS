@@ -18,6 +18,7 @@ import {
   type LogUsageStopRequest,
 } from './dto/equipment.dto';
 import { LogbookService, type UploadedPhoto } from './logbook.service';
+import { contentDisposition } from '../../common/http/content-disposition';
 
 // EQP-6/EQP-7: the digital logbook. Every logging action needs only authentication — the
 // authenticated QR scan itself is the access control (same "no elevated permission" pattern as
@@ -99,7 +100,7 @@ export class LogbookController {
   ): Promise<void> {
     const file = await this.logbookService.getPhoto(tenantId, id, entryId);
     res.setHeader('Content-Type', file.contentType);
-    res.setHeader('Content-Disposition', `inline; filename="${file.fileName.replace(/"/g, '')}"`);
+    res.setHeader('Content-Disposition', contentDisposition('inline', file.fileName));
     res.send(file.buffer);
   }
 }

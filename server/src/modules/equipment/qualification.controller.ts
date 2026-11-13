@@ -11,6 +11,7 @@ import {
   type CreateQualificationRecordRequest,
 } from './dto/equipment.dto';
 import { QualificationService, type UploadedQualificationFile } from './qualification.service';
+import { contentDisposition } from '../../common/http/content-disposition';
 
 // EQP-8: qualification records (IQ/OQ/PQ/REQUALIFICATION). No SignatureGuard here — SPEC's
 // one-line EQP-8 requirement never mentions an e-signature (unlike EQP-4/EQP-9), so this is a
@@ -77,7 +78,7 @@ export class QualificationController {
   ): Promise<void> {
     const file = await this.qualificationService.getFile(tenantId, id, recordId, 'protocol');
     res.setHeader('Content-Type', file.contentType);
-    res.setHeader('Content-Disposition', `inline; filename="${file.fileName.replace(/"/g, '')}"`);
+    res.setHeader('Content-Disposition', contentDisposition('inline', file.fileName));
     res.send(file.buffer);
   }
 
@@ -91,7 +92,7 @@ export class QualificationController {
   ): Promise<void> {
     const file = await this.qualificationService.getFile(tenantId, id, recordId, 'report');
     res.setHeader('Content-Type', file.contentType);
-    res.setHeader('Content-Disposition', `inline; filename="${file.fileName.replace(/"/g, '')}"`);
+    res.setHeader('Content-Disposition', contentDisposition('inline', file.fileName));
     res.send(file.buffer);
   }
 }

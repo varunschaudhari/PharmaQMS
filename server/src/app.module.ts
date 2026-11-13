@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller';
@@ -9,6 +9,8 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { SessionActivityGuard } from './common/guards/session-activity.guard';
 import { TestRecordModule } from './demo/test-record/test-record.module';
 import { DocumentsModule } from './modules/documents/documents.module';
+import { ObjectIdParamsGuard } from './common/guards/object-id-params.guard';
+import { Utf8FileNamesPipe } from './common/pipes/utf8-file-names.pipe';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { TenantGuard } from './common/guards/tenant.guard';
 import { authConfig } from './platform/auth/config/auth.config';
@@ -71,6 +73,10 @@ import { MaterialsModule } from './modules/materials/material-lot.module';
     { provide: APP_GUARD, useClass: SessionActivityGuard },
     { provide: APP_GUARD, useClass: TenantGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    // Iron Rule 7: malformed record ids in the URL are a 404, never a Mongoose CastError (500).
+    { provide: APP_GUARD, useClass: ObjectIdParamsGuard },
+    // SPEC §5.4 (ALCOA+ original/accurate): uploaded file names keep their real UTF-8 spelling.
+    { provide: APP_PIPE, useClass: Utf8FileNamesPipe },
   ],
 })
 export class AppModule {}

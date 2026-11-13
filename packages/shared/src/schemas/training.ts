@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dateInputSchema } from './date-input';
 
 // TRN-2: read-and-understood completion is e-signed (PLT-3) — no extra fields; the meaning is
 // fixed to "Trained — read and understood" server-side.
@@ -54,7 +55,7 @@ export type SubmitTrainingAssessmentAttemptRequest = z.infer<typeof submitTraini
 export const createExternalTrainingRecordRequestSchema = z.object({
   title: z.string().min(1, 'title is required'),
   trainingProvider: z.string().min(1, 'trainingProvider is required'),
-  trainingDate: z.string().min(1, 'trainingDate is required'),
+  trainingDate: dateInputSchema('trainingDate'),
   notes: z.string().optional(),
 });
 export type CreateExternalTrainingRecordRequest = z.infer<typeof createExternalTrainingRecordRequestSchema>;
@@ -65,7 +66,7 @@ export type CreateExternalTrainingRecordRequest = z.infer<typeof createExternalT
 export const createTrainingSessionRequestSchema = z.object({
   title: z.string().min(1, 'title is required'),
   trainerName: z.string().min(1, 'trainerName is required'),
-  scheduledAt: z.string().min(1, 'scheduledAt is required'),
+  scheduledAt: dateInputSchema('scheduledAt'),
   location: z.string().optional(),
 });
 export type CreateTrainingSessionRequest = z.infer<typeof createTrainingSessionRequestSchema>;

@@ -17,6 +17,7 @@ import { AuthService } from '../auth/auth.service';
 import { authConfig } from '../auth/config/auth.config';
 import { Role, RoleDocument } from '../auth/schemas/role.schema';
 import { User, UserDocument } from '../auth/schemas/user.schema';
+import { ADMIN_EDIT, assertActiveAdminRemains } from './admin-continuity.util';
 
 export interface CreateUserInput {
   tenantId: string;
@@ -101,6 +102,23 @@ export class UserAdminService {
     return { before, after: toUserAdminData(user) };
   }
 
+  // PLT-1 / PLT-8 (SPEC.md §5.3): deactivating the last active administrator, or moving them to a
+  // role without admin:edit, would leave the tenant with nobody able to administer it — refused.
+  private async assertAdminContinuity(tenantId: string, user: UserDocument, input: UpdateUserInput): Promise<void> {
+    if (!user.isActive) return; // an inactive user isn't administering anything today
+    const currentRole = await this.roleModel.findOne({ _id: user.roleId, tenantId });
+    if (!currentRole?.permissions.includes(ADMIN_EDIT)) return;
+
+    let losesAdmin = input.isActive === false;
+    if (!losesAdmin && input.roleId !== undefined && input.roleId !== user.roleId.toString()) {
+      const nextRole = await this.roleModel.findOne({ _id: input.roleId, tenantId });
+      losesAdmin = Boolean(nextRole) && !nextRole?.permissions.includes(ADMIN_EDIT);
+    }
+    if (losesAdmin) {
+      await assertActiveAdminRemains(this.roleModel, this.userModel, tenantId, { userId: user._id });
+    }
+  }
+
   async updateUser(
     tenantId: string,
     userId: string,
@@ -112,6 +130,7 @@ export class UserAdminService {
     }
     const before = userSnapshot(user);
     const previousRoleId = user.roleId.toString();
+    await this.assertAdminContinuity(tenantId, user, input);
     const previousDepartmentId = user.departmentId ? user.departmentId.toString() : null;
 
     if (input.fullName !== undefined) user.fullName = input.fullName;

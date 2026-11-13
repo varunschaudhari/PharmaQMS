@@ -12,6 +12,7 @@ import {
   type QrLabelQuery,
 } from './dto/qr.dto';
 import { QrService } from './qr.service';
+import { contentDisposition } from '../../common/http/content-disposition';
 
 // PLT-7: QR short-code service. Resolution/rendering need only an authenticated session (any
 // operator scans labels); minting codes is an admin action (business modules mint their own
@@ -59,7 +60,7 @@ export class QrController {
   ): Promise<void> {
     const pdf = await this.qrService.generateLabelPdf(tenantId, code, query.size);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="qr-label-${code}-${query.size}.pdf"`);
+    res.setHeader('Content-Disposition', contentDisposition('attachment', `qr-label-${code}-${query.size}.pdf`));
     res.send(pdf);
   }
 }

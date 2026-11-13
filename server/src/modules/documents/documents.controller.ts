@@ -45,6 +45,7 @@ import { SignatureGuard } from '../../common/guards/signature.guard';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { ControlledCopyService } from './controlled-copy.service';
 import { DOCUMENT_ENTITY_TYPE, DocumentsService } from './documents.service';
+import { contentDisposition } from '../../common/http/content-disposition';
 
 // DOC-1/DOC-2/DOC-8: document + version CRUD. Lifecycle transitions beyond draft-cancel happen
 // through the PLT-4 workflow integration (Session DOC-3), never through a direct status write.
@@ -269,7 +270,7 @@ export class DocumentsController {
       versionId,
     );
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('Content-Disposition', contentDisposition('attachment', fileName));
     res.send(pdf);
   }
 
@@ -282,7 +283,7 @@ export class DocumentsController {
   ): Promise<void> {
     const file = await this.documentsService.getVersionFile(tenantId, versionId);
     res.setHeader('Content-Type', file.contentType);
-    res.setHeader('Content-Disposition', `attachment; filename="${file.fileName.replace(/"/g, '')}"`);
+    res.setHeader('Content-Disposition', contentDisposition('attachment', file.fileName));
     res.send(file.buffer);
   }
 }

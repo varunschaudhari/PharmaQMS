@@ -10,6 +10,7 @@ import {
 import { CleaningType } from '../enums/logbook';
 import { SparePartStatus } from '../enums/spare-part';
 import { changeReasonSchema } from './change-reason';
+import { dateInputSchema, optionalDateInputSchema } from './date-input';
 
 export const createEquipmentRequestSchema = z.object({
   name: z.string().min(1, 'name is required'),
@@ -23,7 +24,7 @@ export const createEquipmentRequestSchema = z.object({
   roomId: z.string().min(1).nullable().optional(),
   departmentId: z.string().min(1, 'departmentId is required'),
   isGmpCritical: z.coerce.boolean().default(false),
-  installDate: z.string().optional(),
+  installDate: optionalDateInputSchema('installDate'),
 });
 export type CreateEquipmentRequest = z.infer<typeof createEquipmentRequestSchema>;
 
@@ -35,7 +36,7 @@ export const updateEquipmentRequestSchema = z.object({
   location: z.string().min(1).optional(),
   roomId: z.string().min(1).nullable().optional(),
   isGmpCritical: z.coerce.boolean().optional(),
-  installDate: z.string().optional(),
+  installDate: optionalDateInputSchema('installDate'),
   // SPEC §5.1: mandatory reason for changes to a live record.
   reason: changeReasonSchema,
 });
@@ -58,7 +59,7 @@ export const createCalibrationScheduleRequestSchema = z.object({
   agencyType: z.enum(['internal', 'external']),
   agencyName: z.string().optional(),
   agencyId: z.string().min(1).optional(),
-  nextDueDate: z.string().min(1, 'nextDueDate is required'),
+  nextDueDate: dateInputSchema('nextDueDate'),
 });
 export type CreateCalibrationScheduleRequest = z.infer<typeof createCalibrationScheduleRequestSchema>;
 
@@ -69,7 +70,7 @@ export const createCalibrationAgencyRequestSchema = z.object({
   contactEmail: z.string().email().optional().or(z.literal('')),
   contactPhone: z.string().optional(),
   accreditationNumber: z.string().optional(),
-  accreditationValidUntil: z.string().optional(),
+  accreditationValidUntil: optionalDateInputSchema('accreditationValidUntil'),
 });
 export type CreateCalibrationAgencyRequest = z.infer<typeof createCalibrationAgencyRequestSchema>;
 
@@ -79,7 +80,7 @@ export const updateCalibrationAgencyRequestSchema = z.object({
   contactEmail: z.string().email().optional().or(z.literal('')),
   contactPhone: z.string().optional(),
   accreditationNumber: z.string().optional(),
-  accreditationValidUntil: z.string().optional(),
+  accreditationValidUntil: optionalDateInputSchema('accreditationValidUntil'),
   // SPEC §5.1: mandatory reason for changes to a live record.
   reason: changeReasonSchema,
 });
@@ -98,8 +99,8 @@ export type TransitionCalibrationAgencyStatusRequest = z.infer<typeof transition
 export const listCalibrationCertificatesQuerySchema = z.object({
   agencyId: z.string().min(1).optional(),
   equipmentId: z.string().min(1).optional(),
-  fromDate: z.string().optional(),
-  toDate: z.string().optional(),
+  fromDate: optionalDateInputSchema('fromDate'),
+  toDate: optionalDateInputSchema('toDate'),
 });
 export type ListCalibrationCertificatesQuery = z.infer<typeof listCalibrationCertificatesQuerySchema>;
 
@@ -107,7 +108,7 @@ export type ListCalibrationCertificatesQuery = z.infer<typeof listCalibrationCer
 // fields, so numeric/boolean fields arrive as strings and are coerced).
 export const recordCalibrationResultRequestSchema = z
   .object({
-    performedDate: z.string().min(1, 'performedDate is required'),
+    performedDate: dateInputSchema('performedDate'),
     result: z.nativeEnum(CalibrationResult),
     toleranceNotes: z.string().optional(),
     // EQP-5: mandatory impact-assessment note when the result is FAIL — enforced here AND
@@ -182,7 +183,7 @@ export type VerifyMaintenanceTaskRequest = z.infer<typeof verifyMaintenanceTaskR
 // mandatory, report optional at creation and attachable later via a separate endpoint).
 export const createQualificationRecordRequestSchema = z.object({
   qualificationType: z.nativeEnum(QualificationType),
-  performedDate: z.string().min(1, 'performedDate is required'),
+  performedDate: dateInputSchema('performedDate'),
   result: z.nativeEnum(QualificationResult),
   notes: z.string().optional(),
   // Only meaningful for PQ/REQUALIFICATION + PASS; ignored otherwise (checked in the service).
@@ -198,7 +199,7 @@ export type AttachQualificationReportRequest = z.infer<typeof attachQualificatio
 export const upsertPmPlanRequestSchema = z.object({
   frequencyMonths: z.coerce.number().int().min(1).max(120),
   checklistText: z.string().min(1, 'checklistText is required'),
-  nextDueDate: z.string().min(1, 'nextDueDate is required'),
+  nextDueDate: dateInputSchema('nextDueDate'),
 });
 export type UpsertPmPlanRequest = z.infer<typeof upsertPmPlanRequestSchema>;
 

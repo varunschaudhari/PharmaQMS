@@ -21,6 +21,7 @@ import {
   type RecordCalibrationResultRequest,
 } from './dto/equipment.dto';
 import { CalibrationService, type UploadedCertificateFile } from './calibration.service';
+import { contentDisposition } from '../../common/http/content-disposition';
 
 // EQP-4/EQP-5: calibration schedule/record management, nested under the equipment resource.
 // Scheduling + recording a result are engineering/maintenance actions (equipment:edit); QA
@@ -83,7 +84,7 @@ export class CalibrationController {
   ): Promise<void> {
     const file = await this.calibrationService.getCertificateFile(tenantId, id, recordId);
     res.setHeader('Content-Type', file.contentType);
-    res.setHeader('Content-Disposition', `inline; filename="${file.fileName.replace(/"/g, '')}"`);
+    res.setHeader('Content-Disposition', contentDisposition('inline', file.fileName));
     res.send(file.buffer);
   }
 

@@ -16,6 +16,7 @@ import {
   type CompleteTrainingAssignmentRequest,
 } from './dto/training.dto';
 import { TrainingService } from './training.service';
+import { contentDisposition } from '../../common/http/content-disposition';
 
 const TRAINING_VIEW_PERMISSION = `${PermissionModule.TRAINING}:${PermissionAction.VIEW}`;
 
@@ -82,7 +83,7 @@ export class TrainingController {
     this.assertCanViewRecord(user, userId);
     const pdf = await this.trainingService.generateEmployeeRecordPdf(tenantId, userId);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="training-record-${userId}.pdf"`);
+    res.setHeader('Content-Disposition', contentDisposition('attachment', `training-record-${userId}.pdf`));
     res.send(pdf);
   }
 

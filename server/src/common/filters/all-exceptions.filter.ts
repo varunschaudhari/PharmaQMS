@@ -2,6 +2,10 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logge
 import { ErrorCode } from '@pharmaqms/shared';
 import type { Response } from 'express';
 
+function isMongooseCastError(error: unknown): error is { name: 'CastError'; path: string } {
+  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'CastError';
+}
+
 interface ErrorResponseBody {
   code: string;
   message: string;
@@ -19,6 +23,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       response.status(status).json({ error: this.normalize(exception.getResponse(), status) });
+      return;
+    }
+
+    // Iron Rule 7 backstop: a value Mongoose could not cast (e.g. a malformed id inside a request
+    // body or query) is the client's input error — a 400, not a 500. Route-param ids never get here
+    // (ObjectIdParamsGuard answers 404 first).
+    if (isMongooseCastError(exception)) {
+      response
+        .status(HttpStatus.BAD_REQUEST)
+        .json({ error: { code: ErrorCode.VALIDATION_ERROR, message: `Invalid value for ${exception.path}.` } });
       return;
     }
 

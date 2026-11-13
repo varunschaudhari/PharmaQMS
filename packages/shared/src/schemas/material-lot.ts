@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { MaterialLotStatus } from '../enums/material-lot';
 import { changeReasonSchema } from './change-reason';
+import { dateInputSchema } from './date-input';
 
 // QRX-2: material lot master create — status always starts at Quarantine (never settable at
 // creation; a fresh lot has not been dispositioned yet).
 export const createMaterialLotRequestSchema = z.object({
   materialName: z.string().min(1, 'materialName is required'),
   manufacturer: z.string().optional(),
-  receivedDate: z.string().min(1, 'receivedDate is required'),
+  receivedDate: dateInputSchema('receivedDate'),
 });
 export type CreateMaterialLotRequest = z.infer<typeof createMaterialLotRequestSchema>;
 
