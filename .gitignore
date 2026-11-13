@@ -14,3 +14,6 @@ Thumbs.db
 
 # CI test-evidence output (archived per release — see validation-pack/docs/test-evidence.md)
 test-evidence/
+
+# Off-site backup credentials (see ops/backup/offsite.env.example)
+ops/backup/offsite.env

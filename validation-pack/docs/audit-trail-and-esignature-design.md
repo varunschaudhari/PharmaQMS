@@ -50,13 +50,14 @@ re-authentication (signature or unlock) and session unlock is audited against th
 ## 2. Electronic signatures (PLT-3, SPEC §5.2)
 
 **Re-authentication at the moment of signing.** A valid session is never enough to sign.
-1. The signer re-enters their password (`POST /esign/challenge`).
+1. The signer re-enters their credential (`POST /esign/challenge`): the password, or — if the
+   tenant signs with PINs — their own signing PIN.
 2. The server issues a signing token that is short-lived (2 minutes at most) and single-use; its
    `jti` is consumed atomically, so a replay fails.
 3. Every signing endpoint requires that token, through `SignatureGuard` or, for workflow
    approvals, the equivalent in-process check.
 
-**Lockout applies to signing.** A wrong password at the signature prompt counts toward the same
+**Lockout applies to signing.** A wrong password or PIN at the signature prompt counts toward the same
 consecutive-failure lockout as login and is audited (`credential_reauth_failed`). A locked account
 can neither sign nor log in. The client never resends a wrong-credential response, so one wrong
 attempt counts exactly once.
@@ -85,9 +86,17 @@ characters of the record hash, appear:
 Cancel) while the signature request is in flight, so a signature can never complete after the user
 believes they cancelled.
 
-**Known limitation.** PIN-based signing (SPEC §5.2 "password or PIN, configurable per tenant") is
-not implemented. A tenant configured for PIN is rejected with an explicit error. This is pending
-SPEC §11 open question #4.
+**Password or PIN, per tenant (SPEC §5.2).** Each tenant chooses whether signing asks for the
+password or the user's own signing PIN; the choice reaches the signature dialog through the access
+token.
+- Each user sets their own PIN (`POST /auth/signing-pin`) after re-entering their password. It must
+  be exactly 6 digits and not trivial (not all one digit, not a straight run such as 123456).
+- Only a bcrypt hash is stored; the PIN never appears in an audit event, log or response. Setting
+  and changing it are audited (`signing_pin_set`).
+- A user without a PIN on a PIN tenant is told to set one; that is not counted as a failed attempt.
+- An administrator can reset a user's PIN (audited `signing_pin_reset`, with a mandatory reason);
+  the user must then set a new one before signing.
+- Login and session unlock always use the password.
 
 ## 3. Access control and sessions (PLT-1, PLT-8, SPEC §5.3)
 
@@ -118,14 +127,27 @@ unlock. Locking invalidates outstanding refresh tokens, and every failure and lo
   `POST /auth/unlock` (lockout-aware and audited, so every resumed session is attributable), or
   "Switch user".
 - The lock survives a page reload.
-- **Limitation:** idle detection and the lock screen are enforced by the client. The server
-  independently enforces token expiry and requires re-authentication for every signature.
+- **Server-enforced.** Every sign-in creates a server-side session (`authSessions`), and both tokens
+  carry its id. A guard checks it on every authenticated request:
+  - a normal session idle past its limit is ended and refused (401 `SESSION_EXPIRED`), and a token
+    refresh cannot revive it;
+  - a remembered-device session idle past its limit is locked (423 `SESSION_LOCKED`); only
+    `POST /auth/unlock` (or signing out) is accepted until the user re-enters their password.
+- Requests the client makes on its own (notification polling) are marked as background and never
+  count as activity. Real user activity that makes no request (reading, scrolling) is reported by a
+  heartbeat at most once a minute.
+- **Sign out** (desktop sidebar, and Switch user on mobile) ends the server session, so its
+  unexpired tokens stop working immediately.
 
-**Roles.** Roles carry a per-module permission matrix.
-
-**Known gap:** roles are created at tenant provisioning or by seed. There is not yet an API or
-screen for editing a role's permission matrix (SPEC §5.3 "roles are tenant-configurable from a
-permission matrix").
+**Roles.** Roles carry a per-module permission matrix (module × view / create / edit / review /
+approve / admin), edited by tenant administrators on the Roles page (`/api/v1/admin/roles`).
+- Every role creation and edit is audited; edits carry a mandatory reason and record old → new
+  permissions.
+- Roles are never deleted.
+- A change reaches each user at their next token refresh (at most the access-token lifetime,
+  15 minutes by default).
+- An edit that would leave the tenant with no ACTIVE user holding `admin:edit` is refused, so a
+  tenant can never lock itself out of administration.
 
 ## 4. Time and data integrity (SPEC §5.4)
 

@@ -88,11 +88,21 @@ evidence.
 
 ## 5. Responsibilities and limits
 
-**Off-site copy is required.** `./.data/backups` sits on the same host as the database, so it
-protects against data corruption and operator error but **not** against losing the host. The
-operator must copy `.data/backups` off-site every day (for example with `rclone`/`aws s3 sync` to
-encrypted object storage in an India region, per SPEC §11 question 6) and keep at least the same
-retention there.
+**Off-site copy.** `./.data/backups` sits on the same host as the database, so on its own it
+protects against corruption and operator error but **not** against losing the host. The opt-in
+`backup-offsite` service provides the off-site copy:
+1. Copy `ops/backup/offsite.env.example` to `ops/backup/offsite.env` (gitignored) and set the
+   remote: S3 in an India region per SPEC §11 question 6, Azure, GCS or SFTP.
+2. Start it with `docker compose --profile offsite up -d backup-offsite`.
+
+Every hour it copies new backup sets with `rclone`, verifies them by checksum (`rclone check`),
+and writes `./.data/backups/offsite-status.txt` (`result=OK` or `FAILED`). Alert on `FAILED` or
+on a stale `last_run_utc`. It **never deletes** on the remote, so a compromised host can't erase
+the off-site copies. Set retention with the bucket's lifecycle or object-lock policy, at least as
+long as the local 30 days.
+
+Rehearsal (development, 2026-11-13): copy and checksum verification to a stand-in remote →
+`result=OK`; a misconfigured remote → `result=FAILED`, exit code 1.
 
 **Uploaded files.** Back up the file-storage location (local disk volume, or S3 versioning and
 replication) on the same schedule.

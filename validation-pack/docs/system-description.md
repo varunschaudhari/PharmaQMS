@@ -43,7 +43,7 @@ and — until Phase 2 — deviations, CAPA and change control.
 | Server | Node.js 20, NestJS 10, Mongoose, zod validation, Puppeteer (PDF), `qrcode` |
 | Data | MongoDB 7; Redis 7 for BullMQ job queues (due-date scans, notification delivery) |
 | Shared | `packages/shared` — types, enums, zod schemas and state-transition maps used by both client and server |
-| Deployment | Docker Compose (`mongo`, `redis`, `server`, `client`, `backup`); optional Cloudflare tunnel overlay. Host ports bind to 127.0.0.1 only. |
+| Deployment | Docker Compose (`mongo`, `redis`, `server`, `client`, `backup`, and the opt-in `backup-offsite`); optional Cloudflare tunnel overlay. Host ports bind to 127.0.0.1 only. |
 
 ## 3. Key design controls
 
@@ -51,7 +51,7 @@ and — until Phase 2 — deviations, CAPA and change control.
 |---|---|
 | Tenant isolation | Every collection carries `tenantId`; the tenant is taken only from the authenticated JWT (never from request bodies or params, except at the login boundary); every compound index starts with `tenantId`. Tested per module ("Iron Rule 5" tests). |
 | Input validation | Every request body and query is validated by a zod schema from `packages/shared` at the controller edge. |
-| Authorization | Global guards (JWT → tenant → permission). Role permissions form a per-module matrix (view / create / edit / review / approve / admin). Only four endpoints are public: health, login, refresh and the DOC-5 version check. |
+| Authorization | Global guards (JWT → server session → tenant → permission). Role permissions form a per-module matrix (view / create / edit / review / approve / admin), editable by tenant administrators. Only four endpoints are public: health, login, refresh and the DOC-5 version check. |
 | State machines | Lifecycle transitions (documents, equipment, rooms, lots, workflows, agencies, spare parts) are explicit transition maps in `packages/shared`; an invalid transition is rejected. |
 | No hard deletes | Regulated records are never deleted; they move to Obsolete, Retired or Cancelled. |
 | Audit trail, e-signatures, session controls | See *audit-trail-and-esignature-design.md*. |

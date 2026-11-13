@@ -33,6 +33,24 @@ services:
     depends_on:
       - mongo
 
+  # SPEC.md §5.4: the OFF-SITE copy of ./.data/backups (a same-host backup doesn't survive losing
+  # the host). Opt-in: copy ops/backup/offsite.env.example to ops/backup/offsite.env, fill in the
+  # remote, then `docker compose --profile offsite up -d backup-offsite`. Copies + verifies hourly,
+  # never deletes remotely; status in ./.data/backups/offsite-status.txt.
+  backup-offsite:
+    image: rclone/rclone:1.68.2
+    profiles: ['offsite']
+    restart: unless-stopped
+    entrypoint: ['sh', '/ops/offsite-sync.sh']
+    env_file:
+      - path: ./ops/backup/offsite.env
+        required: false
+    volumes:
+      - ./ops/backup:/ops:ro
+      - ./.data/backups:/backups
+    depends_on:
+      - backup
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped
