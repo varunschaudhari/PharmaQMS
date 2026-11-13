@@ -1,4 +1,13 @@
+import type { CredentialType } from '../enums/credential-type';
 import type { PermissionKey } from '../enums/permission';
+
+// PLT-3 (SPEC.md §5.2): the signed-in user's own signing-PIN status (never the PIN itself).
+export interface SigningPinStatusData {
+  isSet: boolean;
+  setAt: string | null;
+  // What this tenant's signature dialog asks for.
+  signatureCredential: CredentialType;
+}
 
 // PLT-1: tenant-configurable password policy (SPEC.md §5.3). expiryDays <= 0 means "never expires".
 export interface PasswordPolicy {
@@ -27,6 +36,10 @@ export interface AccessTokenPayload {
   tz?: string;
   // PLT-1 (SPEC.md §5.3/§7.3): this session's idle policy (see SessionPolicyClaims).
   session?: SessionPolicyClaims;
+  // PLT-3 (SPEC.md §5.2): what the signature dialog asks for — the password or the user's PIN.
+  signatureCredential?: CredentialType;
+  // PLT-1 (SPEC.md §5.3): the server-side session this token belongs to (idle enforcement).
+  sid?: string;
   iat?: number;
   exp?: number;
 }
@@ -45,6 +58,8 @@ export interface RefreshTokenPayload {
   tenantId: string;
   tokenVersion: number;
   remembered: boolean;
+  // PLT-1: the server-side session — a refresh can never revive an ended or idle-expired session.
+  sid?: string;
   type: 'refresh';
   iat?: number;
   exp?: number;
@@ -64,7 +79,13 @@ export interface AuthenticatedUser {
   fullName: string;
   permissions: PermissionKey[];
   isPlatformAdmin: boolean;
+  // PLT-1 (SPEC.md §5.3): the server-side session id (from the access token's `sid`).
+  sessionId?: string;
 }
+
+// PLT-1: requests the client makes on its own (polling) carry this header so they never count as
+// user activity — otherwise an unattended screen polling for notifications would never go idle.
+export const BACKGROUND_REQUEST_HEADER = 'x-pharmaqms-background';
 
 export interface LoginResponseData {
   tokens: AuthTokens;

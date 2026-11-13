@@ -4,6 +4,8 @@ export {
   refreshRequestSchema,
   changePasswordRequestSchema,
   unlockSessionRequestSchema,
+  setSigningPinRequestSchema,
+  type SetSigningPinRequest,
   type LoginRequest,
   type RefreshRequest,
   type ChangePasswordRequest,

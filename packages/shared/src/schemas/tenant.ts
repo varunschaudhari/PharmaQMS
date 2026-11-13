@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isValidTimeZone } from '../datetime';
 import { changeReasonSchema } from './change-reason';
 import { CredentialType } from '../enums/credential-type';
+import { ALL_PERMISSION_KEYS, type PermissionKey } from '../enums/permission';
 import { NotificationChannel } from '../enums/notification-channel';
 import { NotificationEmailMode } from '../enums/notification-email-mode';
 import { WhatsAppTemplateKey } from '../enums/whatsapp-template-key';
@@ -78,6 +79,24 @@ const whatsappPhoneNumberSchema = z
   .string()
   .regex(/^\+[1-9]\d{7,14}$/, 'whatsappPhoneNumber must be in E.164 format, e.g. +919876543210');
 
+// PLT-1 / PLT-8 (SPEC.md §5.3): role permission matrix editing. Permissions must be real
+// module:action keys. Creating a role needs no reason (nothing live changes); editing one is a
+// change to who can do what, so it carries the mandatory SPEC §5.1 reason.
+export const permissionKeySchema = z.enum(ALL_PERMISSION_KEYS as [PermissionKey, ...PermissionKey[]]);
+
+export const createRoleRequestSchema = z.object({
+  name: z.string().trim().min(1, 'name is required').max(100),
+  permissions: z.array(permissionKeySchema).default([]),
+});
+export type CreateRoleRequest = z.infer<typeof createRoleRequestSchema>;
+
+export const updateRoleRequestSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  permissions: z.array(permissionKeySchema).optional(),
+  reason: changeReasonSchema,
+});
+export type UpdateRoleRequest = z.infer<typeof updateRoleRequestSchema>;
+
 export const createUserRequestSchema = z.object({
   email: z.string().email(),
   fullName: z.string().min(1),
@@ -102,3 +121,10 @@ export const updateUserRequestSchema = z.object({
   reason: changeReasonSchema,
 });
 export type UpdateUserRequest = z.infer<typeof updateUserRequestSchema>;
+
+// PLT-3 (SPEC.md §5.2): an admin clears a user's signing PIN (forgotten / suspected compromise);
+// the user must set a new one before signing again. Carries the SPEC §5.1 mandatory reason.
+export const resetSigningPinRequestSchema = z.object({
+  reason: changeReasonSchema,
+});
+export type ResetSigningPinRequest = z.infer<typeof resetSigningPinRequestSchema>;

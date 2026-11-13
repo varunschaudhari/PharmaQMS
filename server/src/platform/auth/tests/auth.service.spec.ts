@@ -10,6 +10,8 @@ import { AppException } from '../../../common/exceptions/app.exception';
 import { AuditModule } from '../../audit/audit.module';
 import { Tenant, TenantSchema } from '../../tenant/schemas/tenant.schema';
 import { AuthService } from '../auth.service';
+import { AuthSession, AuthSessionSchema } from '../schemas/auth-session.schema';
+import { SessionService } from '../session.service';
 import { authConfig } from '../config/auth.config';
 import { Role, RoleDocument, RoleSchema } from '../schemas/role.schema';
 import { User, UserDocument, UserSchema } from '../schemas/user.schema';
@@ -34,10 +36,11 @@ describe('PLT-1 AuthService', () => {
           { name: User.name, schema: UserSchema },
           { name: Role.name, schema: RoleSchema },
           { name: Tenant.name, schema: TenantSchema },
+          { name: AuthSession.name, schema: AuthSessionSchema },
         ]),
         AuditModule,
       ],
-      providers: [AuthService],
+      providers: [AuthService, SessionService],
     }).compile();
 
     authService = moduleRef.get(AuthService);

@@ -1,6 +1,7 @@
 import { LayoutGrid, Moon, Sun } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { logoutRequest } from '../features/auth/api/auth-api';
 import { useAuth } from '../features/auth/context/auth-context';
 import { applyTheme, loadThemePreference, resolveTheme, saveThemePreference } from '../lib/theme-preference';
 
@@ -13,8 +14,10 @@ export function MobileShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const [resolvedTheme, setResolvedTheme] = useState(() => resolveTheme(loadThemePreference()));
 
-  function switchUser(): void {
+  async function switchUser(): Promise<void> {
     const target = encodeURIComponent(location.pathname + location.search);
+    // PLT-1: end the server-side session too, so the previous user's tokens stop working.
+    await logoutRequest();
     logout();
     navigate(`/login?redirect=${target}`, { replace: true });
   }
@@ -41,7 +44,7 @@ export function MobileShell({ children }: { children: ReactNode }) {
             <LayoutGrid className="h-3 w-3" aria-hidden="true" />
             Full app
           </Link>
-          <button type="button" onClick={switchUser} className="rounded border border-neutral-500 px-2 py-1 text-xs">
+          <button type="button" onClick={() => void switchUser()} className="rounded border border-neutral-500 px-2 py-1 text-xs">
             Switch user
           </button>
           <button

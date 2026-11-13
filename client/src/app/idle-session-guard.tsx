@@ -1,10 +1,11 @@
 import { Lock } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/form-controls';
-import { unlockSession } from '../features/auth/api/auth-api';
+import { logoutRequest, sendHeartbeat, unlockSession } from '../features/auth/api/auth-api';
 import { useAuth } from '../features/auth/context/auth-context';
+import { SESSION_ENDED_EVENT, SESSION_LOCKED_EVENT } from '../lib/api-client';
 import { extractErrorMessage } from '../lib/api-error';
 import {
   clearSessionActivity,
@@ -18,6 +19,8 @@ import {
 
 const CHECK_INTERVAL_MS = 15_000;
 const ACTIVITY_THROTTLE_MS = 5_000;
+// The server records activity at most once a minute, so heartbeats more often than that are waste.
+const HEARTBEAT_INTERVAL_MS = 60_000;
 const ACTIVITY_EVENTS = ['mousedown', 'mousemove', 'keydown', 'touchstart', 'wheel', 'scroll'] as const;
 
 function errorCodeOf(error: unknown): string | undefined {
@@ -35,9 +38,16 @@ export function IdleSessionGuard() {
   const location = useLocation();
   const [locked, setLocked] = useState(() => isSessionLocked());
 
+  const signingOut = useRef(false);
   const signOut = useCallback(
-    (reason: 'idle' | 'switch' | 'locked') => {
+    async (reason: 'idle' | 'switch' | 'locked') => {
+      if (signingOut.current) return;
+      signingOut.current = true;
       const target = encodeURIComponent(location.pathname + location.search);
+      // PLT-1: end the server-side session BEFORE dropping the tokens (best effort — it may already
+      // have ended), so a Switch user can never leave the previous user's session alive.
+      await logoutRequest();
+      signingOut.current = false;
       clearSessionActivity();
       logout();
       setLocked(false);
@@ -52,12 +62,27 @@ export function IdleSessionGuard() {
     if (lastActivityAt() === null) recordActivity();
 
     let lastRecorded = 0;
+    let lastHeartbeat = Date.now();
     function onActivity(): void {
       const now = Date.now();
       // While locked, activity must NOT count — only the password (or Switch user) ends a lock.
       if (isSessionLocked() || now - lastRecorded < ACTIVITY_THROTTLE_MS) return;
       lastRecorded = now;
       recordActivity(now);
+      // PLT-1: tell the server, which is what actually enforces idle logout / lock.
+      if (now - lastHeartbeat >= HEARTBEAT_INTERVAL_MS) {
+        lastHeartbeat = now;
+        void sendHeartbeat();
+      }
+    }
+
+    // The server decided first (another tab, a request after sleep, …) — follow it.
+    function onServerLocked(): void {
+      setSessionLocked(true);
+      setLocked(true);
+    }
+    function onServerEnded(): void {
+      void signOut('idle');
     }
 
     function check(): void {
@@ -72,17 +97,21 @@ export function IdleSessionGuard() {
         setSessionLocked(true);
         setLocked(true);
       } else if (outcome === 'logout') {
-        signOut('idle');
+        void signOut('idle');
       }
     }
 
     ACTIVITY_EVENTS.forEach((type) => window.addEventListener(type, onActivity, { passive: true }));
     document.addEventListener('visibilitychange', check);
+    window.addEventListener(SESSION_LOCKED_EVENT, onServerLocked);
+    window.addEventListener(SESSION_ENDED_EVENT, onServerEnded);
     const interval = window.setInterval(check, CHECK_INTERVAL_MS);
     check();
     return () => {
       ACTIVITY_EVENTS.forEach((type) => window.removeEventListener(type, onActivity));
       document.removeEventListener('visibilitychange', check);
+      window.removeEventListener(SESSION_LOCKED_EVENT, onServerLocked);
+      window.removeEventListener(SESSION_ENDED_EVENT, onServerEnded);
       window.clearInterval(interval);
     };
   }, [user, signOut]);
@@ -97,8 +126,8 @@ export function IdleSessionGuard() {
         recordActivity();
         setLocked(false);
       }}
-      onSwitchUser={() => signOut('switch')}
-      onAccountLocked={() => signOut('locked')}
+      onSwitchUser={() => void signOut('switch')}
+      onAccountLocked={() => void signOut('locked')}
     />
   );
 }

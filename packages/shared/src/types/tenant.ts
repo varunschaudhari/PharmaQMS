@@ -2,6 +2,7 @@ import type { CredentialType } from '../enums/credential-type';
 import type { NotificationChannel } from '../enums/notification-channel';
 import type { NotificationEmailMode } from '../enums/notification-email-mode';
 import type { WhatsAppTemplateKey } from '../enums/whatsapp-template-key';
+import type { PermissionKey } from '../enums/permission';
 
 // PLT-8: tenant-configurable settings (SPEC.md §5.4 timezone; §5.2 e-sign mode; §5.3 session
 // timeouts; PLT-6 notification email mode). JWT *secrets* remain a platform/env concern, never
@@ -69,9 +70,21 @@ export interface UserAdminData {
   whatsappPhoneNumber: string | null;
   // PLT-6-WA: explicit per-user consent — a phone number alone never triggers a send.
   whatsappOptIn: boolean;
+  // PLT-3 (SPEC.md §5.2): whether this user has set a signing PIN (never the PIN itself).
+  hasSigningPin: boolean;
 }
 
 export interface RoleSummary {
   id: string;
   name: string;
+}
+
+// PLT-1 / PLT-8 (SPEC.md §5.3): "roles are tenant-configurable from a permission matrix" — a role
+// with its full module × action permission set, for the role editor.
+export interface RoleData {
+  id: string;
+  name: string;
+  permissions: PermissionKey[];
+  // Users (active or not) currently assigned this role.
+  userCount: number;
 }

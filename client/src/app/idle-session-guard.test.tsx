@@ -4,10 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../features/auth/context/auth-context';
 import { signFakeAccessTokenForTest } from '../lib/jwt.test-helpers';
 import { isSessionLocked, recordActivity } from '../lib/session-activity';
+import { SESSION_ENDED_EVENT, SESSION_LOCKED_EVENT } from '../lib/api-client';
 import { IdleSessionGuard } from './idle-session-guard';
 
-const { unlockSession } = vi.hoisted(() => ({ unlockSession: vi.fn() }));
-vi.mock('../features/auth/api/auth-api', () => ({ unlockSession, loginRequest: vi.fn() }));
+const { unlockSession, logoutRequest, sendHeartbeat } = vi.hoisted(() => ({
+  unlockSession: vi.fn(),
+  logoutRequest: vi.fn().mockResolvedValue(undefined),
+  sendHeartbeat: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../features/auth/api/auth-api', () => ({ unlockSession, logoutRequest, sendHeartbeat, loginRequest: vi.fn() }));
 
 const MIN = 60_000;
 
@@ -33,6 +38,8 @@ describe('PLT-1 IdleSessionGuard (SPEC §5.3 / §7.3)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     unlockSession.mockReset();
+    logoutRequest.mockClear();
+    sendHeartbeat.mockClear();
   });
 
   afterEach(() => {
@@ -96,6 +103,42 @@ describe('PLT-1 IdleSessionGuard (SPEC §5.3 / §7.3)', () => {
     renderGuard(true);
 
     expect(await screen.findByRole('dialog', { name: 'Session locked' })).toBeInTheDocument();
+  });
+
+  it('PLT-1: when the SERVER reports the session locked (423), the lock screen appears at once', async () => {
+    renderGuard(true);
+    recordActivity(Date.now());
+
+    act(() => {
+      window.dispatchEvent(new Event(SESSION_LOCKED_EVENT));
+    });
+
+    expect(await screen.findByRole('dialog', { name: 'Session locked' })).toBeInTheDocument();
+  });
+
+  it('PLT-1: when the SERVER ends the session, the user is signed out and the server session is closed', async () => {
+    renderGuard(false);
+    recordActivity(Date.now());
+
+    act(() => {
+      window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+    });
+
+    expect(await screen.findByText('Login page')).toBeInTheDocument();
+    expect(logoutRequest).toHaveBeenCalled();
+  });
+
+  it('PLT-1: real user activity sends a heartbeat to the server at most once a minute', async () => {
+    renderGuard(false);
+    recordActivity(Date.now());
+
+    await act(async () => {
+      vi.advanceTimersByTime(61_000);
+      fireEvent.keyDown(window, { key: 'a' });
+      fireEvent.keyDown(window, { key: 'b' });
+    });
+
+    expect(sendHeartbeat).toHaveBeenCalledTimes(1);
   });
 
   it('PLT-1: "Switch user" on the lock screen signs out and returns to the same page after login', async () => {

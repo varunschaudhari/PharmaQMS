@@ -1,15 +1,18 @@
 import type {
   CreateDepartmentRequest,
   CreateNumberingSchemeRequest,
+  CreateRoleRequest,
   CreateTenantRequest,
   CreateUserRequest,
   DepartmentData,
   NumberingSchemeData,
   PaginationMeta,
+  RoleData,
   RoleSummary,
   TenantData,
   UpdateDepartmentRequest,
   UpdateNumberingSchemeRequest,
+  UpdateRoleRequest,
   UpdateTenantSettingsRequest,
   UpdateUserRequest,
   UserAdminData,
@@ -96,4 +99,27 @@ export async function updateNumberingScheme(
 export async function previewNumber(entityType: string, departmentCode?: string): Promise<string> {
   const response = await apiClient.post('/numbering/generate', { entityType, departmentCode });
   return response.data.data.code;
+}
+
+// PLT-1 / PLT-8 (SPEC.md §5.3): role permission-matrix administration.
+export async function fetchRoleMatrix(): Promise<RoleData[]> {
+  const response = await apiClient.get('/admin/roles');
+  return response.data.data;
+}
+
+export async function createRole(payload: CreateRoleRequest): Promise<RoleData> {
+  const response = await apiClient.post('/admin/roles', payload);
+  return response.data.data;
+}
+
+// SPEC.md §5.1: editing who-can-do-what carries a mandatory reason.
+export async function updateRole(id: string, payload: UpdateRoleRequest): Promise<RoleData> {
+  const response = await apiClient.patch(`/admin/roles/${id}`, payload);
+  return response.data.data;
+}
+
+// PLT-3 (SPEC.md §5.2): clear a user's signing PIN — carries the mandatory SPEC §5.1 reason.
+export async function resetSigningPin(userId: string, reason: string): Promise<UserAdminData> {
+  const response = await apiClient.post(`/admin/users/${userId}/reset-signing-pin`, { reason });
+  return response.data.data;
 }

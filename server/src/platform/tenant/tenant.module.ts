@@ -8,6 +8,8 @@ import { Department, DepartmentSchema } from './schemas/department.schema';
 import { Tenant, TenantSchema } from './schemas/tenant.schema';
 import { TenantController } from './tenant.controller';
 import { TenantService } from './tenant.service';
+import { RoleAdminController } from './role-admin.controller';
+import { RoleAdminService } from './role-admin.service';
 import { UserAdminController } from './user-admin.controller';
 import { UserAdminService } from './user-admin.service';
 
@@ -22,8 +24,9 @@ import { UserAdminService } from './user-admin.service';
       { name: Role.name, schema: RoleSchema },
     ]),
   ],
-  controllers: [TenantController, DepartmentController, UserAdminController],
-  providers: [TenantService, DepartmentService, UserAdminService],
-  exports: [TenantService, DepartmentService, UserAdminService],
+  // PLT-1/PLT-8 (SPEC §5.3): RoleAdminController = the tenant-configurable permission matrix.
+  controllers: [TenantController, DepartmentController, UserAdminController, RoleAdminController],
+  providers: [TenantService, DepartmentService, UserAdminService, RoleAdminService],
+  exports: [TenantService, DepartmentService, UserAdminService, RoleAdminService],
 })
 export class TenantModule {}

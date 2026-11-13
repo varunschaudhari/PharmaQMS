@@ -47,6 +47,14 @@ export class User {
   @Prop({ type: Date, default: () => new Date() })
   passwordChangedAt!: Date;
 
+  // PLT-3 (SPEC.md §5.2): bcrypt hash of the user's own 6-digit signing PIN, used instead of the
+  // password when the tenant signs with PINs. Never selected by default, never audited or returned.
+  @Prop({ type: String, default: null, select: false })
+  pinHash!: string | null;
+
+  @Prop({ type: Date, default: null })
+  pinSetAt!: Date | null;
+
   // Bumped on every refresh-token rotation (and on lockout) to invalidate outstanding refresh tokens.
   @Prop({ default: 0 })
   tokenVersion!: number;

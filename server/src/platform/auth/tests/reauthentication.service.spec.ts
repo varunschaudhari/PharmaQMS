@@ -11,6 +11,8 @@ import { AuditModule } from '../../audit/audit.module';
 import { AuditEvent, AuditEventDocument } from '../../audit/schemas/audit-event.schema';
 import { Tenant, TenantSchema } from '../../tenant/schemas/tenant.schema';
 import { AuthService } from '../auth.service';
+import { AuthSession, AuthSessionSchema } from '../schemas/auth-session.schema';
+import { SessionService } from '../session.service';
 import { authConfig, loadAuthConfig } from '../config/auth.config';
 import { ReauthenticationModule } from '../reauthentication.module';
 import { ReauthenticationService } from '../reauthentication.service';
@@ -47,10 +49,11 @@ describe('PLT-1 PLT-3 ReauthenticationService (SPEC §5.3 lockout on re-authenti
           { name: User.name, schema: UserSchema },
           { name: Role.name, schema: RoleSchema },
           { name: Tenant.name, schema: TenantSchema },
+          { name: AuthSession.name, schema: AuthSessionSchema },
         ]),
         AuditModule,
       ],
-      providers: [AuthService],
+      providers: [AuthService, SessionService],
     }).compile();
 
     reauth = moduleRef.get(ReauthenticationService);

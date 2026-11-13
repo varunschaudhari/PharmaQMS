@@ -7,3 +7,9 @@ export function extractErrorMessage(error: unknown): string | undefined {
   }
   return undefined;
 }
+
+// The stable machine-readable error code (shared ErrorCode enum) from the same response shape.
+export function extractErrorCode(error: unknown): string | undefined {
+  const code = (error as { response?: { data?: { error?: { code?: unknown } } } } | null)?.response?.data?.error?.code;
+  return typeof code === 'string' ? code : undefined;
+}

@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsersPage } from './users-page';
 
-const { fetchUsers, fetchRoles, fetchDepartments, createUser, updateUser } = vi.hoisted(() => ({
+const { fetchUsers, fetchRoles, fetchDepartments, createUser, updateUser, resetSigningPin } = vi.hoisted(() => ({
+  resetSigningPin: vi.fn(),
   fetchUsers: vi.fn(),
   fetchRoles: vi.fn(),
   fetchDepartments: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock('../../../lib/admin-api', () => ({
   fetchDepartments,
   createUser,
   updateUser,
+  resetSigningPin,
 }));
 
 function renderWithQueryClient() {
@@ -77,6 +79,22 @@ describe('PLT-6-WA UsersPage', () => {
     await user.type(screen.getByLabelText(/Reason for change/), 'Operator consented.');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateUser).toHaveBeenCalledWith('user-1', { whatsappOptIn: true, reason: 'Operator consented.' }));
+  });
+
+  it('PLT-3 / SPEC §5.1: an admin resets a user\'s signing PIN with a reason', async () => {
+    const user = userEvent.setup();
+    fetchUsers.mockResolvedValue({ data: [{ ...baseUser(), hasSigningPin: true }], meta: { page: 1, limit: 50, total: 1 } });
+    fetchRoles.mockResolvedValue([]);
+    fetchDepartments.mockResolvedValue([]);
+    resetSigningPin.mockResolvedValue({ ...baseUser(), hasSigningPin: false });
+
+    renderWithQueryClient();
+
+    await user.click(await screen.findByRole('button', { name: 'Reset PIN' }));
+    await user.type(screen.getByLabelText(/Reason for change/), 'User forgot the PIN.');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(resetSigningPin).toHaveBeenCalledWith('user-1', 'User forgot the PIN.'));
   });
 
   it('PLT-8 / SPEC §5.1: deactivating a user asks for a reason and cancelling changes nothing', async () => {

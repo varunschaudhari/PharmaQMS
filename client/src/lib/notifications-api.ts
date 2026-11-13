@@ -1,4 +1,4 @@
-import type { NotificationData, PaginationMeta, UnreadCountData } from '@pharmaqms/shared';
+import { BACKGROUND_REQUEST_HEADER, type NotificationData, type PaginationMeta, type UnreadCountData } from '@pharmaqms/shared';
 import { apiClient } from './api-client';
 
 export interface NotificationsResponse {
@@ -21,8 +21,10 @@ export async function fetchNotifications(options?: {
   return response.data;
 }
 
+// Polled every few seconds by the bell — marked as background so it never keeps an idle session
+// alive on the server (PLT-1, SPEC.md §5.3).
 export async function fetchUnreadCount(): Promise<UnreadCountData> {
-  const response = await apiClient.get('/notifications/unread-count');
+  const response = await apiClient.get('/notifications/unread-count', { headers: { [BACKGROUND_REQUEST_HEADER]: '1' } });
   return response.data.data;
 }
 

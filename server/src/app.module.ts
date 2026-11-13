@@ -6,6 +6,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { SessionActivityGuard } from './common/guards/session-activity.guard';
 import { TestRecordModule } from './demo/test-record/test-record.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { PermissionsGuard } from './common/guards/permissions.guard';
@@ -66,6 +67,8 @@ import { MaterialsModule } from './modules/materials/material-lot.module';
     AppService,
     // Global guard order matters: authenticate -> establish tenant context -> check permission.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    // PLT-1 (SPEC §5.3/§7.3): server-side idle logout / lock, right after authentication.
+    { provide: APP_GUARD, useClass: SessionActivityGuard },
     { provide: APP_GUARD, useClass: TenantGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],

@@ -77,4 +77,8 @@ export enum AuditAction {
   // be used to guess the password without limit.
   CREDENTIAL_REAUTH_FAILED = 'credential_reauth_failed',
   CREDENTIAL_REAUTH_SUCCEEDED = 'credential_reauth_succeeded',
+  // PLT-3 (SPEC.md §5.2): a user set/changed their own signing PIN, or an admin reset it (the PIN
+  // itself is never recorded anywhere but as a bcrypt hash).
+  SIGNING_PIN_SET = 'signing_pin_set',
+  SIGNING_PIN_RESET = 'signing_pin_reset',
 }

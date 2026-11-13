@@ -6,8 +6,10 @@ import { RequirePermission } from '../../common/decorators/require-permission.de
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
   createUserRequestSchema,
+  resetSigningPinRequestSchema,
   updateUserRequestSchema,
   type CreateUserRequest,
+  type ResetSigningPinRequest,
   type UpdateUserRequest,
 } from './dto/tenant.dto';
 import { UserAdminService } from './user-admin.service';
@@ -61,5 +63,18 @@ export class UserAdminController {
       // SPEC.md §5.1: the mandatory reason travels into the audit event.
       audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown>, reason: dto.reason },
     };
+  }
+
+  // PLT-3 (SPEC.md §5.2): clear a user's signing PIN; audited with the mandatory reason.
+  @RequirePermission(PermissionModule.ADMIN, PermissionAction.EDIT)
+  @Audited({ entityType: 'User', action: AuditAction.SIGNING_PIN_RESET })
+  @Post(':id/reset-signing-pin')
+  async resetSigningPin(
+    @CurrentTenant() tenantId: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(resetSigningPinRequestSchema)) dto: ResetSigningPinRequest,
+  ) {
+    const { before, after } = await this.userAdminService.resetSigningPin(tenantId, id);
+    return { data: after, audit: { entityId: after.id, before, after: { pinSetAt: null }, reason: dto.reason } };
   }
 }

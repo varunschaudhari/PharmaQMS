@@ -6,6 +6,9 @@ import { Tenant, TenantSchema } from '../tenant/schemas/tenant.schema';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { ReauthenticationModule } from './reauthentication.module';
+import { SigningPinService } from './signing-pin.service';
+import { AuthSession, AuthSessionSchema } from './schemas/auth-session.schema';
+import { SessionService } from './session.service';
 import { Role, RoleSchema } from './schemas/role.schema';
 import { User, UserSchema } from './schemas/user.schema';
 
@@ -21,13 +24,17 @@ import { User, UserSchema } from './schemas/user.schema';
       // Tenant is re-registered here (not imported from TenantModule) to avoid a circular
       // module dependency — TenantModule's own user-admin slice needs User/Role from here.
       { name: Tenant.name, schema: TenantSchema },
+      // PLT-1 (SPEC §5.3): server-side sessions for idle enforcement.
+      { name: AuthSession.name, schema: AuthSessionSchema },
     ]),
     // PLT-2: login/lockout/password-change events are audited (see AuthService).
     AuditModule,
     ReauthenticationModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService],
-  exports: [AuthService, JwtModule],
+  // PLT-3 (SPEC §5.2): SigningPinService — users' own signing PINs.
+  providers: [AuthService, SigningPinService, SessionService],
+  // SessionService is exported for the global SessionActivityGuard (registered in AppModule).
+  exports: [AuthService, JwtModule, SessionService],
 })
 export class AuthModule {}

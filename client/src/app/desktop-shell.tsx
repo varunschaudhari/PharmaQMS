@@ -6,17 +6,20 @@ import {
   FlaskConical,
   GraduationCap,
   Home,
+  KeyRound,
   ListChecks,
+  LogOut,
   Package,
   ShieldCheck,
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { GlobalSearch } from '../components/ui/global-search';
 import { NotificationBell } from '../components/ui/notification-bell';
 import { ThemeToggle } from '../components/ui/theme-toggle';
+import { logoutRequest } from '../features/auth/api/auth-api';
 import { useAuth } from '../features/auth/context/auth-context';
 import { useMediaQuery } from '../lib/use-media-query';
 
@@ -107,6 +110,7 @@ function buildAdminGroup(isPlatformAdmin: boolean): NavGroup {
     items: [
       { to: '/admin/departments', label: 'Departments' },
       { to: '/admin/users', label: 'Users' },
+      { to: '/admin/roles', label: 'Roles' },
       { to: '/admin/numbering', label: 'Numbering' },
       ...(isPlatformAdmin ? [{ to: '/admin/tenants', label: 'Tenants' }] : []),
     ],
@@ -171,6 +175,37 @@ function NavGroupSection({ group, isActiveGroup, compact }: { group: NavGroup; i
   );
 }
 
+// PLT-1 / PLT-3: who is signed in, their signing PIN, and a real sign-out (ends the server session).
+function AccountLinks({ compact }: { compact: boolean }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const itemClass = `flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100 ${compact ? 'justify-center' : ''}`;
+
+  async function signOut(): Promise<void> {
+    await logoutRequest();
+    logout();
+    navigate('/login', { replace: true });
+  }
+
+  return (
+    <>
+      {!compact && user && (
+        <p className="truncate px-2 text-xs text-neutral-500" title={user.email}>
+          Signed in as <span className="font-medium text-neutral-700">{user.fullName}</span>
+        </p>
+      )}
+      <NavLink to="/account/signing-pin" title="Signing PIN" className={itemClass}>
+        <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {!compact && 'Signing PIN'}
+      </NavLink>
+      <button type="button" onClick={() => void signOut()} title="Sign out" className={itemClass}>
+        <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {!compact && 'Sign out'}
+      </button>
+    </>
+  );
+}
+
 export function DesktopShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -218,6 +253,7 @@ export function DesktopShell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="shrink-0 space-y-1 border-t border-neutral-200 p-3">
+          <AccountLinks compact={isCompact} />
           <NotificationBell compact={isCompact} />
           <ThemeToggle compact={isCompact} />
         </div>

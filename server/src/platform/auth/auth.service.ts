@@ -20,11 +20,18 @@ import type { AuditPayload } from '../../common/decorators/audited.decorator';
 import { AppException } from '../../common/exceptions/app.exception';
 import { AuditService } from '../audit/audit.service';
 import { Tenant, TenantDocument } from '../tenant/schemas/tenant.schema';
-import { resolveJwtTtlSettings, resolveSessionPolicy, resolveTenantTimezone } from '../tenant/tenant-settings.util';
+import { defaultSignatureCredentialType } from '../esign/config/esign.config';
+import {
+  resolveJwtTtlSettings,
+  resolveSessionPolicy,
+  resolveSignatureCredentialType,
+  resolveTenantTimezone,
+} from '../tenant/tenant-settings.util';
 import { authConfig } from './config/auth.config';
 import { isLocked, lockoutSnapshot, registerFailedAttempt } from './lockout.util';
 import { isPasswordExpired } from './password-policy.util';
 import { ReauthenticationService } from './reauthentication.service';
+import { SessionService } from './session.service';
 import { Role, RoleDocument } from './schemas/role.schema';
 import { User, UserDocument } from './schemas/user.schema';
 
@@ -43,6 +50,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly auditService: AuditService,
     private readonly reauthenticationService: ReauthenticationService,
+    private readonly sessionService: SessionService,
     @Inject(authConfig.KEY) private readonly config: ConfigType<typeof authConfig>,
   ) {}
 
@@ -139,13 +147,21 @@ export class AuthService {
 
     this.assertNotLocked(user);
 
+    // PLT-1 (SPEC §5.3): a refresh can never revive an ended or idle-expired session.
+    const tenantForPolicy = await this.tenantModel.findById(user.tenantId);
+    await this.sessionService.assertRefreshable(
+      user.tenantId.toString(),
+      payload.sid,
+      resolveSessionPolicy(tenantForPolicy, payload.remembered),
+    );
+
     const role = await this.findRoleOrThrow(user);
 
     // Refresh rotation: bump tokenVersion so the presented refresh token can never be reused.
     user.tokenVersion += 1;
     await user.save();
 
-    const tokens = await this.issueTokens(user, role, payload.remembered);
+    const tokens = await this.issueTokens(user, role, payload.remembered, payload.sid);
     const mustChangePassword = isPasswordExpired(user.passwordChangedAt, this.config.passwordPolicy.expiryDays);
 
     return { tokens, user: this.toAuthenticatedUser(user, role), mustChangePassword };
@@ -233,7 +249,9 @@ export class AuthService {
     return role;
   }
 
-  private async issueTokens(user: UserDocument, role: RoleDocument, remembered: boolean): Promise<AuthTokens> {
+  // PLT-1: `sessionId` is the server-side session being refreshed; omitted at login, where a new
+  // session is started with the tenant's current idle policy.
+  private async issueTokens(user: UserDocument, role: RoleDocument, remembered: boolean, sessionId?: string): Promise<AuthTokens> {
     // PLT-8: session-timeout (JWT TTL) settings are tenant-configurable; falls back to the
     // platform defaults when the tenant has no document yet (e.g. not-yet-provisioned tenants
     // used in tests that predate PLT-8).
@@ -243,6 +261,9 @@ export class AuthService {
       refreshTtlDefault: this.config.jwt.refreshTtlDefault,
       refreshTtlRemembered: this.config.jwt.refreshTtlRemembered,
     });
+
+    const sessionPolicy = resolveSessionPolicy(tenant, remembered);
+    const sid = sessionId ?? (await this.sessionService.start(user.tenantId.toString(), user._id.toString(), sessionPolicy));
 
     const accessPayload: AccessTokenPayload = {
       sub: user._id.toString(),
@@ -254,13 +275,16 @@ export class AuthService {
       isPlatformAdmin: user.isPlatformAdmin,
       type: 'access',
       tz: resolveTenantTimezone(tenant),
-      session: resolveSessionPolicy(tenant, remembered),
+      session: sessionPolicy,
+      sid,
+      signatureCredential: resolveSignatureCredentialType(tenant, defaultSignatureCredentialType()),
     };
     const refreshPayload: RefreshTokenPayload = {
       sub: user._id.toString(),
       tenantId: user.tenantId.toString(),
       tokenVersion: user.tokenVersion,
       remembered,
+      sid,
       type: 'refresh',
     };
     const refreshTtl = remembered ? jwtTtl.refreshTtlRemembered : jwtTtl.refreshTtlDefault;

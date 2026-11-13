@@ -86,6 +86,21 @@ export class UserAdminService {
     return toUserAdminData(doc);
   }
 
+  // PLT-3 (SPEC.md §5.2): an admin clears a user's signing PIN (forgotten, or suspected known to
+  // someone else). The user must set a new one — after re-entering their password — before they can
+  // sign again. The PIN hash itself is never read back or audited, only that it was cleared.
+  async resetSigningPin(tenantId: string, userId: string): Promise<{ before: Record<string, unknown>; after: UserAdminData }> {
+    const user = await this.userModel.findOne({ _id: userId, tenantId });
+    if (!user) {
+      throw new AppException(ErrorCode.NOT_FOUND, 'User not found.', HttpStatus.NOT_FOUND);
+    }
+    const before = { pinSetAt: user.pinSetAt ? user.pinSetAt.toISOString() : null };
+    user.pinHash = null;
+    user.pinSetAt = null;
+    await user.save();
+    return { before, after: toUserAdminData(user) };
+  }
+
   async updateUser(
     tenantId: string,
     userId: string,
@@ -190,6 +205,7 @@ function toUserAdminData(doc: {
   isPlatformAdmin: boolean;
   whatsappPhoneNumber: string | null;
   whatsappOptIn: boolean;
+  pinSetAt?: Date | null;
 }): UserAdminData {
   return {
     id: String(doc._id),
@@ -202,5 +218,6 @@ function toUserAdminData(doc: {
     isPlatformAdmin: doc.isPlatformAdmin,
     whatsappPhoneNumber: doc.whatsappPhoneNumber,
     whatsappOptIn: doc.whatsappOptIn,
+    hasSigningPin: Boolean(doc.pinSetAt),
   };
 }

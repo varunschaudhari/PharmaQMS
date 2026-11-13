@@ -9,7 +9,7 @@ import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { extractErrorMessage } from '../../../lib/api-error';
-import { createUser, fetchDepartments, fetchRoles, fetchUsers, updateUser } from '../../../lib/admin-api';
+import { createUser, fetchDepartments, fetchRoles, fetchUsers, resetSigningPin, updateUser } from '../../../lib/admin-api';
 
 export function UsersPage() {
   const queryClient = useQueryClient();
@@ -159,6 +159,16 @@ export function UsersPage() {
                   >
                     {user.isActive ? 'Deactivate' : 'Activate'}
                   </button>
+                  {/* PLT-3 (SPEC §5.2): clear a forgotten / compromised signing PIN. */}
+                  {user.hasSigningPin && (
+                    <button
+                      type="button"
+                      onClick={() => setPendingChange({ id: user.id, title: `Reset signing PIN — ${user.fullName}`, kind: 'reset-pin' })}
+                      className="ml-3 text-neutral-600 hover:underline"
+                    >
+                      Reset PIN
+                    </button>
+                  )}
                 </Td>
               </Tr>
             ))}
@@ -170,7 +180,12 @@ export function UsersPage() {
           title={pendingChange.title}
           onCancel={() => setPendingChange(null)}
           onConfirm={async (reason) => {
-            await updateUserMutation.mutateAsync({ id: pendingChange.id, payload: { ...pendingChange.payload, reason } });
+            if (pendingChange.kind === 'reset-pin') {
+              await resetSigningPin(pendingChange.id, reason);
+              void queryClient.invalidateQueries({ queryKey: ['users'] });
+            } else {
+              await updateUserMutation.mutateAsync({ id: pendingChange.id, payload: { ...pendingChange.payload, reason } });
+            }
             setPendingChange(null);
           }}
         />
@@ -179,8 +194,6 @@ export function UsersPage() {
   );
 }
 
-interface PendingUserChange {
-  id: string;
-  title: string;
-  payload: Omit<UpdateUserRequest, 'reason'>;
-}
+type PendingUserChange =
+  | { id: string; title: string; kind?: 'update'; payload: Omit<UpdateUserRequest, 'reason'> }
+  | { id: string; title: string; kind: 'reset-pin' };

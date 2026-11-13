@@ -53,6 +53,8 @@ export class JwtAuthGuard implements CanActivate {
         fullName: payload.fullName,
         permissions: payload.permissions,
         isPlatformAdmin: payload.isPlatformAdmin,
+        // PLT-1: enforced by SessionActivityGuard right after this guard.
+        sessionId: payload.sid,
       };
       return true;
     } catch {

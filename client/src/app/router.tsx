@@ -15,6 +15,8 @@ import { ProtectedRoute } from './protected-route';
 // wrappers, which aren't real "pages." Everything else is a secondary screen, fine to fetch on
 // first visit.
 const DepartmentsPage = lazy(() => import('../features/admin/pages/departments-page').then((m) => ({ default: m.DepartmentsPage })));
+const RolesPage = lazy(() => import('../features/admin/pages/roles-page').then((m) => ({ default: m.RolesPage })));
+const SigningPinPage = lazy(() => import('../features/auth/pages/signing-pin-page').then((m) => ({ default: m.SigningPinPage })));
 const NumberingSchemesPage = lazy(() => import('../features/admin/pages/numbering-schemes-page').then((m) => ({ default: m.NumberingSchemesPage })));
 const TenantsPage = lazy(() => import('../features/admin/pages/tenants-page').then((m) => ({ default: m.TenantsPage })));
 const UsersPage = lazy(() => import('../features/admin/pages/users-page').then((m) => ({ default: m.UsersPage })));
@@ -81,6 +83,28 @@ export function AppRouter() {
             <ProtectedRoute>
               <DesktopShell>
                 <QaHomePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        {/* PLT-3 (SPEC §5.2): the user's own signing PIN. */}
+        <Route
+          path="/account/signing-pin"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <SigningPinPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        {/* PLT-1/PLT-8 (SPEC §5.3): role permission matrix. */}
+        <Route
+          path="/admin/roles"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <RolesPage />
               </DesktopShell>
             </ProtectedRoute>
           }

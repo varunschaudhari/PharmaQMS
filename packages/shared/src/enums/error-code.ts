@@ -10,4 +10,12 @@ export enum ErrorCode {
   AUTH_INVALID_REFRESH_TOKEN = 'AUTH_INVALID_REFRESH_TOKEN',
   NOT_FOUND = 'NOT_FOUND',
   INTERNAL_ERROR = 'INTERNAL_ERROR',
+  // A uniqueness rule was violated (e.g. a role name already used in this tenant).
+  CONFLICT = 'CONFLICT',
+  // PLT-3: the tenant signs with PINs but this user has not set one yet.
+  SIGNING_PIN_NOT_SET = 'SIGNING_PIN_NOT_SET',
+  // PLT-1 (SPEC.md §5.3): the session ended (idle timeout, sign-out, or no server session).
+  SESSION_EXPIRED = 'SESSION_EXPIRED',
+  // PLT-1 (SPEC.md §7.3): a remembered device's session is idle-locked until POST /auth/unlock.
+  SESSION_LOCKED = 'SESSION_LOCKED',
 }

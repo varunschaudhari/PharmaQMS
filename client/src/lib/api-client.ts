@@ -9,6 +9,11 @@ const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh'];
 // it toward account lockout (SPEC.md §5.3).
 const CREDENTIAL_ERROR_CODES = new Set(['AUTH_INVALID_CREDENTIALS', 'AUTH_ACCOUNT_LOCKED']);
 
+// PLT-1 (SPEC.md §5.3/§7.3): the server enforces idle sessions. These events let the idle guard
+// react immediately — show the lock screen, or sign out — whichever request first hears about it.
+export const SESSION_LOCKED_EVENT = 'pharmaqms:session-locked';
+export const SESSION_ENDED_EVENT = 'pharmaqms:session-ended';
+
 function errorCodeOf(error: unknown): string | undefined {
   const code = (error as { response?: { data?: { error?: { code?: unknown } } } }).response?.data?.error?.code;
   return typeof code === 'string' ? code : undefined;
@@ -39,7 +44,17 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config as RetryableRequestConfig | undefined;
     const isAuthEndpoint = AUTH_ENDPOINTS.some((path) => originalRequest?.url?.includes(path));
 
-    const isCredentialError = CREDENTIAL_ERROR_CODES.has(errorCodeOf(error) ?? '');
+    const code = errorCodeOf(error);
+    if (code === 'SESSION_LOCKED') {
+      window.dispatchEvent(new Event(SESSION_LOCKED_EVENT));
+      return Promise.reject(error);
+    }
+    if (code === 'SESSION_EXPIRED') {
+      // An ended session can't be refreshed back to life — sign out instead of retrying.
+      window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+      return Promise.reject(error);
+    }
+    const isCredentialError = CREDENTIAL_ERROR_CODES.has(code ?? '');
 
     if (error.response?.status !== 401 || !originalRequest || originalRequest._retry || isAuthEndpoint || isCredentialError) {
       return Promise.reject(error);
@@ -71,6 +86,8 @@ apiClient.interceptors.response.use(
       return apiClient(originalRequest);
     } catch (refreshError) {
       clearTokens();
+      // The session can't continue (ended, idle-expired, or revoked) — let the UI sign out.
+      window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
       return Promise.reject(refreshError);
     }
   },

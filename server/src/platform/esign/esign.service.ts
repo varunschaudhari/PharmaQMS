@@ -3,7 +3,6 @@ import { ConfigType } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import {
-  CredentialType,
   ErrorCode,
   SignatureMeaning,
   type SignatureChallengeResponse,
@@ -54,19 +53,10 @@ export class EsignService {
     const tenant = await this.tenantModel.findById(tenantId);
     const credentialType = resolveSignatureCredentialType(tenant, this.config.credentialType);
 
-    if (credentialType === CredentialType.PIN) {
-      // PLT-3: PIN-based signing needs a `pinHash` field on User (PLT-8 territory) and isn't
-      // implemented yet. A tenant configured for 'pin' before that lands is a deployment error.
-      throw new AppException(
-        ErrorCode.VALIDATION_ERROR,
-        'PIN-based signing is not yet supported for this tenant.',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-
     // PLT-3 / SPEC.md §5.3: lockout-aware re-authentication — a wrong password here counts toward
     // the same lockout as login and is audited; a locked account cannot sign.
-    await this.reauthenticationService.verify(tenantId, userId, credential, 'e_signature');
+    // With a PIN tenant, the credential checked is the user's own signing PIN.
+    await this.reauthenticationService.verify(tenantId, userId, credential, 'e_signature', { credentialType });
 
     const payload: SigningTokenPayload = {
       sub: userId,

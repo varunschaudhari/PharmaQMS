@@ -56,3 +56,27 @@ export function buildPasswordComplexitySchema(policy: PasswordPolicy): z.ZodType
   }
   return schema;
 }
+
+// PLT-3 (SPEC.md §5.2 "password or PIN re-entry (configurable per tenant)"): a user's own signing
+// PIN — exactly 6 digits, and not trivially guessable (all one digit, or a straight run such as
+// 123456 / 654321). Shared so the client can explain the rule before submitting.
+export const SIGNING_PIN_LENGTH = 6;
+
+export function isTrivialPin(pin: string): boolean {
+  if (/^(\d)\1+$/.test(pin)) return true;
+  const digits = [...pin].map(Number);
+  const steps = digits.slice(1).map((digit, index) => digit - digits[index]);
+  return steps.every((step) => step === 1) || steps.every((step) => step === -1);
+}
+
+export const signingPinSchema = z
+  .string()
+  .regex(/^\d{6}$/, 'The signing PIN must be exactly 6 digits.')
+  .refine((pin) => !isTrivialPin(pin), 'Choose a less predictable PIN (not all one digit or a straight run like 123456).');
+
+// Setting or changing your own PIN requires your current password (a fresh re-authentication).
+export const setSigningPinRequestSchema = z.object({
+  currentPassword: z.string().min(1, 'currentPassword is required'),
+  pin: signingPinSchema,
+});
+export type SetSigningPinRequest = z.infer<typeof setSigningPinRequestSchema>;
