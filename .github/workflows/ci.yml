@@ -1,0 +1,76 @@
+# SPEC.md §8 Phase 0 step 1 ("CI with test-run + traceability tagging") and §5.5 ("test evidence
+# per release — automated test reports count"). Every push/PR: lint, typecheck, the full server
+# (Jest + Supertest + mongodb-memory-server) and client (Vitest) suites, and the regenerated
+# requirement-traceability matrix. Test reports + the matrix are uploaded as the release's test
+# evidence; see validation-pack/docs/test-evidence.md for how they are archived per release.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build -w @pharmaqms/shared
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: |
+          npx tsc --noEmit -p server/tsconfig.json
+          npx tsc --noEmit -p client/tsconfig.json
+
+      - name: Server tests
+        working-directory: server
+        run: npx jest --ci --maxWorkers=2 --json --outputFile=../test-evidence/server-jest.json
+
+      - name: Client tests
+        working-directory: client
+        run: npx vitest run --reporter=default --reporter=junit --outputFile.junit=../test-evidence/client-vitest.junit.xml
+
+      - name: Requirement traceability matrix
+        if: always()
+        run: node scripts/generate-traceability.js
+
+      - name: Record run metadata
+        if: always()
+        run: |
+          mkdir -p test-evidence
+          {
+            echo "commit: ${GITHUB_SHA}"
+            echo "ref: ${GITHUB_REF}"
+            echo "run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "finished_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "node: $(node --version)"
+          } > test-evidence/run-metadata.txt
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-evidence-${{ github.sha }}
+          path: |
+            test-evidence/
+            validation-pack/traceability/
+          retention-days: 90

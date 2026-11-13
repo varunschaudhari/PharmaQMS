@@ -1,0 +1,66 @@
+# PharmaQMS — System Description & Architecture
+
+SPEC.md §5.5 deliverable. Describes the system as built; requirement IDs refer to SPEC.md.
+
+## 1. Purpose and scope
+
+PharmaQMS is a multi-tenant, 21 CFR Part 11 / EU Annex 11-capable electronic quality management
+system for pharmaceutical manufacturers. It manages:
+
+| Module | Requirements | Scope |
+|---|---|---|
+| Platform | PLT-1 … PLT-8 | Authentication and role-based access, audit trail, electronic signatures, approval workflows, entity numbering, notifications (email, WhatsApp), QR codes and labels, tenant / user / department administration |
+| Documents | DOC-1 … DOC-9 | Controlled document lifecycle, versioning, review/approval, controlled copies with QR version check, periodic review, obsolescence, distribution lists |
+| Training | TRN-1 … TRN-8 | Training matrix, read-and-understood e-signatures, retraining on new versions, employee training record, overdue tracking, assessments, external training records, QR attendance |
+| Equipment | EQP-1 … EQP-12 | Equipment master and QR status card, calibration and out-of-tolerance handling, digital logbook, maintenance, qualification (IQ/OQ/PQ), preventive maintenance, history report, calibration agencies, spare parts, utilization |
+| Rooms & materials | QRX-1, QRX-2 | Room cleaning via QR; material lot status labels |
+
+Out of scope (SPEC.md §3): LIMS/instrument integration, inventory, eBMR, offline mode, native apps,
+and — until Phase 2 — deviations, CAPA and change control.
+
+## 2. Architecture
+
+```
+ Browser (desktop app + mobile /s/:code scan pages, installable PWA)
+        │  HTTPS
+        ▼
+ client  — nginx serving the React SPA; reverse-proxies /api/* to the server
+        │
+        ▼
+ server  — NestJS REST API (/api/v1), stateless; JWT auth
+        │            │                 │
+        ▼            ▼                 ▼
+   MongoDB 7     Redis 7 (BullMQ)   File storage (documents, certificates, photos)
+   (all data)    (scheduled jobs)   + Puppeteer/Chromium for server-side PDFs
+        │
+        ▼
+ backup  — nightly mongodump + checksums + restore verification (see backup doc)
+```
+
+| Layer | Technology |
+|---|---|
+| Client | React 18, Vite, Tailwind, TanStack Query, React Router |
+| Server | Node.js 20, NestJS 10, Mongoose, zod validation, Puppeteer (PDF), `qrcode` |
+| Data | MongoDB 7; Redis 7 for BullMQ job queues (due-date scans, notification delivery) |
+| Shared | `packages/shared` — types, enums, zod schemas and state-transition maps used by both client and server |
+| Deployment | Docker Compose (`mongo`, `redis`, `server`, `client`, `backup`); optional Cloudflare tunnel overlay. Host ports bind to 127.0.0.1 only. |
+
+## 3. Key design controls
+
+| Control | Where it is enforced |
+|---|---|
+| Tenant isolation | Every collection carries `tenantId`; the tenant is taken only from the authenticated JWT (never from request bodies or params, except at the login boundary); every compound index starts with `tenantId`. Tested per module ("Iron Rule 5" tests). |
+| Input validation | Every request body and query is validated by a zod schema from `packages/shared` at the controller edge. |
+| Authorization | Global guards (JWT → tenant → permission). Role permissions form a per-module matrix (view / create / edit / review / approve / admin). Only four endpoints are public: health, login, refresh and the DOC-5 version check. |
+| State machines | Lifecycle transitions (documents, equipment, rooms, lots, workflows, agencies, spare parts) are explicit transition maps in `packages/shared`; an invalid transition is rejected. |
+| No hard deletes | Regulated records are never deleted; they move to Obsolete, Retired or Cancelled. |
+| Audit trail, e-signatures, session controls | See *audit-trail-and-esignature-design.md*. |
+| Time | Server UTC timestamps only; times are shown in the tenant's timezone (default Asia/Kolkata) on screens, PDFs and notifications. |
+| Backups | See *backup-and-disaster-recovery.md*. |
+
+## 4. Environments and change control
+
+- **Development:** local Docker Compose plus `npm run dev`.
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, all server and client tests, and the traceability matrix on every push and pull request. Its test reports are the per-release test evidence (*test-evidence.md*).
+- **Every release** gets a row in `validation-pack/CHANGELOG.md` with an impact assessment.
+- **Tests** embed requirement IDs in their names; `scripts/generate-traceability.js` builds the requirement → test matrix from them.

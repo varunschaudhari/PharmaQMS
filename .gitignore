@@ -11,3 +11,6 @@ Thumbs.db
 *.tsbuildinfo
 .vite/
 .data/
+
+# CI test-evidence output (archived per release — see validation-pack/docs/test-evidence.md)
+test-evidence/

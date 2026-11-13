@@ -1,0 +1,105 @@
+# PharmaQMS — Backup, Restore & Disaster Recovery
+
+SPEC.md §5.4 ("Backups: automated daily, tested restore procedure documented") and §5.5.
+
+## 1. What is backed up
+
+Everything that defines the regulated record lives in MongoDB:
+
+- the audit trail
+- e-signatures
+- documents and versions (metadata)
+- training, equipment, rooms, lots
+- users, roles and tenants
+
+Uploaded files (document versions, certificates, logbook photos) live in the configured file
+storage. **They are not in the database dump** and must be backed up with the storage they're in;
+see §5.
+
+## 2. Automated daily backup
+
+The `backup` service in `docker-compose.yml` runs `ops/backup/backup-loop.sh` in a `mongo:7`
+container:
+
+| Item | Value |
+|---|---|
+| Schedule | Daily at `BACKUP_TIME_UTC` (default 20:30 UTC = 02:00 IST). Also runs at start-up if the newest backup is more than 24 hours old, so downtime never silently skips a day. |
+| Method | `mongodump --archive --gzip` of the whole `pharmaqms` database |
+| Files per run | `pharmaqms-<UTC stamp>.archive.gz`, its `.sha256` checksum, and `.counts.json` (per-collection document counts taken just before the dump) |
+| Location | `./.data/backups` on the Docker host |
+| Retention | `RETENTION_DAYS` (default 30); older sets are deleted automatically |
+| Monitoring | `docker compose logs backup`; each run logs the archive name and size, and failures are logged as `ERROR` |
+
+Run a backup on demand:
+
+```
+docker compose run --rm backup /ops/backup-loop.sh --once
+```
+
+## 3. Restore verification (tested restore)
+
+`ops/backup/verify-restore.sh [archive]` restores an archive into a **throwaway** `mongo:7`
+container (no published ports, removed afterwards), never the live database, and checks:
+
+1. The SHA-256 checksum matches the one written at backup time.
+2. `mongorestore` completes without error.
+3. Every collection counted at backup time is present, with at least that many documents.
+   Regulated data is append-only or soft-delete only, so counts never legitimately shrink.
+4. `auditEvents` and `signatures` are non-empty whenever they were non-empty at backup time.
+
+It writes a plain-text evidence report next to the archive (`*.restore-test.txt`), ending in
+`RESULT: PASS` or `RESULT: FAIL`, and exits non-zero on failure.
+
+**Required cadence:** run it monthly, and after any change to the backup set-up. File each report
+with the validation records.
+
+### Rehearsal evidence (development, 2026-11-13)
+
+This rehearsal used a synthetic database: 250 audit events, 12 signatures and 40 equipment records.
+
+- **Good archive:** `RESULT: PASS`. Checksum OK, restore OK, all counts matched.
+- **Deliberately tampered archive:** `RESULT: FAIL`. The checksum mismatch was detected.
+- **`restore.sh` without its confirmation flag:** refused, with exit code 2.
+
+Repeat this on the production host after deployment and file the report as the qualification
+evidence.
+
+## 4. Disaster recovery procedure
+
+1. Pick the archive: the newest one whose restore test passed. Copy it, with its `.sha256`, to the
+   recovery host.
+2. Run `ops/backup/verify-restore.sh <archive>` and continue only on `RESULT: PASS`.
+3. Stop the `server` service so no writes happen during the restore.
+4. Restore:
+   ```
+   ops/backup/restore.sh <archive> mongodb://<host>:<port>/pharmaqms --i-understand-this-replaces-data
+   ```
+   This verifies the checksum first, then runs `mongorestore --drop`. To run it from inside the
+   compose network, see the header of `restore.sh`.
+5. Restore the uploaded-files storage to the same point in time (see §5).
+6. Start `server`. Spot-check a document, an equipment record and their History tabs. Confirm the
+   newest audit events date from just before the backup time.
+7. Record the incident, the archive used and the data-loss window in the validation-pack change
+   log or incident log.
+
+**Recovery objectives** (defaults; to be agreed with the customer):
+- **RPO:** 24 hours (daily backup).
+- **RTO:** under 4 hours (restore of a single-site database).
+
+## 5. Responsibilities and limits
+
+**Off-site copy is required.** `./.data/backups` sits on the same host as the database, so it
+protects against data corruption and operator error but **not** against losing the host. The
+operator must copy `.data/backups` off-site every day (for example with `rclone`/`aws s3 sync` to
+encrypted object storage in an India region, per SPEC §11 question 6) and keep at least the same
+retention there.
+
+**Uploaded files.** Back up the file-storage location (local disk volume, or S3 versioning and
+replication) on the same schedule.
+
+**Consistency.** A standalone `mongodump` is not a point-in-time snapshot. Writes during the dump
+can appear in the archive, but regulated data is never deleted or rewritten. For point-in-time
+recovery, run MongoDB as a replica set and use `--oplog`, or use MongoDB Atlas continuous backup.
+
+**Access.** Backups contain all tenant data, including personal data. Restrict access to the
+backup directory and its off-site copy, and encrypt the off-site copy at rest.

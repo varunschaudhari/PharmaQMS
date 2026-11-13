@@ -14,6 +14,25 @@ services:
     volumes:
       - mongo-data:/data/db
 
+  # SPEC.md §5.4 "Backups: automated daily, tested restore procedure documented". Nightly gzip'd
+  # mongodump + per-collection counts + SHA-256 into ./.data/backups (gitignored), 30-day
+  # retention. Restore testing: ops/backup/verify-restore.sh; recovery: ops/backup/restore.sh.
+  # See validation-pack/docs/backup-and-disaster-recovery.md — including the requirement to copy
+  # .data/backups OFF this host, which a same-host backup alone does not provide.
+  backup:
+    image: mongo:7
+    restart: unless-stopped
+    entrypoint: ['bash', '/ops/backup-loop.sh']
+    environment:
+      MONGO_URI: mongodb://mongo:27017/pharmaqms
+      BACKUP_TIME_UTC: '20:30' # 02:00 IST
+      RETENTION_DAYS: '30'
+    volumes:
+      - ./ops/backup:/ops:ro
+      - ./.data/backups:/backups
+    depends_on:
+      - mongo
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped

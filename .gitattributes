@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux containers (ops/backup is mounted into the `backup` service), so
+# they must keep LF line endings even on Windows checkouts with core.autocrlf=true — a CRLF script
+# fails in bash with "$'\r': command not found".
+*.sh text eol=lf
