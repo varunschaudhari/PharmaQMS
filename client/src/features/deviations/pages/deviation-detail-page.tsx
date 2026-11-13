@@ -140,6 +140,7 @@ export function DeviationDetailPage() {
           <Field label="Linked to">
             {deviation.links.length ? deviation.links.map((link) => `${link.entityCode} — ${link.entityName}`).join('; ') : '—'}
           </Field>
+          <Field label="Related document">{deviation.documentVersionLabel ?? '—'}</Field>
           <Field label="Due">
             <span className={deviation.isOverdue ? 'font-semibold text-danger-600' : undefined}>
               {calendarDate(deviation.dueDate)}

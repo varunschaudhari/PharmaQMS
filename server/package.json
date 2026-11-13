@@ -9,6 +9,7 @@
     "start": "node dist/main.js",
     "seed": "ts-node --transpile-only src/scripts/seed-dev.ts",
     "migrate:equipment-rooms": "ts-node --transpile-only src/scripts/migrate-equipment-rooms.ts",
+    "migrate:phase2": "ts-node --transpile-only src/scripts/migrate-phase2.ts",
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
     "test": "jest"
   },

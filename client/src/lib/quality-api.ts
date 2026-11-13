@@ -9,6 +9,7 @@ import type {
   EffectivenessOutcome,
   ExtendCapaDueDateRequest,
   PaginationMeta,
+  QualityDocumentVersionData,
   QualityLookupsData,
   TriageDeviationRequest,
   UpdateCapaDraftRequest,
@@ -57,6 +58,11 @@ async function download(path: string, query: Record<string, string>, fileName: s
 
 export async function fetchQualityLookups(): Promise<QualityLookupsData> {
   return (await apiClient.get('/quality/lookups')).data.data;
+}
+
+// DEV-1 / CHG-1 / CAPA-6: current (Effective) document versions, for people with documents:view.
+export async function searchDocumentVersions(search: string): Promise<QualityDocumentVersionData[]> {
+  return (await apiClient.get('/quality/lookups/document-versions', { params: search ? { search } : {} })).data.data;
 }
 
 // ----------------------------------------------------------------------------------- deviations

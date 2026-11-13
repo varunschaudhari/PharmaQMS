@@ -124,6 +124,7 @@ function buildAdminGroup(isPlatformAdmin: boolean): NavGroup {
       { to: '/admin/users', label: 'Users' },
       { to: '/admin/roles', label: 'Roles' },
       { to: '/admin/numbering', label: 'Numbering' },
+      { to: '/admin/settings', label: 'Settings' },
       ...(isPlatformAdmin ? [{ to: '/admin/tenants', label: 'Tenants' }] : []),
     ],
   };

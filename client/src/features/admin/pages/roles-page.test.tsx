@@ -82,4 +82,33 @@ describe('PLT-1 PLT-8 RolesPage — permission matrix (SPEC §5.3)', () => {
 
     await waitFor(() => expect(createRole).toHaveBeenCalledWith({ name: 'QC Analyst', permissions: [] }));
   });
+
+  it('PLT-1 / PLT-8: flags modules that only role administrators hold (e.g. modules added by a release)', async () => {
+    fetchRoleMatrix.mockResolvedValue([
+      { id: 'role-admin', name: 'Tenant Admin', permissions: ['admin:edit', 'deviations:view', 'capa:view'], userCount: 1 },
+      {
+        id: 'role-qa',
+        name: 'QA Head',
+        permissions: ['documents:view', 'training:view', 'equipment:view', 'rooms:view', 'materials:view', 'deviations:approve'],
+        userCount: 1,
+      },
+    ]);
+    renderPage();
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('No role other than administrators has access to CAPA.');
+  });
+
+  it('PLT-1: no notice once every module is granted to some non-admin role', async () => {
+    fetchRoleMatrix.mockResolvedValue([
+      {
+        id: 'role-qa',
+        name: 'QA Head',
+        permissions: ['documents:view', 'training:view', 'equipment:view', 'rooms:view', 'materials:view', 'deviations:view', 'capa:view'],
+        userCount: 1,
+      },
+    ]);
+    renderPage();
+    await screen.findByText('1 user');
+    expect(screen.queryByText(/No role other than administrators/)).not.toBeInTheDocument();
+  });
 });

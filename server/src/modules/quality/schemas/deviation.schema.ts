@@ -128,6 +128,10 @@ export class Deviation {
   @Prop({ type: String, default: null })
   documentVersionId!: string | null;
 
+  // DEV-1: "SOP-QA-001 v2.0 — Title", captured from the document mirror when linked.
+  @Prop({ type: String, default: null })
+  documentVersionLabel!: string | null;
+
   @Prop({ type: String, default: null })
   calibrationRecordId!: string | null;
 

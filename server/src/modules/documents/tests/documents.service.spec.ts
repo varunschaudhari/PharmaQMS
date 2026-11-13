@@ -3,9 +3,11 @@ import { getModelToken, MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   AuditAction,
+  DOCUMENT_VERSION_CHANGED_EVENT,
   DocumentStatus,
   DocumentType,
   DocumentVersionState,
+  type DocumentVersionChangedEvent,
 } from '@pharmaqms/shared';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
@@ -278,5 +280,38 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
     await expect(documentsService.getVersionFile(otherTenant, document.latestVersion.id)).rejects.toThrow(
       'Document version not found.',
     );
+  });
+
+  it('DEV-1 / CHG-5: every version creation and state change publishes DOCUMENT_VERSION_CHANGED_EVENT for local mirrors', async () => {
+    const emitter = moduleRef.get(EventEmitter2) as unknown as { emit: jest.Mock };
+    emitter.emit.mockClear();
+    const { tenantId, departmentId } = await seedTenant();
+    const document = await createSop(tenantId, departmentId, 'Line clearance');
+    await makeEffective(tenantId, document.latestVersion.id);
+
+    const versionEvents = emitter.emit.mock.calls
+      .filter(([name]) => name === DOCUMENT_VERSION_CHANGED_EVENT)
+      .map(([, event]) => event as DocumentVersionChangedEvent);
+    expect(versionEvents.map((event) => event.state)).toEqual([
+      DocumentVersionState.DRAFT,
+      DocumentVersionState.UNDER_REVIEW,
+      DocumentVersionState.UNDER_APPROVAL,
+      DocumentVersionState.EFFECTIVE,
+    ]);
+    expect(versionEvents[3]).toMatchObject({
+      tenantId,
+      documentId: document.id,
+      docNumber: 'SOP-QA-001',
+      title: 'Line clearance',
+      versionLabel: '1.0',
+      versionId: document.latestVersion.id,
+    });
+    expect(versionEvents[3].effectiveDate).not.toBeNull();
+
+    // Back-fill for the Phase 2 migration covers every existing version of the tenant only.
+    const backfill = await documentsService.buildVersionEvents(tenantId);
+    expect(backfill).toHaveLength(1);
+    expect(backfill[0]).toMatchObject({ versionId: document.latestVersion.id, state: DocumentVersionState.EFFECTIVE });
+    expect(await documentsService.buildVersionEvents(id())).toEqual([]);
   });
 });

@@ -32,6 +32,15 @@ const ACTION_LABELS: Record<PermissionAction, string> = {
 };
 
 const MODULES = Object.values(PermissionModule);
+
+// PLT-1 / PLT-8: modules that no role other than role administrators (admin:edit) can use at all —
+// typically modules added by a release, which only reach admin roles automatically.
+function modulesOnlyAdminsHold(roles: RoleData[]): PermissionModule[] {
+  const others = roles.filter((role) => !role.permissions.includes('admin:edit'));
+  return MODULES.filter(
+    (module) => module !== PermissionModule.ADMIN && !others.some((role) => role.permissions.some((key) => key.startsWith(`${module}:`))),
+  );
+}
 const ACTIONS = Object.values(PermissionAction);
 
 // PLT-1 / PLT-8 (SPEC.md §5.3): "Role-based access control with per-module permissions (view /
@@ -95,6 +104,14 @@ export function RolesPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Roles & permissions" description="Each role's access per module. Changes apply at users' next sign-in or token refresh (within 15 minutes)." />
+
+      {roles && modulesOnlyAdminsHold(roles).length > 0 && (
+        <p role="status" className="rounded border border-warning-300 bg-warning-100 px-3 py-2 text-sm text-warning-700">
+          No role other than administrators has access to{' '}
+          <strong>{modulesOnlyAdminsHold(roles).map((module) => MODULE_LABELS[module]).join(', ')}</strong>. Grant these modules to the roles
+          that need them below.
+        </p>
+      )}
 
       {error && <p className="text-sm text-danger-600">{error}</p>}
 

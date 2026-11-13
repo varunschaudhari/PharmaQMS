@@ -15,6 +15,7 @@ import { ProtectedRoute } from './protected-route';
 // wrappers, which aren't real "pages." Everything else is a secondary screen, fine to fetch on
 // first visit.
 const DepartmentsPage = lazy(() => import('../features/admin/pages/departments-page').then((m) => ({ default: m.DepartmentsPage })));
+const SettingsPage = lazy(() => import('../features/admin/pages/settings-page').then((m) => ({ default: m.SettingsPage })));
 const RolesPage = lazy(() => import('../features/admin/pages/roles-page').then((m) => ({ default: m.RolesPage })));
 const SigningPinPage = lazy(() => import('../features/auth/pages/signing-pin-page').then((m) => ({ default: m.SigningPinPage })));
 const NumberingSchemesPage = lazy(() => import('../features/admin/pages/numbering-schemes-page').then((m) => ({ default: m.NumberingSchemesPage })));
@@ -107,6 +108,16 @@ export function AppRouter() {
           }
         />
         {/* PLT-1/PLT-8 (SPEC §5.3): role permission matrix. */}
+        <Route
+          path="/admin/settings"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <SettingsPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/admin/roles"
           element={

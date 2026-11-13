@@ -62,6 +62,31 @@ export const updateTenantSettingsRequestSchema = z.object({
 });
 export type UpdateTenantSettingsRequest = z.infer<typeof updateTenantSettingsRequestSchema>;
 
+// PLT-8 / DEV-3 (SPEC.md §5.3, §7.5): the settings a tenant's own administrators may change from
+// the Settings screen. Token lifetimes and notification-provider configuration stay with platform
+// support (PATCH /tenants/:id/settings). A change to a live setting carries the §5.1 reason.
+export const updateOwnTenantSettingsRequestSchema = z.object({
+  settings: tenantSettingsSchema
+    .pick({
+      timezone: true,
+      signatureCredentialType: true,
+      idleLogoutMinutes: true,
+      idleLockMinutesRemembered: true,
+      notificationEmailMode: true,
+      trainingGracePeriodDays: true,
+      deviationDueDaysCritical: true,
+      deviationDueDaysMajor: true,
+      deviationDueDaysMinor: true,
+      blockUsageWhenCalibrationOverdue: true,
+      maintenanceRoleId: true,
+      requireMaintenanceVerification: true,
+    })
+    .partial()
+    .strict(),
+  reason: changeReasonSchema,
+});
+export type UpdateOwnTenantSettingsRequest = z.infer<typeof updateOwnTenantSettingsRequestSchema>;
+
 export const createDepartmentRequestSchema = z.object({
   name: z.string().min(1, 'name is required'),
   code: z

@@ -1,7 +1,7 @@
 import { HttpStatus, INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
-import { AuditAction, SignatureMeaning, WorkflowAction } from '@pharmaqms/shared';
+import { AuditAction, DocumentType, DocumentVersionState, SignatureMeaning, WorkflowAction } from '@pharmaqms/shared';
 import bcrypt from 'bcryptjs';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
@@ -18,6 +18,7 @@ import { NumberingScheme, NumberingSchemeDocument } from '../../../platform/numb
 import { QrService } from '../../../platform/qr/qr.service';
 import { Department, DepartmentDocument } from '../../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
+import { DocumentDirectoryService } from '../mirrors/document-directory.service';
 
 const PASSWORD = 'Correct1!';
 
@@ -38,6 +39,7 @@ describe('DEV CAPA Quality module HTTP surface', () => {
   let investigatorToken: string;
   let ownerToken: string;
   let otherTenantToken: string;
+  let documentDirectory: DocumentDirectoryService;
 
   const server = () => app.getHttpServer();
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -145,6 +147,7 @@ describe('DEV CAPA Quality module HTTP surface', () => {
     const schemeModel = moduleFixture.get<Model<NumberingSchemeDocument>>(getModelToken(NumberingScheme.name));
     const tenantModel = moduleFixture.get<Model<TenantDocument>>(getModelToken(Tenant.name));
     const qrService = moduleFixture.get(QrService);
+    documentDirectory = moduleFixture.get(DocumentDirectoryService);
 
     const passwordHash = await bcrypt.hash(PASSWORD, 10);
     const tenant = await tenantModel.create({ name: 'Quality Pharma', slug: 'quality-pharma', settings: { deviationDueDaysMajor: 20 } });
@@ -155,7 +158,7 @@ describe('DEV CAPA Quality module HTTP surface', () => {
     const qaHeadRole = await roleModel.create({
       tenantId,
       name: 'QA Head',
-      permissions: ['deviations:view', 'deviations:edit', 'deviations:approve', 'capa:view', 'capa:create', 'capa:edit', 'capa:approve', 'admin:create'],
+      permissions: ['deviations:view', 'deviations:edit', 'deviations:approve', 'capa:view', 'capa:create', 'capa:edit', 'capa:approve', 'admin:create', 'documents:view'],
     });
     const qaHead = await userModel.create({ tenantId, email: 'qa.head@example.com', fullName: 'Quinn Qahead', passwordHash, roleId: qaHeadRole._id });
     qaHeadId = qaHead._id.toString();
@@ -555,6 +558,37 @@ describe('DEV CAPA Quality module HTTP surface', () => {
         AuditAction.DEVIATION_ADDENDUM_ADDED,
       ]),
     );
+  });
+
+  it('DEV-1: a deviation links a current document version from the Quality mirror, labelled; unknown or foreign versions are refused', async () => {
+    const versionId = new mongoose.Types.ObjectId().toString();
+    const base = {
+      documentId: new mongoose.Types.ObjectId().toString(),
+      docNumber: 'SOP-PROD-004',
+      title: 'Granulation of tablets',
+      docType: DocumentType.SOP,
+      versionLabel: '3.0',
+      changeRequestId: null,
+      effectiveDate: '2026-10-01T00:00:00.000Z',
+      createdAt: '2026-09-20T00:00:00.000Z',
+    };
+    await documentDirectory.apply({ ...base, tenantId, versionId, state: DocumentVersionState.EFFECTIVE });
+    const foreignVersionId = new mongoose.Types.ObjectId().toString();
+    await documentDirectory.apply({ ...base, tenantId: otherTenantId, versionId: foreignVersionId, state: DocumentVersionState.EFFECTIVE });
+
+    const search = await request(server()).get('/api/v1/quality/lookups/document-versions?search=granulation').set(auth(qaHeadToken));
+    expect(search.status).toBe(HttpStatus.OK);
+    expect(search.body.data.map((v: { versionId: string }) => v.versionId)).toEqual([versionId]);
+    // Picking documents needs documents:view.
+    const denied = await request(server()).get('/api/v1/quality/lookups/document-versions').set(auth(operatorToken));
+    expect(denied.status).toBe(HttpStatus.FORBIDDEN);
+
+    const linked = await report(qaHeadToken, { documentVersionId: versionId });
+    expect(linked.status).toBe(HttpStatus.CREATED);
+    expect(linked.body.data.documentVersionLabel).toBe('SOP-PROD-004 v3.0 — Granulation of tablets');
+
+    expect((await report(qaHeadToken, { documentVersionId: foreignVersionId })).status).toBe(HttpStatus.BAD_REQUEST);
+    expect((await report(qaHeadToken, { documentVersionId: new mongoose.Types.ObjectId().toString() })).status).toBe(HttpStatus.BAD_REQUEST);
   });
 
   it('DEV-1 / DEV-3: lookups give every reporter the departments, but the user directory only to people who assign work', async () => {

@@ -29,6 +29,7 @@ import { Department, DepartmentDocument } from '../../platform/tenant/schemas/de
 import { Tenant, TenantDocument } from '../../platform/tenant/schemas/tenant.schema';
 import { resolveDeviationDueDays, resolveTenantTimezone } from '../../platform/tenant/tenant-settings.util';
 import { WorkflowService, type WorkflowActor } from '../../platform/workflow/workflow.service';
+import { DocumentDirectoryService, documentVersionLabel } from './mirrors/document-directory.service';
 import { DEVIATION_ENTITY_TYPE, DEVIATION_NUMBERING_TYPE } from './quality-entity-types';
 import {
   activeUserName,
@@ -70,12 +71,14 @@ export class DeviationService {
     private readonly workflowService: WorkflowService,
     private readonly auditService: AuditService,
     @Inject(FILE_STORAGE) private readonly fileStorage: FileStorage,
+    private readonly documentDirectory: DocumentDirectoryService,
   ) {}
 
   // DEV-1 / DEV-2 / DEV-8
   async create(tenantId: string, actor: QualityActor, dto: CreateDeviationRequest): Promise<DeviationData> {
     const departmentCode = dto.departmentId ? await departmentCodeOrThrow(this.departmentModel, tenantId, dto.departmentId) : undefined;
     const links = await this.resolveLinks(tenantId, dto);
+    const documentLabel = dto.documentVersionId ? await this.documentLabelOrThrow(tenantId, dto.documentVersionId) : null;
     if (dto.calibrationRecordId && !dto.equipmentId) {
       throw badRequest('A deviation raised from a calibration record must also link its equipment.');
     }
@@ -96,6 +99,7 @@ export class DeviationService {
       reportedByName: actor.fullName,
       links,
       documentVersionId: dto.documentVersionId ?? null,
+      documentVersionLabel: documentLabel,
       calibrationRecordId: dto.calibrationRecordId ?? null,
     });
 
@@ -126,7 +130,10 @@ export class DeviationService {
     if (dto.discoveredOn !== undefined) deviation.discoveredOn = new Date(dto.discoveredOn);
     if (dto.departmentId !== undefined) deviation.departmentId = (dto.departmentId ?? null) as unknown as DeviationDocument['departmentId'];
     if (dto.productBatchRef !== undefined) deviation.productBatchRef = dto.productBatchRef || null;
-    if (dto.documentVersionId !== undefined) deviation.documentVersionId = dto.documentVersionId || null;
+    if (dto.documentVersionId !== undefined) {
+      deviation.documentVersionLabel = dto.documentVersionId ? await this.documentLabelOrThrow(tenantId, dto.documentVersionId) : null;
+      deviation.documentVersionId = dto.documentVersionId || null;
+    }
     await deviation.save();
 
     await this.audit(tenantId, actor, deviation, AuditAction.UPDATE, before, this.coreSnapshot(deviation));
@@ -460,6 +467,13 @@ export class DeviationService {
     return links;
   }
 
+  // DEV-1: the linked document version must be one this tenant actually has (Iron Rule 5).
+  private async documentLabelOrThrow(tenantId: string, versionId: string): Promise<string> {
+    const version = await this.documentDirectory.findVersion(tenantId, versionId);
+    if (!version) throw badRequest('The linked document version was not found.');
+    return documentVersionLabel(version);
+  }
+
   private assertTransition(from: DeviationStatus, to: DeviationStatus): void {
     try {
       assertDeviationStatusTransition(from, to);
@@ -510,6 +524,7 @@ export class DeviationService {
       productBatchRef: deviation.productBatchRef,
       links: deviation.links.map((link) => `${link.entityType}:${link.entityCode}`),
       documentVersionId: deviation.documentVersionId,
+      documentVersionLabel: deviation.documentVersionLabel,
       calibrationRecordId: deviation.calibrationRecordId,
     };
   }
@@ -567,6 +582,7 @@ function toDeviationData(doc: DeviationDocument, capaById: Map<string, CapaDocum
     reportedByName: doc.reportedByName,
     links: doc.links.map((link) => ({ entityType: link.entityType, entityId: link.entityId, entityCode: link.entityCode, entityName: link.entityName })),
     documentVersionId: doc.documentVersionId,
+    documentVersionLabel: doc.documentVersionLabel,
     calibrationRecordId: doc.calibrationRecordId,
     classification: doc.classification,
     immediateAction: doc.immediateAction,

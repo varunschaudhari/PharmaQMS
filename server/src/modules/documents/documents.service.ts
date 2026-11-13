@@ -2,6 +2,8 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectModel } from '@nestjs/mongoose';
 import {
+  DOCUMENT_VERSION_CHANGED_EVENT,
+  type DocumentVersionChangedEvent,
   AuditAction,
   DOCUMENT_TRAINING_TARGET_CHANGED_EVENT,
   DocumentStatus,
@@ -120,9 +122,15 @@ export class DocumentsService {
     const document = await this.findDocumentOrThrow(tenantId, documentId);
     const before = { title: document.title, reviewFrequencyMonths: document.reviewFrequencyMonths };
 
+    const retitled = dto.title !== undefined && dto.title !== document.title;
     if (dto.title !== undefined) document.title = dto.title;
     if (dto.reviewFrequencyMonths !== undefined) document.reviewFrequencyMonths = dto.reviewFrequencyMonths;
     await document.save();
+    if (retitled) {
+      for (const version of await this.versionModel.find({ tenantId, documentId: document._id })) {
+        this.emitVersionChanged(tenantId, document, version);
+      }
+    }
 
     return { before, after: await this.toDocumentData(tenantId, document) };
   }
@@ -236,6 +244,7 @@ export class DocumentsService {
       if (previousEffective) {
         previousEffective.state = DocumentVersionState.SUPERSEDED;
         await previousEffective.save();
+        await this.emitVersionChangedById(tenantId, previousEffective);
         await this.auditService.record({
           tenantId,
           actor,
@@ -252,6 +261,7 @@ export class DocumentsService {
 
     version.state = toState;
     await version.save();
+    await this.emitVersionChangedById(tenantId, version);
 
     await this.auditService.record({
       tenantId,
@@ -421,6 +431,8 @@ export class DocumentsService {
 
     effective.state = DocumentVersionState.SUPERSEDED;
     await effective.save();
+    this.emitVersionChanged(tenantId, document, effective);
+    this.emitVersionChanged(tenantId, document, reaffirmed);
 
     document.lastReviewedAt = new Date();
     await document.save();
@@ -602,7 +614,29 @@ export class DocumentsService {
     version.fileKey = `documents/${tenantId}/${version._id.toString()}/${file.originalname}`;
     await this.fileStorage.put(version.fileKey, file.buffer, file.mimetype);
     await version.save();
+    this.emitVersionChanged(tenantId, document, version);
     return version;
+  }
+
+  // DEV-1 / CHG-1 / CHG-5 / CHG-6: publish a version's identity and state for modules that keep a
+  // local mirror (Quality). Called at every point a version is created or changes state.
+  private emitVersionChanged(tenantId: string, document: DocumentEntityDocument, version: DocumentVersionDocument): void {
+    this.eventEmitter.emit(DOCUMENT_VERSION_CHANGED_EVENT, toVersionChangedEvent(tenantId, document, version));
+  }
+
+  private async emitVersionChangedById(tenantId: string, version: DocumentVersionDocument): Promise<void> {
+    const document = await this.documentModel.findOne({ _id: version.documentId, tenantId });
+    if (document) this.emitVersionChanged(tenantId, document, version);
+  }
+
+  // Backfill (scripts/migrate-phase2.ts): the event for every existing version of a tenant, so a
+  // newly deployed mirror starts complete.
+  async buildVersionEvents(tenantId: string): Promise<DocumentVersionChangedEvent[]> {
+    const [documents, versions] = await Promise.all([this.documentModel.find({ tenantId }), this.versionModel.find({ tenantId })]);
+    const documentById = new Map(documents.map((document) => [document._id.toString(), document]));
+    return versions
+      .filter((version) => documentById.has(version.documentId.toString()))
+      .map((version) => toVersionChangedEvent(tenantId, documentById.get(version.documentId.toString()) as DocumentEntityDocument, version));
   }
 
   private latestVersionOrThrow(tenantId: string, documentId: string): Promise<DocumentVersionDocument> {
@@ -688,4 +722,20 @@ function toVersionData(version: DocumentVersionDocument): DocumentVersionData {
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function toVersionChangedEvent(tenantId: string, document: DocumentEntityDocument, version: DocumentVersionDocument): DocumentVersionChangedEvent {
+  return {
+    tenantId,
+    documentId: document._id.toString(),
+    docNumber: document.docNumber,
+    title: document.title,
+    docType: document.docType,
+    versionId: version._id.toString(),
+    versionLabel: formatVersionLabel(version.majorVersion, version.minorVersion),
+    state: version.state,
+    changeRequestId: null,
+    effectiveDate: version.effectiveDate ? version.effectiveDate.toISOString() : null,
+    createdAt: ((version as unknown as { createdAt?: Date }).createdAt ?? new Date()).toISOString(),
+  };
 }

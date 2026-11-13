@@ -16,6 +16,8 @@ import type {
   UpdateTenantSettingsRequest,
   UpdateUserRequest,
   UserAdminData,
+  TenantSettings,
+  UpdateOwnTenantSettingsRequest,
 } from '@pharmaqms/shared';
 import { apiClient } from './api-client';
 
@@ -121,5 +123,16 @@ export async function updateRole(id: string, payload: UpdateRoleRequest): Promis
 // PLT-3 (SPEC.md §5.2): clear a user's signing PIN — carries the mandatory SPEC §5.1 reason.
 export async function resetSigningPin(userId: string, reason: string): Promise<UserAdminData> {
   const response = await apiClient.post(`/admin/users/${userId}/reset-signing-pin`, { reason });
+  return response.data.data;
+}
+
+// PLT-8 / DEV-3: the tenant's own Settings screen (admin:view to read, admin:edit + reason to change).
+export async function fetchOwnTenantSettings(): Promise<TenantSettings> {
+  const response = await apiClient.get('/settings');
+  return response.data.data;
+}
+
+export async function updateOwnTenantSettings(payload: UpdateOwnTenantSettingsRequest): Promise<TenantSettings> {
+  const response = await apiClient.patch('/settings', payload);
   return response.data.data;
 }

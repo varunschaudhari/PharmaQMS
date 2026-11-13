@@ -65,6 +65,8 @@ export interface DeviationData {
   reportedByName: string;
   links: QualityEventLinkData[];
   documentVersionId: string | null;
+  // DEV-1: "SOP-QA-001 v2.0 — Title", captured when the version was linked.
+  documentVersionLabel: string | null;
   // DEV-8: the failed / out-of-tolerance calibration this deviation was raised from.
   calibrationRecordId: string | null;
   // DEV-3 triage
@@ -164,4 +166,17 @@ export interface CapaMetricsData {
 export interface QualityLookupsData {
   departments: Array<{ id: string; name: string; code: string }>;
   users: Array<{ id: string; fullName: string }>;
+}
+
+// DEV-1 / CHG-1 / CAPA-6 / CAPA-7: a document version as the Quality module knows it, from its
+// local mirror of DOCUMENT_VERSION_CHANGED_EVENT.
+export interface QualityDocumentVersionData {
+  versionId: string;
+  documentId: string;
+  docNumber: string;
+  title: string;
+  docType: string;
+  versionLabel: string;
+  state: string;
+  changeRequestId: string | null;
 }

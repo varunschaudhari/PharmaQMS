@@ -7,11 +7,15 @@ import { signFakeAccessTokenForTest } from '../../../lib/jwt.test-helpers';
 import { AuthProvider } from '../../auth/context/auth-context';
 import { DeviationCreatePage } from './deviation-create-page';
 
-const { createDeviation, fetchQualityLookups } = vi.hoisted(() => ({ createDeviation: vi.fn(), fetchQualityLookups: vi.fn() }));
-vi.mock('../../../lib/quality-api', () => ({ createDeviation, fetchQualityLookups }));
+const { createDeviation, fetchQualityLookups, searchDocumentVersions } = vi.hoisted(() => ({
+  createDeviation: vi.fn(),
+  fetchQualityLookups: vi.fn(),
+  searchDocumentVersions: vi.fn(),
+}));
+vi.mock('../../../lib/quality-api', () => ({ createDeviation, fetchQualityLookups, searchDocumentVersions }));
 
-function renderAt(url: string) {
-  localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ permissions: [] }));
+function renderAt(url: string, permissions: string[] = []) {
+  localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ permissions: permissions as never }));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <AuthProvider>
@@ -72,5 +76,25 @@ describe('DEV-1 DEV-8 DeviationCreatePage', () => {
     await fillRequired(user);
     await user.click(screen.getByRole('button', { name: 'Report deviation' }));
     await waitFor(() => expect(createDeviation.mock.calls[0][0]).toMatchObject({ equipmentId: 'eq-1', calibrationRecordId: 'cal-1' }));
+  });
+
+  it('DEV-1: someone who can see documents links the related document version; others are not offered the picker', async () => {
+    const user = userEvent.setup();
+    searchDocumentVersions.mockResolvedValue([
+      { versionId: 'ver-3', documentId: 'doc-1', docNumber: 'SOP-PROD-004', title: 'Granulation', docType: 'sop', versionLabel: '3.0', state: 'effective', changeRequestId: null },
+    ]);
+    renderAt('/quality/deviations/new', ['documents:view']);
+    await fillRequired(user);
+    await user.type(screen.getByLabelText(/Related document/), 'granul');
+    await user.click(await screen.findByRole('option', { name: 'SOP-PROD-004 v3.0 — Granulation' }));
+    expect(screen.getByText('SOP-PROD-004 v3.0 — Granulation')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Report deviation' }));
+    await waitFor(() => expect(createDeviation.mock.calls[0][0]).toMatchObject({ documentVersionId: 'ver-3' }));
+  });
+
+  it('DEV-1: without documents:view there is no document picker', async () => {
+    renderAt('/quality/deviations/new');
+    await screen.findByLabelText(/Title/);
+    expect(screen.queryByLabelText(/Related document/)).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { DeviationType, type DeviationData, type QualityLinkEntityType } from '@pharmaqms/shared';
+import { DeviationType, type DeviationData, type QualityDocumentVersionData, type QualityLinkEntityType } from '@pharmaqms/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../../components/ui/button';
@@ -7,6 +7,8 @@ import { FormField } from '../../../components/ui/form-field';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { createDeviation, fetchQualityLookups } from '../../../lib/quality-api';
 import { plantLocalInputToUtcIso } from '../../../lib/tenant-time';
+import { useAuth } from '../../auth/context/auth-context';
+import { DocumentVersionPicker } from './document-version-picker';
 
 export interface PrefilledLink {
   entityType: QualityLinkEntityType;
@@ -41,6 +43,10 @@ export function DeviationReportForm({
   const [discoveredOn, setDiscoveredOn] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [productBatchRef, setProductBatchRef] = useState('');
+  const [documentVersion, setDocumentVersion] = useState<QualityDocumentVersionData | null>(null);
+  const { user } = useAuth();
+  // DEV-1: the optional document link is offered to people who can see documents.
+  const canPickDocument = user?.permissions.includes('documents:view') ?? false;
   const [error, setError] = useState<string | null>(null);
 
   const { data: lookups } = useQuery({ queryKey: ['quality-lookups'], queryFn: fetchQualityLookups });
@@ -55,6 +61,7 @@ export function DeviationReportForm({
         discoveredOn,
         departmentId: departmentId || undefined,
         productBatchRef: productBatchRef || undefined,
+        ...(documentVersion ? { documentVersionId: documentVersion.versionId } : {}),
         ...(link ? { [LINK_FIELD[link.entityType]]: link.entityId } : {}),
         ...(calibrationRecordId ? { calibrationRecordId } : {}),
         saveAsDraft,
@@ -115,6 +122,12 @@ export function DeviationReportForm({
       <FormField label="Product / batch reference" htmlFor="deviation-batch">
         <Input id="deviation-batch" maxLength={200} value={productBatchRef} onChange={(event) => setProductBatchRef(event.target.value)} />
       </FormField>
+
+      {canPickDocument && (
+        <FormField label="Related document (optional)" htmlFor="deviation-document" hint="The procedure or specification this deviation is against.">
+          <DocumentVersionPicker id="deviation-document" value={documentVersion} onChange={setDocumentVersion} />
+        </FormField>
+      )}
 
       {error && <p className="text-sm text-danger-600">{error}</p>}
       <div className="flex flex-wrap gap-2">

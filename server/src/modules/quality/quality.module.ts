@@ -20,6 +20,8 @@ import { DeviationsController } from './deviations.controller';
 import { QualityLookupController } from './quality-lookup.controller';
 import { QualityReportService } from './quality-report.service';
 import { QualityWorkflowListener } from './quality-workflow.listener';
+import { DocumentDirectoryService } from './mirrors/document-directory.service';
+import { DocumentVersionMirror, DocumentVersionMirrorSchema } from './mirrors/document-version-mirror.schema';
 import { Capa, CapaSchema } from './schemas/capa.schema';
 import { Deviation, DeviationSchema } from './schemas/deviation.schema';
 
@@ -34,6 +36,7 @@ import { Deviation, DeviationSchema } from './schemas/deviation.schema';
       { name: Department.name, schema: DepartmentSchema },
       { name: Tenant.name, schema: TenantSchema },
       { name: User.name, schema: UserSchema },
+      { name: DocumentVersionMirror.name, schema: DocumentVersionMirrorSchema },
     ]),
     AuditModule,
     EsignModule,
@@ -44,8 +47,8 @@ import { Deviation, DeviationSchema } from './schemas/deviation.schema';
     PdfModule,
   ],
   controllers: [DeviationsController, CapaController, QualityLookupController],
-  providers: [DeviationService, CapaService, QualityReportService, QualityWorkflowListener, DeviationOverdueScanner, CapaOverdueScanner],
-  exports: [DeviationService, CapaService],
+  providers: [DocumentDirectoryService, DeviationService, CapaService, QualityReportService, QualityWorkflowListener, DeviationOverdueScanner, CapaOverdueScanner],
+  exports: [DeviationService, CapaService, DocumentDirectoryService],
 })
 export class QualityModule implements OnModuleInit {
   constructor(
