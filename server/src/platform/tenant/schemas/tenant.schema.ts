@@ -25,6 +25,16 @@ export class TenantSettings {
   @Prop({ type: Number, required: true, default: 30 })
   refreshTokenTtlDaysRemembered!: number;
 
+  // PLT-1 (SPEC.md §5.3 "session timeout configurable (shorter on shared devices)", reconciled with
+  // §7.3 "session persists on registered devices"): a normal session is logged out after this many
+  // idle minutes; a remembered (registered shop-floor) device keeps its session but shows a lock
+  // screen after `idleLockMinutesRemembered`, which needs the user's password or "Switch user".
+  @Prop({ type: Number, required: true, default: 15 })
+  idleLogoutMinutes!: number;
+
+  @Prop({ type: Number, required: true, default: 5 })
+  idleLockMinutesRemembered!: number;
+
   // PLT-6: immediate per-event emails, or one daily digest per user.
   @Prop({
     type: String,

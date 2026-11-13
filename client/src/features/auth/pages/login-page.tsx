@@ -14,6 +14,13 @@ export function LoginPage() {
   const [rememberDevice, setRememberDevice] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const reason = searchParams.get('reason');
+  const signOutReason =
+    reason === 'idle'
+      ? 'You were signed out after a period of inactivity. Sign in again to continue.'
+      : reason === 'locked'
+        ? 'This account is locked after too many failed password attempts. Try again later or contact your administrator.'
+        : null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -37,6 +44,13 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-neutral-50">
       <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-lg border border-neutral-200 bg-surface p-8 shadow-sm">
         <h1 className="text-lg font-semibold text-neutral-900">PharmaQMS</h1>
+
+        {/* PLT-1: explain why the session ended (idle timeout, or locked after failed unlocks). */}
+        {signOutReason && (
+          <p role="status" className="rounded border border-warning-300 bg-warning-100 p-2 text-sm text-neutral-700">
+            {signOutReason}
+          </p>
+        )}
 
         <FormField label="Email" htmlFor="email">
           <Input id="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />

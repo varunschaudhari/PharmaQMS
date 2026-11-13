@@ -26,6 +26,13 @@ export const changePasswordRequestSchema = z.object({
 });
 export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
 
+// PLT-1 (SPEC.md §5.3/§7.3): unlocking a remembered device's idle-locked session — the signed-in
+// user re-enters their password; failures count toward lockout like any other re-authentication.
+export const unlockSessionRequestSchema = z.object({
+  credential: z.string().min(1, 'credential is required'),
+});
+export type UnlockSessionRequest = z.infer<typeof unlockSessionRequestSchema>;
+
 // PLT-1: reusable password complexity validator, built from a tenant's configured PasswordPolicy.
 export function buildPasswordComplexitySchema(policy: PasswordPolicy): z.ZodType<string> {
   let schema: z.ZodType<string> = z

@@ -67,7 +67,11 @@ describe('EQP-11 CalibrationAgencyDetailPage', () => {
     expect(screen.getByText(/Accreditation expired 2020-01-01/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Suspend' }));
-    await waitFor(() => expect(transitionCalibrationAgencyStatus).toHaveBeenCalledWith('agency-1', 'suspended'));
+    // SPEC §5.1: nothing is sent until a reason is given.
+    expect(transitionCalibrationAgencyStatus).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(/Reason for change/), 'Accreditation expired.');
+    await user.click(screen.getByRole('button', { name: 'Confirm change' }));
+    await waitFor(() => expect(transitionCalibrationAgencyStatus).toHaveBeenCalledWith('agency-1', 'suspended', 'Accreditation expired.'));
   });
 
   it('EQP-11: uploads an accreditation certificate', async () => {

@@ -199,4 +199,32 @@ describe('PLT-2 Audit HTTP surface', () => {
     expect(response.headers['content-type']).toContain('text/csv');
     expect(response.text).toContain('login_success');
   });
+
+  it('PLT-2 (SPEC §5.1 "PDF/CSV"): ?format=pdf exports one record\'s audit trail as a real PDF', async () => {
+    const userIdResponse = await login('Correct1!');
+    const userId = userIdResponse.body.data.user.userId;
+
+    const response = await request(app.getHttpServer())
+      .get(`/api/v1/audit/User/${userId}/history/export?format=pdf`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .buffer(true)
+      .parse((res, callback) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+
+    expect(response.status).toBe(HttpStatus.OK);
+    expect(response.headers['content-type']).toContain('application/pdf');
+    expect(response.headers['content-disposition']).toContain(`User-${userId}-history.pdf`);
+    expect((response.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
+  });
+
+  it('PLT-2: an unknown export format is rejected at the edge (Iron Rule 7)', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/audit/User/export?format=xlsx')
+      .set('Authorization', `Bearer ${accessToken}`);
+
+    expect(response.status).toBe(HttpStatus.BAD_REQUEST);
+  });
 });

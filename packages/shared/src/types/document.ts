@@ -57,4 +57,7 @@ export interface DocVersionCheckData {
   currentVersion: string | null;
   // Opaque id for the "log in to open the document" deep link.
   documentId: string;
+  // Iron Rule 6: the tenant's timezone, so this logged-out page can show the plant-local
+  // effective date (a zone name is not PII).
+  timeZone: string;
 }

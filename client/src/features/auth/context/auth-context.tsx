@@ -1,6 +1,7 @@
 import type { AccessTokenPayload, AuthenticatedUser } from '@pharmaqms/shared';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { decodeJwt } from '../../../lib/jwt';
+import { clearSessionActivity, recordActivity } from '../../../lib/session-activity';
 import { clearTokens, getAccessToken, setTokens } from '../../../lib/token-storage';
 import { loginRequest } from '../api/auth-api';
 
@@ -53,11 +54,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const tenantId = import.meta.env.VITE_DEFAULT_TENANT_ID ?? '';
     const result = await loginRequest({ tenantId, email, password, rememberDevice });
     setTokens(result.tokens);
+    // PLT-1: a fresh sign-in starts a fresh idle clock and clears any lock left by the previous
+    // user of this (possibly shared) device.
+    clearSessionActivity();
+    recordActivity();
     setUser(result.user);
   }
 
   function logout(): void {
     clearTokens();
+    clearSessionActivity();
     setUser(null);
   }
 

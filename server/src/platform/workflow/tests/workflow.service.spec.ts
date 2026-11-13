@@ -23,6 +23,7 @@ import { Tenant, TenantSchema } from '../../tenant/schemas/tenant.schema';
 import { WorkflowInstance, WorkflowInstanceSchema } from '../schemas/workflow-instance.schema';
 import { WorkflowTemplate, WorkflowTemplateSchema } from '../schemas/workflow-template.schema';
 import { WorkflowService, type WorkflowActor } from '../workflow.service';
+import { ReauthenticationModule } from '../../auth/reauthentication.module';
 
 describe('PLT-4 WorkflowService', () => {
   let mongod: MongoMemoryServer;
@@ -40,6 +41,7 @@ describe('PLT-4 WorkflowService', () => {
         EventEmitterModule.forRoot(),
         JwtModule.register({}),
         MongooseModule.forRoot(mongod.getUri()),
+        ReauthenticationModule,
         MongooseModule.forFeature([
           { name: WorkflowTemplate.name, schema: WorkflowTemplateSchema },
           { name: WorkflowInstance.name, schema: WorkflowInstanceSchema },

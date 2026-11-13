@@ -45,11 +45,19 @@ describe('PLT-2 HistoryTab', () => {
     expect(screen.getByText(/Old Title.*New Title/)).toBeInTheDocument();
   });
 
-  it('PLT-2: the Export CSV button downloads this record\'s history for this entityType/entityId', async () => {
+  it('PLT-2: the Export (CSV) button downloads this record\'s history for this entityType/entityId', async () => {
     const user = userEvent.setup();
     renderWithQueryClient(<HistoryTab entityType="Document" entityId="doc-1" />);
 
-    await user.click(await screen.findByRole('button', { name: 'Export CSV' }));
-    expect(downloadAuditRecordExport).toHaveBeenCalledWith('Document', 'doc-1');
+    await user.click(await screen.findByRole('button', { name: 'Export (CSV)' }));
+    expect(downloadAuditRecordExport).toHaveBeenCalledWith('Document', 'doc-1', 'csv');
+  });
+
+  it('PLT-2 (SPEC §5.1 "PDF/CSV"): the HistoryTab also offers a PDF export of the same record', async () => {
+    const user = userEvent.setup();
+    renderWithQueryClient(<HistoryTab entityType="Document" entityId="doc-1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Export (PDF)' }));
+    expect(downloadAuditRecordExport).toHaveBeenCalledWith('Document', 'doc-1', 'pdf');
   });
 });

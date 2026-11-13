@@ -1,9 +1,10 @@
-import { CalibrationAgencyStatus } from '@pharmaqms/shared';
+import { CalibrationAgencyStatus, type UpdateCalibrationAgencyRequest } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '../../../components/ui/button';
 import { Card, CardHeader } from '../../../components/ui/card';
+import { ChangeReasonDialog } from '../../../components/ui/change-reason-dialog';
 import { Input } from '../../../components/ui/form-controls';
 import { HistoryTab } from '../../../components/ui/history-tab';
 import { PageHeader } from '../../../components/ui/page-header';
@@ -16,6 +17,7 @@ import {
   uploadCalibrationAgencyCertificate,
 } from '../../../lib/calibration-agency-api';
 import { CALIBRATION_AGENCY_STATUS_TONE, toneFor } from '../../../lib/status-tone';
+import { formatDate } from '../../../lib/tenant-time';
 
 // EQP-11: calibration agency detail — metadata edit, status transition (reversible), accreditation
 // certificate uploads/downloads, and the mandatory HistoryTab.
@@ -23,6 +25,8 @@ export function CalibrationAgencyDetailPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  // SPEC.md §5.1: every edit / status change waits here until a reason is given.
+  const [pending, setPending] = useState<PendingAgencyChange | null>(null);
 
   const { data: agency, isLoading } = useQuery({
     queryKey: ['calibration-agency', id],
@@ -36,13 +40,13 @@ export function CalibrationAgencyDetailPage() {
   }
 
   const updateMutation = useMutation({
-    mutationFn: (payload: { accreditationNumber?: string; accreditationValidUntil?: string }) => updateCalibrationAgency(id as string, payload),
+    mutationFn: (payload: UpdateCalibrationAgencyRequest) => updateCalibrationAgency(id as string, payload),
     onSuccess: invalidate,
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to update agency.'),
   });
 
   const statusMutation = useMutation({
-    mutationFn: (status: CalibrationAgencyStatus) => transitionCalibrationAgencyStatus(id as string, status),
+    mutationFn: ({ status, reason }: { status: CalibrationAgencyStatus; reason: string }) => transitionCalibrationAgencyStatus(id as string, status, reason),
     onSuccess: invalidate,
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to change status.'),
   });
@@ -56,9 +60,13 @@ export function CalibrationAgencyDetailPage() {
   function handleAccreditationSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    updateMutation.mutate({
-      accreditationNumber: String(form.get('accreditationNumber') ?? ''),
-      accreditationValidUntil: String(form.get('accreditationValidUntil') ?? ''),
+    setPending({
+      kind: 'update',
+      title: 'Update accreditation',
+      payload: {
+        accreditationNumber: String(form.get('accreditationNumber') ?? ''),
+        accreditationValidUntil: String(form.get('accreditationValidUntil') ?? ''),
+      },
     });
   }
 
@@ -96,7 +104,7 @@ export function CalibrationAgencyDetailPage() {
 
       {expired && (
         <div className="rounded border border-danger-300 bg-danger-50 p-3 text-sm font-medium text-danger-700">
-          Accreditation expired {agency.accreditationValidUntil!.slice(0, 10)} — this is a warning only; recording calibrations remains possible, but is audited while this flag is present.
+          Accreditation expired {formatDate(agency.accreditationValidUntil)} — this is a warning only; recording calibrations remains possible, but is audited while this flag is present.
         </div>
       )}
 
@@ -104,7 +112,7 @@ export function CalibrationAgencyDetailPage() {
         <CardHeader title="Accreditation" />
         <form onSubmit={handleAccreditationSubmit} className="mt-2 grid grid-cols-2 gap-2 text-sm">
           <Input name="accreditationNumber" placeholder="Accreditation no." defaultValue={agency.accreditationNumber ?? ''} />
-          <Input name="accreditationValidUntil" type="date" defaultValue={agency.accreditationValidUntil?.slice(0, 10) ?? ''} />
+          <Input name="accreditationValidUntil" type="date" defaultValue={formatDate(agency.accreditationValidUntil, '')} />
           <Button type="submit" variant="primary" isLoading={updateMutation.isPending} className="col-span-2">
             Save
           </Button>
@@ -115,11 +123,11 @@ export function CalibrationAgencyDetailPage() {
         <CardHeader title="Status" />
         <div className="mt-2 flex gap-2">
           {agency.status === CalibrationAgencyStatus.ACTIVE ? (
-            <Button type="button" variant="secondary" onClick={() => statusMutation.mutate(CalibrationAgencyStatus.SUSPENDED)} isLoading={statusMutation.isPending}>
+            <Button type="button" variant="secondary" onClick={() => setPending({ kind: 'status', title: 'Suspend agency', status: CalibrationAgencyStatus.SUSPENDED })} isLoading={statusMutation.isPending}>
               Suspend
             </Button>
           ) : (
-            <Button type="button" variant="secondary" onClick={() => statusMutation.mutate(CalibrationAgencyStatus.ACTIVE)} isLoading={statusMutation.isPending}>
+            <Button type="button" variant="secondary" onClick={() => setPending({ kind: 'status', title: 'Reactivate agency', status: CalibrationAgencyStatus.ACTIVE })} isLoading={statusMutation.isPending}>
               Reactivate
             </Button>
           )}
@@ -137,7 +145,7 @@ export function CalibrationAgencyDetailPage() {
                 <button type="button" onClick={() => void openCalibrationAgencyCertificate(agency.id, certificate.id)} className="text-neutral-600 hover:underline">
                   {certificate.fileName}
                 </button>
-                <span className="ml-2 text-xs text-neutral-400">{certificate.uploadedAt.slice(0, 10)}</span>
+                <span className="ml-2 text-xs text-neutral-400">{formatDate(certificate.uploadedAt)}</span>
               </li>
             ))}
           </ul>
@@ -153,6 +161,26 @@ export function CalibrationAgencyDetailPage() {
       <Card>
         <HistoryTab entityType="CalibrationAgency" entityId={agency.id} />
       </Card>
+
+      {pending && (
+        <ChangeReasonDialog
+          title={pending.title}
+          confirmLabel="Confirm change"
+          onCancel={() => setPending(null)}
+          onConfirm={async (reason) => {
+            if (pending.kind === 'update') {
+              await updateMutation.mutateAsync({ ...pending.payload, reason });
+            } else {
+              await statusMutation.mutateAsync({ status: pending.status, reason });
+            }
+            setPending(null);
+          }}
+        />
+      )}
     </div>
   );
 }
+
+type PendingAgencyChange =
+  | { kind: 'update'; title: string; payload: Omit<UpdateCalibrationAgencyRequest, 'reason'> }
+  | { kind: 'status'; title: string; status: CalibrationAgencyStatus };

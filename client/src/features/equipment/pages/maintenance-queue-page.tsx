@@ -8,6 +8,7 @@ import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchOpenMaintenanceTasks } from '../../../lib/equipment-api';
 import { MAINTENANCE_TASK_STATUS_TONE, toneFor } from '../../../lib/status-tone';
+import { formatDate } from '../../../lib/tenant-time';
 
 // EQP-7: QA/engineering-facing maintenance queue — every task not yet fully closed, tenant-wide.
 export function MaintenanceQueuePage() {
@@ -42,7 +43,7 @@ export function MaintenanceQueuePage() {
                     <Td>
                       <StatusBadge {...toneFor(MAINTENANCE_TASK_STATUS_TONE, task.status)} />
                     </Td>
-                    <Td>{task.createdAt.slice(0, 10)}</Td>
+                    <Td>{formatDate(task.createdAt)}</Td>
                   </Tr>
                 ))}
           </tbody>

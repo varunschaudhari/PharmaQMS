@@ -13,6 +13,7 @@ import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchMaterialLotList } from '../../../lib/material-lot-api';
 import { MATERIAL_LOT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
+import { formatDate } from '../../../lib/tenant-time';
 
 const STATUS_CHIPS: Array<{ value: MaterialLotStatus | ''; label: string }> = [
   { value: '', label: 'All' },
@@ -40,7 +41,7 @@ export function MaterialLotsListPage() {
         title="Material Lots"
         actions={
           <>
-            <ExportAuditButton entityType="MaterialLot" label="Export audit history (CSV)" />
+            <ExportAuditButton entityType="MaterialLot" label="Export audit history" />
             <ButtonLink to="/materials/new" variant="primary">
               New lot
             </ButtonLink>
@@ -97,7 +98,7 @@ export function MaterialLotsListPage() {
                     </Td>
                     <Td>{lot.materialName}</Td>
                     <Td>{lot.manufacturer ?? '—'}</Td>
-                    <Td>{lot.receivedDate.slice(0, 10)}</Td>
+                    <Td>{formatDate(lot.receivedDate)}</Td>
                     <Td>
                       <StatusBadge {...toneFor(MATERIAL_LOT_STATUS_TONE, lot.status)} />
                     </Td>

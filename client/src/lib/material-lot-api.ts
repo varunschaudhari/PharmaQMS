@@ -52,7 +52,8 @@ export async function dispositionMaterialLotStatus(
   id: string,
   signingToken: string,
   status: MaterialLotStatus,
-  note?: string,
+  // SPEC.md §5.1: mandatory reason (stored on the audit event and the e-signature).
+  note: string,
 ): Promise<MaterialLotData> {
   const response = await apiClient.post(`/materials/${id}/status`, { signingToken, status, note });
   return response.data.data;

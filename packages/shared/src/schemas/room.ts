@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CleaningType } from '../enums/logbook';
 import { RoomCleaningFrequency, RoomClassification, RoomStatus } from '../enums/room';
+import { changeReasonSchema } from './change-reason';
 
 // QRX-1: room/area master create/update — mirrors createEquipmentRequestSchema's shape.
 export const createRoomRequestSchema = z.object({
@@ -16,6 +17,8 @@ export const updateRoomRequestSchema = z.object({
   block: z.string().optional(),
   classification: z.nativeEnum(RoomClassification).optional(),
   departmentId: z.string().min(1).nullable().optional(),
+  // SPEC §5.1: mandatory reason for changes to a live record.
+  reason: changeReasonSchema,
 });
 export type UpdateRoomRequest = z.infer<typeof updateRoomRequestSchema>;
 
@@ -30,7 +33,8 @@ export type ListRoomsQuery = z.infer<typeof listRoomsQuerySchema>;
 // QRX-1: the only way status changes — never a direct field write (CLAUDE.md transition maps).
 export const transitionRoomStatusRequestSchema = z.object({
   status: z.nativeEnum(RoomStatus),
-  reason: z.string().optional(),
+  // SPEC §5.1: mandatory reason for changes to a live record.
+  reason: changeReasonSchema,
 });
 export type TransitionRoomStatusRequest = z.infer<typeof transitionRoomStatusRequestSchema>;
 

@@ -8,6 +8,7 @@ import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchCalibrationAgencies, fetchCalibrationCertificateRegistry, openCalibrationRecordCertificate } from '../../../lib/calibration-agency-api';
+import { formatDate } from '../../../lib/tenant-time';
 
 // EQP-11 (e): certificate registry — every uploaded calibration certificate, filterable by
 // agency/equipment/date.
@@ -64,7 +65,7 @@ export function CalibrationCertificateRegistryPage() {
                       </Link>
                     </Td>
                     <Td>{entry.agencyName ?? '—'}</Td>
-                    <Td>{entry.performedDate.slice(0, 10)}</Td>
+                    <Td>{formatDate(entry.performedDate)}</Td>
                     <Td className={entry.result === 'fail' ? 'font-semibold text-danger-600' : 'text-success-700'}>{entry.result.toUpperCase()}</Td>
                     <Td>
                       <button type="button" onClick={() => void openCalibrationRecordCertificate(entry.equipmentId, entry.recordId)} className="text-neutral-600 hover:underline">

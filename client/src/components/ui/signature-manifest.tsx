@@ -1,4 +1,5 @@
 import { SIGNATURE_MEANING_LABELS, type SignatureData } from '@pharmaqms/shared';
+import { formatDateTime } from '../../lib/tenant-time';
 
 export interface SignatureManifestProps {
   signatures: SignatureData[];
@@ -17,7 +18,7 @@ export function SignatureManifest({ signatures }: SignatureManifestProps) {
         <li key={signature.id} className="rounded border border-neutral-200 p-2">
           <span className="font-medium">{signature.userFullName}</span> —{' '}
           {SIGNATURE_MEANING_LABELS[signature.meaning]}
-          <span className="block text-xs text-neutral-500">{new Date(signature.signedAt).toLocaleString()}</span>
+          <span className="block text-xs text-neutral-500">{formatDateTime(signature.signedAt)}</span>
           {signature.reason && <span className="block text-xs text-neutral-500">Reason: {signature.reason}</span>}
         </li>
       ))}

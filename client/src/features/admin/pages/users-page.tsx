@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import type { UpdateUserRequest } from '@pharmaqms/shared';
 import { Button } from '../../../components/ui/button';
+import { ChangeReasonDialog } from '../../../components/ui/change-reason-dialog';
 import { Input, Select } from '../../../components/ui/form-controls';
 import { FormField } from '../../../components/ui/form-field';
 import { PageHeader } from '../../../components/ui/page-header';
@@ -34,18 +36,13 @@ export function UsersPage() {
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to create user.'),
   });
 
-  const toggleActiveMutation = useMutation({
-    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => updateUser(id, { isActive }),
+  // PLT-8 activate/deactivate + PLT-6-WA WhatsApp opt-in/number — all through the one audited
+  // PATCH /admin/users/:id. SPEC.md §5.1: every change first asks for a mandatory reason.
+  const updateUserMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateUserRequest }) => updateUser(id, payload),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['users'] }),
   });
-
-  // PLT-6-WA: per-user WhatsApp opt-in + phone number — audited via the same generic
-  // PATCH /admin/users/:id endpoint as every other field on this page.
-  const updateWhatsAppMutation = useMutation({
-    mutationFn: ({ id, whatsappPhoneNumber, whatsappOptIn }: { id: string; whatsappPhoneNumber?: string | null; whatsappOptIn?: boolean }) =>
-      updateUser(id, { whatsappPhoneNumber, whatsappOptIn }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['users'] }),
-  });
+  const [pendingChange, setPendingChange] = useState<PendingUserChange | null>(null);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -124,7 +121,11 @@ export function UsersPage() {
                     onBlur={(event) => {
                       const value = event.target.value.trim();
                       if (value !== (user.whatsappPhoneNumber ?? '')) {
-                        updateWhatsAppMutation.mutate({ id: user.id, whatsappPhoneNumber: value || null });
+                        setPendingChange({
+                          id: user.id,
+                          title: `Change WhatsApp number — ${user.fullName}`,
+                          payload: { whatsappPhoneNumber: value || null },
+                        });
                       }
                     }}
                     className="w-36"
@@ -135,11 +136,27 @@ export function UsersPage() {
                     type="checkbox"
                     aria-label={`WhatsApp opt-in for ${user.fullName}`}
                     checked={user.whatsappOptIn}
-                    onChange={(event) => updateWhatsAppMutation.mutate({ id: user.id, whatsappOptIn: event.target.checked })}
+                    onChange={(event) =>
+                      setPendingChange({
+                        id: user.id,
+                        title: `${event.target.checked ? 'Enable' : 'Disable'} WhatsApp notifications — ${user.fullName}`,
+                        payload: { whatsappOptIn: event.target.checked },
+                      })
+                    }
                   />
                 </Td>
                 <Td>
-                  <button type="button" onClick={() => toggleActiveMutation.mutate({ id: user.id, isActive: !user.isActive })} className="text-neutral-600 hover:underline">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPendingChange({
+                        id: user.id,
+                        title: `${user.isActive ? 'Deactivate' : 'Activate'} ${user.fullName}`,
+                        payload: { isActive: !user.isActive },
+                      })
+                    }
+                    className="text-neutral-600 hover:underline"
+                  >
                     {user.isActive ? 'Deactivate' : 'Activate'}
                   </button>
                 </Td>
@@ -147,6 +164,23 @@ export function UsersPage() {
             ))}
         </tbody>
       </Table>
+
+      {pendingChange && (
+        <ChangeReasonDialog
+          title={pendingChange.title}
+          onCancel={() => setPendingChange(null)}
+          onConfirm={async (reason) => {
+            await updateUserMutation.mutateAsync({ id: pendingChange.id, payload: { ...pendingChange.payload, reason } });
+            setPendingChange(null);
+          }}
+        />
+      )}
     </div>
   );
+}
+
+interface PendingUserChange {
+  id: string;
+  title: string;
+  payload: Omit<UpdateUserRequest, 'reason'>;
 }

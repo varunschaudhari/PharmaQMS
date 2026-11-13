@@ -13,6 +13,7 @@ import { esignConfig } from '../config/esign.config';
 import { EsignService } from '../esign.service';
 import { Signature, SignatureSchema } from '../schemas/signature.schema';
 import { SigningTokenUsage, SigningTokenUsageDocument, SigningTokenUsageSchema } from '../schemas/signing-token-usage.schema';
+import { ReauthenticationModule } from '../../auth/reauthentication.module';
 
 const SIGNING_SECRET = 'test-signing-secret';
 
@@ -36,6 +37,7 @@ describe('PLT-3 EsignService', () => {
         ConfigModule.forRoot({ isGlobal: true, load: [esignConfig] }),
         JwtModule.register({}),
         MongooseModule.forRoot(mongod.getUri()),
+        ReauthenticationModule,
         MongooseModule.forFeature([
           { name: User.name, schema: UserSchema },
           { name: Signature.name, schema: SignatureSchema },

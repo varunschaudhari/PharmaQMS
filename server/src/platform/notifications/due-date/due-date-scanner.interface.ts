@@ -9,6 +9,10 @@ export interface DueDateScanContext {
   runDate: string;
   // Server time of the run (SPEC.md §5.4: server timestamps only).
   now: Date;
+  // Iron Rule 6: the tenant's timezone, for dates shown in notification text. Optional so
+  // existing callers/specs keep working; formatters fall back to DEFAULT_TENANT_TIMEZONE.
+  // Never used in dedupe keys — those stay exactly as before so nothing is re-sent.
+  timeZone?: string;
 }
 
 export interface DueDateFinding {

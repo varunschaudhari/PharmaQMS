@@ -55,7 +55,7 @@ export class DueDateScanService {
           continue;
         }
 
-        const findings = await scanner.scan({ tenantId, runDate, now });
+        const findings = await scanner.scan({ tenantId, runDate, now, timeZone: tenant.settings.timezone });
 
         let created = 0;
         for (const finding of findings) {

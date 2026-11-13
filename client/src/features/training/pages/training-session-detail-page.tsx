@@ -7,6 +7,7 @@ import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { downloadTrainingSessionLabel, fetchTrainingSession, fetchTrainingSessionAttendees } from '../../../lib/training-api';
+import { formatDateTime } from '../../../lib/tenant-time';
 
 // TRN-8: session detail — metadata, QR label downloads, and the attendee roster (the proof of
 // attendance an auditor asks for), plus the mandatory HistoryTab.
@@ -33,7 +34,7 @@ export function TrainingSessionDetailPage() {
     <div className="space-y-6">
       <PageHeader
         backTo={{ to: '/training/sessions', label: 'Trainer-led sessions' }}
-        eyebrow={`${session.sessionCode} — ${session.scheduledAt.slice(0, 16).replace('T', ' ')}`}
+        eyebrow={`${session.sessionCode} — ${formatDateTime(session.scheduledAt)}`}
         title={session.title}
         description={
           <>
@@ -78,7 +79,7 @@ export function TrainingSessionDetailPage() {
               (attendees ?? []).map((attendance) => (
                 <Tr key={attendance.id}>
                   <Td className="font-medium">{attendance.userFullName}</Td>
-                  <Td>{attendance.checkedInAt.slice(0, 16).replace('T', ' ')}</Td>
+                  <Td>{formatDateTime(attendance.checkedInAt)}</Td>
                 </Tr>
               ))
             )}

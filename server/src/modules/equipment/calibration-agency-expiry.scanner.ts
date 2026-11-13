@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { NotificationEvent } from '@pharmaqms/shared';
+import { NotificationEvent, formatDateInZone } from '@pharmaqms/shared';
 import { Model } from 'mongoose';
 import type {
   DueDateFinding,
@@ -70,13 +70,14 @@ export class CalibrationAgencyExpiryScanner implements DueDateScanner {
       seenDepartmentPerAgency.add(dedupeGroupKey);
 
       const expiryDateKey = agency.accreditationValidUntil!.toISOString().slice(0, 10);
+      const shownDate = formatDateInZone(agency.accreditationValidUntil, context.timeZone); // Iron Rule 6
       findings.push({
         userId: headUserId,
         event: NotificationEvent.OVERDUE,
         entityType: EQUIPMENT_ENTITY_TYPE,
         entityId: equipment._id.toString(),
         title: `Calibration agency accreditation expired: ${agency.name}`,
-        body: `${agency.name}'s accreditation expired ${expiryDateKey} — equipment calibrated by this agency (including ${equipment.equipmentCode}) may need a QA review before its next calibration is recorded.`,
+        body: `${agency.name}'s accreditation expired ${shownDate} — equipment calibrated by this agency (including ${equipment.equipmentCode}) may need a QA review before its next calibration is recorded.`,
         dedupeKey: `calibration-agency-expiry:${agency._id.toString()}:${departmentId}:${expiryDateKey}`,
       });
     }

@@ -12,6 +12,7 @@ import {
   openQualificationFile,
   recordQualification,
 } from '../../../lib/equipment-api';
+import { formatDate } from '../../../lib/tenant-time';
 
 const EDIT_PERMISSION = 'equipment:edit';
 
@@ -130,7 +131,7 @@ export function QualificationPanel({ equipmentId }: { equipmentId: string }) {
           {records.map((record) => (
             <li key={record.id} className="rounded border border-neutral-200 p-2">
               <p>
-                <span className="font-medium uppercase">{record.qualificationType}</span> — {record.performedDate.slice(0, 10)} —{' '}
+                <span className="font-medium uppercase">{record.qualificationType}</span> — {formatDate(record.performedDate)} —{' '}
                 <span className={record.result === 'fail' ? 'font-semibold text-danger-600' : 'text-success-700'}>{record.result.toUpperCase()}</span>
               </p>
               {record.notes && <p className="text-xs text-neutral-500">{record.notes}</p>}

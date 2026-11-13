@@ -1,4 +1,4 @@
-import type { CalibrationDueByAgencyEntryData } from '@pharmaqms/shared';
+import { DEFAULT_TENANT_TIMEZONE, formatDateInZone, formatDateTimeInZone, type CalibrationDueByAgencyEntryData } from '@pharmaqms/shared';
 
 // EQP-11 (c): agency-wise due list as a PDF — same puppeteer HTML->PDF seam as EQP-10's
 // equipmentHistoryReportHtml / TRN-4's employeeRecordHtml, grouped by agency for QA to send on.
@@ -20,13 +20,18 @@ function groupByAgency(entries: CalibrationDueByAgencyEntryData[]): Map<string, 
   return groups;
 }
 
-function agencySection(agencyName: string, accreditationExpired: boolean, entries: CalibrationDueByAgencyEntryData[]): string {
+function agencySection(
+  agencyName: string,
+  accreditationExpired: boolean,
+  entries: CalibrationDueByAgencyEntryData[],
+  timeZone: string,
+): string {
   const rows = entries
     .map(
       (entry) =>
         `<tr><td>${escapeHtml(entry.equipmentCode)}</td><td>${escapeHtml(entry.equipmentName)}</td>` +
         `<td><span class="${entry.calibrationStatus === 'overdue' ? 'bad' : 'warn'}">${escapeHtml(entry.calibrationStatus.replace(/_/g, ' ').toUpperCase())}</span></td>` +
-        `<td>${entry.nextDueDate.slice(0, 10)}</td></tr>`,
+        `<td>${formatDateInZone(entry.nextDueDate, timeZone)}</td></tr>`,
     )
     .join('');
 
@@ -36,13 +41,13 @@ function agencySection(agencyName: string, accreditationExpired: boolean, entrie
   </section>`;
 }
 
-export function calibrationDueByAgencyHtml(entries: CalibrationDueByAgencyEntryData[]): string {
+export function calibrationDueByAgencyHtml(entries: CalibrationDueByAgencyEntryData[], timeZone: string = DEFAULT_TENANT_TIMEZONE): string {
   const groups = groupByAgency(entries);
   const sections =
     groups.size === 0
       ? '<p class="empty">No calibrations are due or overdue against an external agency.</p>'
       : [...groups.entries()]
-          .map(([key, groupEntries]) => agencySection(key.split('::')[1], groupEntries[0].accreditationExpired, groupEntries))
+          .map(([key, groupEntries]) => agencySection(key.split('::')[1], groupEntries[0].accreditationExpired, groupEntries, timeZone))
           .join('');
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
@@ -59,7 +64,7 @@ export function calibrationDueByAgencyHtml(entries: CalibrationDueByAgencyEntryD
       @page { size: A4; margin: 18mm 0 12mm 0; }
     </style></head><body>
       <h1>Calibration Due — By External Agency</h1>
-      <p class="meta">Generated ${new Date().toISOString().slice(0, 10)} — EQP-11 (SPEC.md §7.3).</p>
+      <p class="meta">Generated ${formatDateTimeInZone(new Date(), timeZone)} (${escapeHtml(timeZone)}) — EQP-11 (SPEC.md §7.3).</p>
       ${sections}
     </body></html>`;
 }

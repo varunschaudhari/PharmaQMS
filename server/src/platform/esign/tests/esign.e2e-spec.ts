@@ -1,12 +1,15 @@
 import { HttpStatus, INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
+import { AuditAction } from '@pharmaqms/shared';
 import bcrypt from 'bcryptjs';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
 import request from 'supertest';
 import { AppModule } from '../../../app.module';
 import { AllExceptionsFilter } from '../../../common/filters/all-exceptions.filter';
+import { AuditEvent, AuditEventDocument } from '../../audit/schemas/audit-event.schema';
+import { loadAuthConfig } from '../../auth/config/auth.config';
 import { Role, RoleDocument } from '../../auth/schemas/role.schema';
 import { User, UserDocument } from '../../auth/schemas/user.schema';
 
@@ -186,5 +189,56 @@ describe('PLT-3 E-Signature HTTP surface', () => {
       .set('Authorization', `Bearer ${outsiderToken}`);
     expect(response.status).toBe(HttpStatus.OK);
     expect(response.body.data).toEqual([]);
+  });
+
+  it('PLT-3 / SPEC §5.3: repeated wrong signature passwords lock the account (audited) and login is then refused', async () => {
+    const roleModel = app.get<Model<RoleDocument>>(getModelToken(Role.name));
+    const userModel = app.get<Model<UserDocument>>(getModelToken(User.name));
+    const auditModel = app.get<Model<AuditEventDocument>>(getModelToken(AuditEvent.name));
+    const role = await roleModel.create({ tenantId, name: 'Approver', permissions: ['documents:approve'] });
+    const signer = await userModel.create({
+      tenantId,
+      email: 'guesser@example.com',
+      fullName: 'Password Guesser',
+      passwordHash: await bcrypt.hash('Correct1!', 10),
+      roleId: role._id,
+    });
+    const login = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ tenantId, email: 'guesser@example.com', password: 'Correct1!' });
+    const token = login.body.data.tokens.accessToken as string;
+    const maxAttempts = loadAuthConfig().lockout.maxAttempts;
+
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/esign/challenge')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ credential: `wrong-${attempt}` });
+      statuses.push(response.status);
+    }
+    expect(statuses.slice(0, -1).every((status) => status === HttpStatus.UNAUTHORIZED)).toBe(true);
+    expect(statuses[statuses.length - 1]).toBe(HttpStatus.FORBIDDEN);
+
+    // Even the correct password can no longer sign...
+    const correctAfterLock = await request(app.getHttpServer())
+      .post('/api/v1/esign/challenge')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ credential: 'Correct1!' });
+    expect(correctAfterLock.status).toBe(HttpStatus.FORBIDDEN);
+    expect(correctAfterLock.body.error.code).toBe('AUTH_ACCOUNT_LOCKED');
+
+    // ...or log in.
+    const loginAfterLock = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ tenantId, email: 'guesser@example.com', password: 'Correct1!' });
+    expect(loginAfterLock.status).toBe(HttpStatus.FORBIDDEN);
+
+    // Real audit events (not mocked): every failure, the lock itself, and the post-lock attempt.
+    const actions = (await auditModel.find({ tenantId, entityType: 'User', entityId: signer._id.toString() }).sort({ occurredAt: 1, _id: 1 })).map(
+      (event) => event.action,
+    );
+    expect(actions.filter((action) => action === AuditAction.CREDENTIAL_REAUTH_FAILED)).toHaveLength(maxAttempts);
+    expect(actions).toContain(AuditAction.ACCOUNT_LOCKED);
   });
 });

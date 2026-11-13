@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { fetchEquipmentUtilization } from '../../../lib/equipment-api';
 import { fetchSpareParts } from '../../../lib/spare-part-api';
+import { formatDateTime } from '../../../lib/tenant-time';
 
 function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60);
@@ -43,7 +44,7 @@ export function EquipmentUtilizationPanel({ equipmentId }: { equipmentId: string
           </div>
           <div>
             <p className="text-xs uppercase text-neutral-400">Last used</p>
-            <p className="font-medium">{utilization.lastUsedAt ? utilization.lastUsedAt.slice(0, 16).replace('T', ' ') : '—'}</p>
+            <p className="font-medium">{utilization.lastUsedAt ? formatDateTime(utilization.lastUsedAt) : '—'}</p>
           </div>
         </div>
       )}

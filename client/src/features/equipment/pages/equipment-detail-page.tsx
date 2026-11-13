@@ -37,7 +37,7 @@ export function EquipmentDetailPage() {
   });
 
   const transitionMutation = useMutation({
-    mutationFn: (status: EquipmentStatus) => transitionEquipmentStatus(id as string, { status, reason: reason || undefined }),
+    mutationFn: (status: EquipmentStatus) => transitionEquipmentStatus(id as string, { status, reason: reason.trim() }),
     onSuccess: () => {
       setReason('');
       void queryClient.invalidateQueries({ queryKey: ['equipment', id] });
@@ -96,7 +96,7 @@ export function EquipmentDetailPage() {
           <CardHeader title="Change status" />
           <Textarea
             aria-label="Reason for status change"
-            placeholder="Reason (optional)…"
+            placeholder="Reason for this status change (required — recorded in the audit trail)…"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             rows={2}
@@ -120,7 +120,8 @@ export function EquipmentDetailPage() {
                     }
                     transitionMutation.mutate(status);
                   }}
-                  disabled={transitionMutation.isPending}
+                  // SPEC §5.1: a status change on a live record needs a reason.
+                  disabled={transitionMutation.isPending || !reason.trim()}
                 >
                   {toneFor(EQUIPMENT_STATUS_TONE, status).label}
                 </Button>

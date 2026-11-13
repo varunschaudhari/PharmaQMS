@@ -32,7 +32,7 @@ export function RoomDetailPage() {
   });
 
   const transitionMutation = useMutation({
-    mutationFn: (status: RoomStatus) => transitionRoomStatus(id as string, { status, reason: reason || undefined }),
+    mutationFn: (status: RoomStatus) => transitionRoomStatus(id as string, { status, reason: reason.trim() }),
     onSuccess: () => {
       setReason('');
       void queryClient.invalidateQueries({ queryKey: ['room', id] });
@@ -83,7 +83,7 @@ export function RoomDetailPage() {
           <CardHeader title="Change status" />
           <Textarea
             aria-label="Reason for status change"
-            placeholder="Reason (optional)…"
+            placeholder="Reason for this status change (required — recorded in the audit trail)…"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             rows={2}
@@ -106,7 +106,8 @@ export function RoomDetailPage() {
                     }
                     transitionMutation.mutate(status);
                   }}
-                  disabled={transitionMutation.isPending}
+                  // SPEC §5.1: a status change on a live record needs a reason.
+                  disabled={transitionMutation.isPending || !reason.trim()}
                 >
                   {toneFor(ROOM_STATUS_TONE, status).label}
                 </Button>

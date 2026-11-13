@@ -8,6 +8,7 @@ import { useToast } from '../../components/ui/toast';
 import { extractErrorMessage } from '../../lib/api-error';
 import { dispositionMaterialLotStatus, fetchMaterialLotScanView } from '../../lib/material-lot-api';
 import { MATERIAL_LOT_STATUS_TONE, toneFor } from '../../lib/status-tone';
+import { formatDate, formatDateTime } from '../../lib/tenant-time';
 
 // The large color-coded status banner is a mobile-card-only presentation (uppercase, bg+border) —
 // derived from the same MATERIAL_LOT_STATUS_TONE tone used by the desktop list/detail pages,
@@ -45,7 +46,7 @@ export function MaterialLotStatusCard({ lotId }: { lotId: string }) {
   }
 
   const dispositionMutation = useMutation({
-    mutationFn: (signingToken: string) => dispositionMaterialLotStatus(lotId, signingToken, disposition!.toStatus, note || undefined),
+    mutationFn: (signingToken: string) => dispositionMaterialLotStatus(lotId, signingToken, disposition!.toStatus, note.trim()),
     onSuccess: () => {
       closeDisposition();
       void queryClient.invalidateQueries({ queryKey: ['material-lot-scan-view', lotId] });
@@ -75,14 +76,14 @@ export function MaterialLotStatusCard({ lotId }: { lotId: string }) {
       <div className="rounded-lg border border-neutral-200 bg-surface p-4 shadow-sm">
         <h1 className="text-lg font-semibold text-neutral-900">{card.materialName}</h1>
         {card.manufacturer && <p className="text-sm text-neutral-600">{card.manufacturer}</p>}
-        <p className="text-sm text-neutral-600">Received {card.receivedDate.slice(0, 10)}</p>
+        <p className="text-sm text-neutral-600">Received {formatDate(card.receivedDate)}</p>
       </div>
 
       <div className="rounded border border-neutral-200 bg-surface p-3">
         <p className="text-xs uppercase text-neutral-400">Disposition</p>
         {card.lastDisposition ? (
           <p className="mt-1 text-sm text-neutral-700">
-            {card.lastDisposition.userFullName} — {card.lastDisposition.signedAt.slice(0, 16).replace('T', ' ')}
+            {card.lastDisposition.userFullName} — {formatDateTime(card.lastDisposition.signedAt)}
             {card.lastDisposition.reason && <span className="block text-xs text-neutral-500">{card.lastDisposition.reason}</span>}
           </p>
         ) : (
@@ -116,7 +117,8 @@ export function MaterialLotStatusCard({ lotId }: { lotId: string }) {
           onStepChange={(step) => setDisposition({ toStatus: disposition.toStatus, step })}
           title={`QA Disposition — ${toneFor(MATERIAL_LOT_STATUS_TONE, disposition.toStatus).label}`}
           meaning={SignatureMeaning.QA_DISPOSITION}
-          noteValid
+          // SPEC §5.1: the disposition note is the mandatory reason for this status change.
+          noteValid={note.trim().length > 0}
           onSign={async (token) => {
             await dispositionMutation.mutateAsync(token);
           }}
@@ -128,7 +130,13 @@ export function MaterialLotStatusCard({ lotId }: { lotId: string }) {
               approval gets a new record.
             </p>
           )}
-          <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Disposition note (optional)" rows={3} />
+          <Textarea
+            aria-label="Reason for this disposition"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Reason for this disposition (required)"
+            rows={3}
+          />
         </TwoStepSignDialog>
       )}
     </div>

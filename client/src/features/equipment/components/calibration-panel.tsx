@@ -16,6 +16,7 @@ import {
   upsertCalibrationSchedule,
   verifyCalibrationRecord,
 } from '../../../lib/equipment-api';
+import { formatDate } from '../../../lib/tenant-time';
 
 const EDIT_PERMISSION = 'equipment:edit';
 const APPROVE_PERMISSION = 'equipment:approve';
@@ -163,7 +164,7 @@ export function CalibrationPanel({ equipmentId }: { equipmentId: string }) {
           <p className="mt-1 text-sm text-neutral-700">
             Every {schedule.frequencyMonths} month(s) — {schedule.parameters} ({schedule.toleranceClass}),{' '}
             {schedule.agencyType === 'external' ? schedule.agencyName ?? 'External agency' : 'Internal'}. Next due{' '}
-            {schedule.nextDueDate.slice(0, 10)}.
+            {formatDate(schedule.nextDueDate)}.
           </p>
         ) : (
           <p className="mt-1 text-sm text-neutral-500">No calibration schedule configured yet.</p>
@@ -192,7 +193,7 @@ export function CalibrationPanel({ equipmentId }: { equipmentId: string }) {
               aria-label="Next due date"
               type="date"
               required
-              defaultValue={schedule?.nextDueDate.slice(0, 10)}
+              defaultValue={formatDate(schedule?.nextDueDate, '')}
               className="col-span-2 rounded border border-neutral-300 px-2 py-1"
             />
             <Button type="submit" variant="primary" isLoading={scheduleMutation.isPending} className="col-span-2">
@@ -235,7 +236,7 @@ export function CalibrationPanel({ equipmentId }: { equipmentId: string }) {
             {records.map((record) => (
               <li key={record.id} className="rounded border border-neutral-200 p-2 text-sm">
                 <p>
-                  {record.performedDate.slice(0, 10)} —{' '}
+                  {formatDate(record.performedDate)} —{' '}
                   <span className={record.result === 'fail' ? 'font-semibold text-danger-600' : 'font-medium text-success-700'}>
                     {record.result.toUpperCase()}
                   </span>{' '}

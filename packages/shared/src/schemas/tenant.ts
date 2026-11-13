@@ -1,15 +1,21 @@
 import { z } from 'zod';
+import { isValidTimeZone } from '../datetime';
+import { changeReasonSchema } from './change-reason';
 import { CredentialType } from '../enums/credential-type';
 import { NotificationChannel } from '../enums/notification-channel';
 import { NotificationEmailMode } from '../enums/notification-email-mode';
 import { WhatsAppTemplateKey } from '../enums/whatsapp-template-key';
 
 const tenantSettingsSchema = z.object({
-  timezone: z.string().min(1).default('Asia/Kolkata'),
+  // Iron Rule 6: must be a real IANA zone — every screen, PDF and export formats with it.
+  timezone: z.string().min(1).refine(isValidTimeZone, 'timezone must be a valid IANA time zone, e.g. Asia/Kolkata').default('Asia/Kolkata'),
   signatureCredentialType: z.nativeEnum(CredentialType).default(CredentialType.PASSWORD),
   accessTokenTtlMinutes: z.coerce.number().int().min(1).default(15),
   refreshTokenTtlHoursDefault: z.coerce.number().int().min(1).default(12),
   refreshTokenTtlDaysRemembered: z.coerce.number().int().min(1).default(30),
+  // PLT-1 (SPEC.md §5.3/§7.3): idle logout (normal sessions) and idle lock (remembered devices).
+  idleLogoutMinutes: z.coerce.number().int().min(1).max(480).default(15),
+  idleLockMinutesRemembered: z.coerce.number().int().min(1).max(480).default(5),
   // PLT-6: digest option per tenant.
   notificationEmailMode: z.nativeEnum(NotificationEmailMode).default(NotificationEmailMode.IMMEDIATE),
   // TRN-5: default grace period chosen to match a typical GMP SOP read-and-understood window.
@@ -92,5 +98,7 @@ export const updateUserRequestSchema = z.object({
   // every other field on this endpoint.
   whatsappPhoneNumber: whatsappPhoneNumberSchema.nullable().optional(),
   whatsappOptIn: z.boolean().optional(),
+  // SPEC §5.1: mandatory reason for changes to a live record.
+  reason: changeReasonSchema,
 });
 export type UpdateUserRequest = z.infer<typeof updateUserRequestSchema>;

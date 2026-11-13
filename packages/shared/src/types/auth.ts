@@ -21,8 +21,23 @@ export interface AccessTokenPayload {
   // tenant-scoped permission matrix, never itself tenant-configurable.
   isPlatformAdmin: boolean;
   type: 'access';
+  // Iron Rule 6 / SPEC.md §5.4: the tenant's display timezone, so the client formats every
+  // instant in plant time with no extra round trip. Optional only because tokens minted before
+  // this claim existed may still be in flight; clients fall back to DEFAULT_TENANT_TIMEZONE.
+  tz?: string;
+  // PLT-1 (SPEC.md §5.3/§7.3): this session's idle policy (see SessionPolicyClaims).
+  session?: SessionPolicyClaims;
   iat?: number;
   exp?: number;
+}
+
+// PLT-1: a normal session is logged out after `idleLogoutMinutes` of inactivity; a remembered
+// (registered shop-floor) device keeps its session but locks after `idleLockMinutes`, requiring
+// the user's password (or "Switch user") to continue.
+export interface SessionPolicyClaims {
+  remembered: boolean;
+  idleLogoutMinutes: number;
+  idleLockMinutes: number;
 }
 
 export interface RefreshTokenPayload {

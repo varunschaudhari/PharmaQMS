@@ -8,6 +8,7 @@ import { SignatureDialog } from '../../../components/ui/signature-dialog';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { completeTrainingAssignment, fetchMyTrainingAssignments } from '../../../lib/training-api';
 import { TrainingAssessmentQuiz } from '../components/training-assessment-quiz';
+import { formatDate } from '../../../lib/tenant-time';
 
 // TRN-2: read-and-understood flow, mobile-first (SPEC §7.2 "works on mobile") — narrow card
 // layout rather than a wide table so it renders equally well on a phone or the desktop shell.
@@ -57,7 +58,7 @@ export function MyTrainingsPage() {
                 <p className="text-sm text-neutral-600">Version {assignment.versionLabel}</p>
                 {assignment.dueDate && (
                   <p className={`mt-1 text-xs ${assignment.isOverdue ? 'font-semibold text-danger-600' : 'text-neutral-500'}`}>
-                    {assignment.isOverdue ? 'Overdue' : 'Due'} {assignment.dueDate.slice(0, 10)}
+                    {assignment.isOverdue ? 'Overdue' : 'Due'} {formatDate(assignment.dueDate)}
                   </p>
                 )}
                 {/* TRN-6: "Retraining required" is derived — an attempt exists but hasn't passed yet. */}
@@ -96,7 +97,7 @@ export function MyTrainingsPage() {
           <ul className="mt-2 space-y-1 text-sm text-neutral-600">
             {completed.map((assignment) => (
               <li key={assignment.id}>
-                {assignment.docNumber} v{assignment.versionLabel} — {assignment.completedAt?.slice(0, 10)}
+                {assignment.docNumber} v{assignment.versionLabel} — {formatDate(assignment.completedAt)}
               </li>
             ))}
           </ul>

@@ -13,6 +13,7 @@ import {
   openLogbookPhoto,
 } from '../../lib/equipment-api';
 import { CALIBRATION_STATUS_TONE, EQUIPMENT_STATUS_TONE, QUALIFICATION_STATUS_TONE, toneFor } from '../../lib/status-tone';
+import { formatDate, formatDateTime } from '../../lib/tenant-time';
 
 // The big colored "Calibration" box is a mobile-card-only presentation (bg+border, uppercase,
 // large text) — every other page uses the pill-shaped StatusBadge. Rather than a fourth
@@ -168,7 +169,7 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
       <div className={`rounded-lg border p-3 text-center ${TONE_BOX_CLASSES[calibrationTone.tone]}`}>
         <p className="text-xs font-medium uppercase tracking-wide">Calibration</p>
         <p className="text-xl font-bold">{calibrationTone.label.toUpperCase()}</p>
-        {card.calibrationNextDueDate && <p className="text-xs">Valid until {card.calibrationNextDueDate.slice(0, 10)}</p>}
+        {card.calibrationNextDueDate && <p className="text-xs">Valid until {formatDate(card.calibrationNextDueDate)}</p>}
       </div>
 
       {card.calibrationBlocksUsage && (
@@ -191,12 +192,12 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
           <p className={`text-sm ${TONE_TEXT_CLASSES[qualificationTone.tone]}`}>
             {qualificationTone.label}
           </p>
-          {card.qualificationNextDueDate && <p className="text-xs text-neutral-500">Requal. due {card.qualificationNextDueDate.slice(0, 10)}</p>}
+          {card.qualificationNextDueDate && <p className="text-xs text-neutral-500">Requal. due {formatDate(card.qualificationNextDueDate)}</p>}
         </div>
         <div className="rounded border border-neutral-200 bg-surface p-3">
           <p className="text-xs uppercase text-neutral-400">PM due</p>
           <p className={`text-sm ${TONE_TEXT_CLASSES[pmTone.tone]}`}>
-            {card.pmDueDate ? card.pmDueDate.slice(0, 10) : 'Not scheduled'}
+            {card.pmDueDate ? formatDate(card.pmDueDate) : 'Not scheduled'}
           </p>
         </div>
       </div>
@@ -212,7 +213,7 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
                 <p className={entry.entryType === 'amendment' ? 'italic' : undefined}>
                   <span className="font-medium text-neutral-800">{ENTRY_TYPE_LABELS[entry.entryType] ?? entry.entryType}</span>
                   {' — '}
-                  {entry.performedByUserFullName} ({entry.occurredAt.slice(0, 16).replace('T', ' ')})
+                  {entry.performedByUserFullName} ({formatDateTime(entry.occurredAt)})
                 </p>
                 {entry.productBatchRef && <p className="text-xs text-neutral-500">Batch/product: {entry.productBatchRef}</p>}
                 {entry.cleaningType && <p className="text-xs text-neutral-500">Type: {entry.cleaningType}</p>}

@@ -20,19 +20,15 @@ import type { AuditPayload } from '../../common/decorators/audited.decorator';
 import { AppException } from '../../common/exceptions/app.exception';
 import { AuditService } from '../audit/audit.service';
 import { Tenant, TenantDocument } from '../tenant/schemas/tenant.schema';
-import { resolveJwtTtlSettings } from '../tenant/tenant-settings.util';
+import { resolveJwtTtlSettings, resolveSessionPolicy, resolveTenantTimezone } from '../tenant/tenant-settings.util';
 import { authConfig } from './config/auth.config';
+import { isLocked, lockoutSnapshot, registerFailedAttempt } from './lockout.util';
 import { isPasswordExpired } from './password-policy.util';
+import { ReauthenticationService } from './reauthentication.service';
 import { Role, RoleDocument } from './schemas/role.schema';
 import { User, UserDocument } from './schemas/user.schema';
 
 const BCRYPT_SALT_ROUNDS = 10;
-
-interface LockoutSnapshot {
-  failedLoginAttempts: number;
-  lockedUntil: string | null;
-  [key: string]: unknown;
-}
 
 export interface ChangePasswordResult {
   audit: AuditPayload;
@@ -46,6 +42,7 @@ export class AuthService {
     @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
     private readonly jwtService: JwtService,
     private readonly auditService: AuditService,
+    private readonly reauthenticationService: ReauthenticationService,
     @Inject(authConfig.KEY) private readonly config: ConfigType<typeof authConfig>,
   ) {}
 
@@ -66,7 +63,7 @@ export class AuthService {
     // @Audited()/AuditTrailInterceptor pattern — that pattern derives actor/tenant from an
     // authenticated request context, which doesn't exist yet at this pre-auth boundary, and a
     // success-only interceptor can't observe these failure-path branches anyway.
-    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+    if (isLocked(user) && user.lockedUntil) {
       await this.auditLoginOutcome(user, AuditAction.LOGIN_FAILURE, 'Login rejected: account is locked.');
       throw new AppException(
         ErrorCode.AUTH_ACCOUNT_LOCKED,
@@ -81,10 +78,9 @@ export class AuthService {
 
     const passwordMatches = await bcrypt.compare(dto.password, user.passwordHash);
     if (!passwordMatches) {
-      const before = this.lockoutSnapshot(user);
-      await this.registerFailedAttempt(user);
-      const after = this.lockoutSnapshot(user);
-      const justLocked = after.lockedUntil !== null && before.lockedUntil === null;
+      const before = lockoutSnapshot(user);
+      const justLocked = await registerFailedAttempt(user, this.config.lockout);
+      const after = lockoutSnapshot(user);
       await this.auditService.record({
         tenantId: user.tenantId.toString(),
         actor: { userId: user._id.toString(), fullName: user.fullName },
@@ -100,11 +96,11 @@ export class AuthService {
       throw new AppException(ErrorCode.AUTH_INVALID_CREDENTIALS, 'Invalid email or password.', HttpStatus.UNAUTHORIZED);
     }
 
-    const before = this.lockoutSnapshot(user);
+    const before = lockoutSnapshot(user);
     user.failedLoginAttempts = 0;
     user.lockedUntil = null;
     await user.save();
-    const after = this.lockoutSnapshot(user);
+    const after = lockoutSnapshot(user);
     await this.auditLoginOutcome(user, AuditAction.LOGIN_SUCCESS, null, before, after);
 
     const role = await this.findRoleOrThrow(user);
@@ -166,18 +162,14 @@ export class AuthService {
     currentPassword: string,
     newPassword: string,
   ): Promise<ChangePasswordResult> {
+    // PLT-1 (SPEC.md §5.3): the current-password check is a re-authentication like any other —
+    // a wrong guess counts toward lockout and is audited, so this endpoint can't be used to guess
+    // the password without limit.
+    await this.reauthenticationService.verify(tenantId, userId, currentPassword, 'password_change');
+
     const user = await this.userModel.findOne({ _id: userId, tenantId }).select('+passwordHash');
     if (!user) {
       throw new AppException(ErrorCode.UNAUTHENTICATED, 'User not found.', HttpStatus.UNAUTHORIZED);
-    }
-
-    const currentMatches = await bcrypt.compare(currentPassword, user.passwordHash);
-    if (!currentMatches) {
-      throw new AppException(
-        ErrorCode.AUTH_INVALID_CREDENTIALS,
-        'Current password is incorrect.',
-        HttpStatus.UNAUTHORIZED,
-      );
     }
 
     const complexity = buildPasswordComplexitySchema(this.config.passwordPolicy).safeParse(newPassword);
@@ -205,30 +197,13 @@ export class AuthService {
   }
 
   private assertNotLocked(user: UserDocument): void {
-    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+    if (isLocked(user) && user.lockedUntil) {
       throw new AppException(
         ErrorCode.AUTH_ACCOUNT_LOCKED,
         `Account is locked until ${user.lockedUntil.toISOString()}.`,
         HttpStatus.FORBIDDEN,
       );
     }
-  }
-
-  private async registerFailedAttempt(user: UserDocument): Promise<void> {
-    user.failedLoginAttempts += 1;
-    if (user.failedLoginAttempts >= this.config.lockout.maxAttempts) {
-      user.lockedUntil = new Date(Date.now() + this.config.lockout.durationMinutes * 60_000);
-      // Invalidate any outstanding refresh tokens once an account is locked.
-      user.tokenVersion += 1;
-    }
-    await user.save();
-  }
-
-  private lockoutSnapshot(user: UserDocument): LockoutSnapshot {
-    return {
-      failedLoginAttempts: user.failedLoginAttempts,
-      lockedUntil: user.lockedUntil ? user.lockedUntil.toISOString() : null,
-    };
   }
 
   private async auditLoginOutcome(
@@ -278,6 +253,8 @@ export class AuthService {
       permissions: role.permissions,
       isPlatformAdmin: user.isPlatformAdmin,
       type: 'access',
+      tz: resolveTenantTimezone(tenant),
+      session: resolveSessionPolicy(tenant, remembered),
     };
     const refreshPayload: RefreshTokenPayload = {
       sub: user._id.toString(),

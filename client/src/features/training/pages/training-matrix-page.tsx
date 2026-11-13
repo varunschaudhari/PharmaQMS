@@ -27,7 +27,7 @@ export function TrainingMatrixPage() {
         title="Training matrix"
         actions={
           <>
-            <ExportAuditButton entityType="TrainingAssignment" label="Export audit history (CSV)" />
+            <ExportAuditButton entityType="TrainingAssignment" label="Export audit history" />
             <Link to="/training/overdue" className="text-sm text-neutral-600 hover:underline">
               View overdue
             </Link>

@@ -9,6 +9,7 @@ import {
 } from '../enums/equipment';
 import { CleaningType } from '../enums/logbook';
 import { SparePartStatus } from '../enums/spare-part';
+import { changeReasonSchema } from './change-reason';
 
 export const createEquipmentRequestSchema = z.object({
   name: z.string().min(1, 'name is required'),
@@ -35,13 +36,16 @@ export const updateEquipmentRequestSchema = z.object({
   roomId: z.string().min(1).nullable().optional(),
   isGmpCritical: z.coerce.boolean().optional(),
   installDate: z.string().optional(),
+  // SPEC §5.1: mandatory reason for changes to a live record.
+  reason: changeReasonSchema,
 });
 export type UpdateEquipmentRequest = z.infer<typeof updateEquipmentRequestSchema>;
 
 // EQP-1: the only way status changes — never a direct field write (CLAUDE.md transition maps).
 export const transitionEquipmentStatusRequestSchema = z.object({
   status: z.nativeEnum(EquipmentStatus),
-  reason: z.string().optional(),
+  // SPEC §5.1: mandatory reason for changes to a live record.
+  reason: changeReasonSchema,
 });
 export type TransitionEquipmentStatusRequest = z.infer<typeof transitionEquipmentStatusRequestSchema>;
 
@@ -76,12 +80,16 @@ export const updateCalibrationAgencyRequestSchema = z.object({
   contactPhone: z.string().optional(),
   accreditationNumber: z.string().optional(),
   accreditationValidUntil: z.string().optional(),
+  // SPEC §5.1: mandatory reason for changes to a live record.
+  reason: changeReasonSchema,
 });
 export type UpdateCalibrationAgencyRequest = z.infer<typeof updateCalibrationAgencyRequestSchema>;
 
 // EQP-11: the only way status changes — never a direct field write (CLAUDE.md transition maps).
 export const transitionCalibrationAgencyStatusRequestSchema = z.object({
   status: z.nativeEnum(CalibrationAgencyStatus),
+  // SPEC §5.1: mandatory reason for changes to a live record.
+  reason: changeReasonSchema,
 });
 export type TransitionCalibrationAgencyStatusRequest = z.infer<typeof transitionCalibrationAgencyStatusRequestSchema>;
 
@@ -229,12 +237,16 @@ export const updateSparePartRequestSchema = z.object({
   description: z.string().optional(),
   supplier: z.string().optional(),
   linkedEquipmentIds: z.array(z.string().min(1)).optional(),
+  // SPEC §5.1: mandatory reason for changes to a live record.
+  reason: changeReasonSchema,
 });
 export type UpdateSparePartRequest = z.infer<typeof updateSparePartRequestSchema>;
 
 // EQP-12: the only way status changes — never a direct field write (CLAUDE.md transition maps).
 export const transitionSparePartStatusRequestSchema = z.object({
   status: z.nativeEnum(SparePartStatus),
+  // SPEC §5.1: mandatory reason for changes to a live record.
+  reason: changeReasonSchema,
 });
 export type TransitionSparePartStatusRequest = z.infer<typeof transitionSparePartStatusRequestSchema>;
 

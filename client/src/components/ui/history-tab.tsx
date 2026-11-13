@@ -4,6 +4,7 @@ import { fetchAuditHistory } from '../../lib/audit-api';
 import { Button } from './button';
 import { ExportAuditButton } from './export-audit-button';
 import { Table, Td, Th, Tr } from './table';
+import { formatDateTime } from '../../lib/tenant-time';
 
 export interface HistoryTabProps {
   entityType: string;
@@ -55,7 +56,7 @@ export function HistoryTab({ entityType, entityId, pageSize = 20 }: HistoryTabPr
           <tbody>
             {events.map((event) => (
               <Tr key={event.id}>
-                <Td className="whitespace-nowrap align-top">{new Date(event.occurredAt).toLocaleString()}</Td>
+                <Td className="whitespace-nowrap align-top">{formatDateTime(event.occurredAt)}</Td>
                 <Td className="align-top">{event.actorName ?? '—'}</Td>
                 <Td className="align-top">{event.action}</Td>
                 <Td className="align-top">

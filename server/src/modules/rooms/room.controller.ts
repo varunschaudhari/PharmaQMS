@@ -40,7 +40,8 @@ export class RoomController {
   @Patch(':id')
   async update(@CurrentTenant() tenantId: string, @Param('id') id: string, @Body(new ZodValidationPipe(updateRoomRequestSchema)) dto: UpdateRoomRequest) {
     const { before, after } = await this.roomService.update(tenantId, id, dto);
-    return { data: after, audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown> } };
+    // SPEC.md §5.1: the mandatory reason travels into the audit event.
+    return { data: after, audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown>, reason: dto.reason } };
   }
 
   @RequirePermission(PermissionModule.ROOMS, PermissionAction.EDIT)
@@ -52,7 +53,7 @@ export class RoomController {
     @Body(new ZodValidationPipe(transitionRoomStatusRequestSchema)) dto: TransitionRoomStatusRequest,
   ) {
     const { before, after } = await this.roomService.transitionStatus(tenantId, id, dto.status);
-    return { data: after, audit: { entityId: after.id, before, after: { status: after.status }, reason: dto.reason ?? null } };
+    return { data: after, audit: { entityId: after.id, before, after: { status: after.status }, reason: dto.reason } };
   }
 
   @RequirePermission(PermissionModule.ROOMS, PermissionAction.VIEW)

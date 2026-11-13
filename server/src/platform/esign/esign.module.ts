@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { MongooseModule } from '@nestjs/mongoose';
 import { SignatureGuard } from '../../common/guards/signature.guard';
+import { ReauthenticationModule } from '../auth/reauthentication.module';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { Tenant, TenantSchema } from '../tenant/schemas/tenant.schema';
 import { EsignController } from './esign.controller';
@@ -23,6 +24,7 @@ import { SigningTokenUsage, SigningTokenUsageSchema } from './schemas/signing-to
       { name: Signature.name, schema: SignatureSchema },
       { name: SigningTokenUsage.name, schema: SigningTokenUsageSchema },
     ]),
+    ReauthenticationModule,
   ],
   controllers: [EsignController],
   providers: [EsignService, SignatureGuard],

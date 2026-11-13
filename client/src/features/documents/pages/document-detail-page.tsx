@@ -26,6 +26,7 @@ import {
 } from '../../../lib/documents-api';
 import { fetchSignatures } from '../../../lib/esign-api';
 import { TrainingAssessmentPanel } from '../../training/components/training-assessment-panel';
+import { formatDate } from '../../../lib/tenant-time';
 
 // DOC-1/DOC-2/DOC-3/DOC-7: document detail — metadata, version history, workflow stepper,
 // signature manifest, mandatory HistoryTab, e-signed obsolescence.
@@ -133,7 +134,7 @@ export function DocumentDetailPage() {
         description={
           <>
             Review every {document.reviewFrequencyMonths} months
-            {document.nextReviewDate ? ` — next due ${document.nextReviewDate.slice(0, 10)}` : ''}
+            {document.nextReviewDate ? ` — next due ${formatDate(document.nextReviewDate)}` : ''}
           </>
         }
         actions={
@@ -194,7 +195,7 @@ export function DocumentDetailPage() {
                   <Td className="font-medium">{version.versionLabel}</Td>
                   <Td>{version.state.replace('_', ' ')}</Td>
                   <Td>{version.changeSummary ?? 'Initial issue'}</Td>
-                  <Td>{version.effectiveDate ? version.effectiveDate.slice(0, 10) : '—'}</Td>
+                  <Td>{version.effectiveDate ? formatDate(version.effectiveDate) : '—'}</Td>
                   <Td>
                     <button type="button" onClick={() => void downloadVersionFile(document.id, version)} className="text-neutral-600 underline">
                       {version.fileName}

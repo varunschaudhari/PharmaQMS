@@ -153,7 +153,7 @@ describe('DOC-4 DOC-5 controlled copies + QR version check', () => {
     rmSync(storageDir, { recursive: true, force: true });
   });
 
-  it('DOC-4: the controlled copy is a stamped PDF (same page count) and printing it is audited (who/version/when)', async () => {
+  it('DOC-4 / PLT-3 (SPEC §5.2): the controlled copy is the stamped original plus a signature-manifest page, and printing it is audited (who/version/when)', async () => {
     const response = await request(server())
       .get(`/api/v1/documents/${documentId}/versions/${v1Id}/controlled-copy.pdf`)
       .set('Authorization', `Bearer ${authorToken}`)
@@ -167,7 +167,8 @@ describe('DOC-4 DOC-5 controlled copies + QR version check', () => {
     expect(response.status).toBe(HttpStatus.OK);
     expect(response.headers['content-type']).toBe('application/pdf');
     const stamped = await PDFDocument.load(response.body as Buffer);
-    expect(stamped.getPageCount()).toBe(2);
+    // The 2-page source document + 1 appended signature-manifest page (SPEC §5.2).
+    expect(stamped.getPageCount()).toBe(3);
 
     const printAudits = await auditEventModel.find({
       tenantId,

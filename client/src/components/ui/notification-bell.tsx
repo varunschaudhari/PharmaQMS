@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { fetchNotifications, fetchUnreadCount, markNotificationsRead } from '../../lib/notifications-api';
+import { formatDateTime } from '../../lib/tenant-time';
 
 const UNREAD_POLL_INTERVAL_MS = 30_000;
 
@@ -92,7 +93,7 @@ export function NotificationBell({ compact = false }: NotificationBellProps) {
                   <p className="text-sm font-medium text-neutral-900">{notification.title}</p>
                   <p className="mt-0.5 text-xs text-neutral-600">{notification.body}</p>
                   <p className="mt-0.5 text-[10px] uppercase tracking-wide text-neutral-400">
-                    {new Date(notification.createdAt).toLocaleString()}
+                    {formatDateTime(notification.createdAt)}
                   </p>
                 </li>
               ))}

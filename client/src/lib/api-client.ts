@@ -3,6 +3,17 @@ import { clearTokens, getAccessToken, getRefreshToken, setTokens } from './token
 
 const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh'];
 
+// PLT-1 / PLT-3: a 401 carrying one of these codes means "the credential you just typed is wrong"
+// (e-signature challenge, session unlock, change password) — an answer, not an expired session.
+// Refreshing and replaying it would submit the same wrong password a second time and double-count
+// it toward account lockout (SPEC.md §5.3).
+const CREDENTIAL_ERROR_CODES = new Set(['AUTH_INVALID_CREDENTIALS', 'AUTH_ACCOUNT_LOCKED']);
+
+function errorCodeOf(error: unknown): string | undefined {
+  const code = (error as { response?: { data?: { error?: { code?: unknown } } } }).response?.data?.error?.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api/v1',
 });
@@ -28,7 +39,9 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config as RetryableRequestConfig | undefined;
     const isAuthEndpoint = AUTH_ENDPOINTS.some((path) => originalRequest?.url?.includes(path));
 
-    if (error.response?.status !== 401 || !originalRequest || originalRequest._retry || isAuthEndpoint) {
+    const isCredentialError = CREDENTIAL_ERROR_CODES.has(errorCodeOf(error) ?? '');
+
+    if (error.response?.status !== 401 || !originalRequest || originalRequest._retry || isAuthEndpoint || isCredentialError) {
       return Promise.reject(error);
     }
 

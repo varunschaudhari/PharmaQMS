@@ -43,7 +43,7 @@ export function RoomsListPage() {
         title="Rooms / Areas"
         actions={
           <>
-            <ExportAuditButton entityType="Room" label="Export audit history (CSV)" />
+            <ExportAuditButton entityType="Room" label="Export audit history" />
             <ButtonLink to="/rooms/new" variant="primary">
               New room
             </ButtonLink>

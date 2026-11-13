@@ -69,11 +69,16 @@ describe('QRX-2 MaterialLotDetailPage', () => {
     expect(screen.getByRole('button', { name: 'Move to Under Test' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Move to Under Test' }));
+    // SPEC §5.1: the disposition reason is mandatory before the signature step.
+    expect(screen.getByRole('button', { name: 'Continue to sign' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Reason for this disposition'), 'Sent to QC for testing.');
     await user.click(screen.getByRole('button', { name: 'Continue to sign' }));
     await user.type(screen.getByLabelText('Password'), 'Correct1!');
     await user.click(screen.getByRole('button', { name: /^sign$/i }));
 
-    await waitFor(() => expect(dispositionMaterialLotStatus).toHaveBeenCalledWith('lot-1', 'tok-1', 'under_test', undefined));
+    await waitFor(() =>
+      expect(dispositionMaterialLotStatus).toHaveBeenCalledWith('lot-1', 'tok-1', 'under_test', 'Sent to QC for testing.'),
+    );
 
     await user.click(screen.getByRole('button', { name: 'Single label PDF' }));
     expect(downloadMaterialLotLabel).toHaveBeenCalledWith('ABCDE23456', 'single');

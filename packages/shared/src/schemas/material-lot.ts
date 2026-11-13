@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MaterialLotStatus } from '../enums/material-lot';
+import { changeReasonSchema } from './change-reason';
 
 // QRX-2: material lot master create — status always starts at Quarantine (never settable at
 // creation; a fresh lot has not been dispositioned yet).
@@ -24,6 +25,7 @@ export type ListMaterialLotsQuery = z.infer<typeof listMaterialLotsQuerySchema>;
 export const transitionMaterialLotStatusRequestSchema = z.object({
   signingToken: z.string().min(1, 'A signing token is required.'),
   status: z.nativeEnum(MaterialLotStatus),
-  note: z.string().optional(),
+  // SPEC §5.1: the QA disposition note is the mandatory reason (also stored on the e-signature).
+  note: changeReasonSchema,
 });
 export type TransitionMaterialLotStatusRequest = z.infer<typeof transitionMaterialLotStatusRequestSchema>;

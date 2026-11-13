@@ -8,6 +8,7 @@ import { DueDateScannerRegistry } from '../../platform/notifications/due-date/du
 import { NumberingModule } from '../../platform/numbering/numbering.module';
 import { QrModule } from '../../platform/qr/qr.module';
 import { Department, DepartmentSchema } from '../../platform/tenant/schemas/department.schema';
+import { Tenant, TenantSchema } from '../../platform/tenant/schemas/tenant.schema';
 import { WorkflowModule } from '../../platform/workflow/workflow.module';
 import { ControlledCopyService } from './controlled-copy.service';
 import { DocCheckController } from './doc-check.controller';
@@ -27,6 +28,8 @@ import { DocumentVersion, DocumentVersionSchema } from './schemas/document-versi
       { name: DocumentVersion.name, schema: DocumentVersionSchema },
       // Department re-registered for the numbering department token; Mongoose dedupes.
       { name: Department.name, schema: DepartmentSchema },
+      // Iron Rule 6: controlled copies print dates in the tenant's timezone.
+      { name: Tenant.name, schema: TenantSchema },
     ]),
     NumberingModule,
     AuditModule,

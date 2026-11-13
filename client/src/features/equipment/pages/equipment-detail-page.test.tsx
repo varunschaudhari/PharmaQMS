@@ -117,9 +117,12 @@ describe('EQP-1 EquipmentDetailPage', () => {
     expect(screen.getByRole('button', { name: 'Under Maintenance' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retired' })).toBeInTheDocument();
 
+    // SPEC §5.1: the status buttons stay disabled until a reason is entered.
+    expect(screen.getByRole('button', { name: 'Under Maintenance' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Reason for status change'), 'Scheduled service.');
     await user.click(screen.getByRole('button', { name: 'Under Maintenance' }));
     await waitFor(() =>
-      expect(transitionEquipmentStatus).toHaveBeenCalledWith('eq-1', { status: 'under_maintenance', reason: undefined }),
+      expect(transitionEquipmentStatus).toHaveBeenCalledWith('eq-1', { status: 'under_maintenance', reason: 'Scheduled service.' }),
     );
 
     await user.click(screen.getByRole('button', { name: /download history report/i }));

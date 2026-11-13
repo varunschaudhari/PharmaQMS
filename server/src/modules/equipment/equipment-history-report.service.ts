@@ -1,4 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { Tenant, TenantDocument } from '../../platform/tenant/schemas/tenant.schema';
+import { resolveTenantTimezone } from '../../platform/tenant/tenant-settings.util';
+import { EsignService } from '../../platform/esign/esign.service';
+import { EQUIPMENT_ENTITY_TYPE } from './equipment-entity-types';
 import type {
   CalibrationRecordData,
   CalibrationScheduleData,
@@ -46,6 +52,10 @@ export class EquipmentHistoryReportService {
     private readonly logbookService: LogbookService,
     private readonly maintenanceService: MaintenanceService,
     private readonly pdfRenderService: PdfRenderService,
+    // Iron Rule 6: the report's dates are rendered in the tenant's timezone.
+    @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
+    // PLT-3 / SPEC.md §5.2: the report's signature manifest.
+    private readonly esignService: EsignService,
   ) {}
 
   async buildReport(tenantId: string, equipmentId: string): Promise<EquipmentHistoryReport> {
@@ -65,8 +75,12 @@ export class EquipmentHistoryReportService {
   }
 
   async generatePdf(tenantId: string, equipmentId: string): Promise<Buffer> {
-    const report = await this.buildReport(tenantId, equipmentId);
-    const html = equipmentHistoryReportHtml(report);
+    const [report, tenant, signatures] = await Promise.all([
+      this.buildReport(tenantId, equipmentId),
+      this.tenantModel.findById(tenantId),
+      this.esignService.findForEntity(tenantId, EQUIPMENT_ENTITY_TYPE, equipmentId),
+    ]);
+    const html = equipmentHistoryReportHtml(report, resolveTenantTimezone(tenant), signatures);
     return this.pdfRenderService.render(html, { preferCSSPageSize: true, ...REPORT_LETTERHEAD_PDF_OPTIONS });
   }
 }

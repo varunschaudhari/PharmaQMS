@@ -10,11 +10,11 @@ import {
   type SignatureData,
   type SigningTokenPayload,
 } from '@pharmaqms/shared';
-import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { Model } from 'mongoose';
 import type { SigningContext } from '../../common/decorators/current-signing-context.decorator';
 import { AppException } from '../../common/exceptions/app.exception';
+import { ReauthenticationService } from '../auth/reauthentication.service';
 import { User, UserDocument } from '../auth/schemas/user.schema';
 import { Tenant, TenantDocument } from '../tenant/schemas/tenant.schema';
 import { resolveSignatureCredentialType } from '../tenant/tenant-settings.util';
@@ -42,6 +42,7 @@ export class EsignService {
     @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
     @InjectModel(SigningTokenUsage.name) private readonly usageModel: Model<SigningTokenUsageDocument>,
     private readonly jwtService: JwtService,
+    private readonly reauthenticationService: ReauthenticationService,
     @Inject(esignConfig.KEY) private readonly config: ConfigType<typeof esignConfig>,
   ) {}
 
@@ -63,15 +64,9 @@ export class EsignService {
       );
     }
 
-    const user = await this.userModel.findOne({ _id: userId, tenantId }).select('+passwordHash');
-    if (!user) {
-      throw new AppException(ErrorCode.UNAUTHENTICATED, 'User not found.', HttpStatus.UNAUTHORIZED);
-    }
-
-    const matches = await bcrypt.compare(credential, user.passwordHash);
-    if (!matches) {
-      throw new AppException(ErrorCode.AUTH_INVALID_CREDENTIALS, 'Incorrect password.', HttpStatus.UNAUTHORIZED);
-    }
+    // PLT-3 / SPEC.md §5.3: lockout-aware re-authentication — a wrong password here counts toward
+    // the same lockout as login and is audited; a locked account cannot sign.
+    await this.reauthenticationService.verify(tenantId, userId, credential, 'e_signature');
 
     const payload: SigningTokenPayload = {
       sub: userId,
@@ -154,6 +149,14 @@ export class EsignService {
 
   async findForEntity(tenantId: string, entityType: string, entityId: string): Promise<SignatureData[]> {
     const docs = await this.signatureModel.find({ tenantId, entityType, entityId }).sort({ signedAt: -1 }).lean();
+    return docs.map(toSignatureData);
+  }
+
+  // PLT-3 (SPEC.md §5.2): batched lookup for PDF signature manifests over many records at once
+  // (e.g. every training assignment on an employee record) — one query, tenant-scoped.
+  async findForEntities(tenantId: string, entityType: string, entityIds: string[]): Promise<SignatureData[]> {
+    if (entityIds.length === 0) return [];
+    const docs = await this.signatureModel.find({ tenantId, entityType, entityId: { $in: entityIds } }).sort({ signedAt: 1 }).lean();
     return docs.map(toSignatureData);
   }
 

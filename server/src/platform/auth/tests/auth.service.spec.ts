@@ -1,8 +1,8 @@
 import { ConfigModule } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtService } from '@nestjs/jwt';
 import { getModelToken, MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ErrorCode } from '@pharmaqms/shared';
+import { ErrorCode, type AccessTokenPayload } from '@pharmaqms/shared';
 import bcrypt from 'bcryptjs';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
@@ -13,6 +13,7 @@ import { AuthService } from '../auth.service';
 import { authConfig } from '../config/auth.config';
 import { Role, RoleDocument, RoleSchema } from '../schemas/role.schema';
 import { User, UserDocument, UserSchema } from '../schemas/user.schema';
+import { ReauthenticationModule } from '../reauthentication.module';
 
 describe('PLT-1 AuthService', () => {
   let mongod: MongoMemoryServer;
@@ -28,6 +29,7 @@ describe('PLT-1 AuthService', () => {
         ConfigModule.forRoot({ isGlobal: true, load: [authConfig] }),
         JwtModule.register({}),
         MongooseModule.forRoot(mongod.getUri()),
+        ReauthenticationModule,
         MongooseModule.forFeature([
           { name: User.name, schema: UserSchema },
           { name: Role.name, schema: RoleSchema },
@@ -215,5 +217,20 @@ describe('PLT-1 AuthService', () => {
     });
 
     expect(result.user.permissions).toEqual(['documents:approve']);
+  });
+
+  it('PLT-1 / PLT-8: the access token carries the tenant timezone and this session\'s idle policy', async () => {
+    const { tenantId } = await seedUser({ email: 'claims@example.com' });
+    const jwtService = moduleRef.get(JwtService);
+
+    const normal = await authService.login({ tenantId, email: 'claims@example.com', password: 'Correct1!', rememberDevice: false });
+    const remembered = await authService.login({ tenantId, email: 'claims@example.com', password: 'Correct1!', rememberDevice: true });
+
+    const normalClaims = jwtService.decode<AccessTokenPayload>(normal.tokens.accessToken);
+    const rememberedClaims = jwtService.decode<AccessTokenPayload>(remembered.tokens.accessToken);
+    // No Tenant document in this spec → platform defaults (Asia/Kolkata, 15 / 5 minutes).
+    expect(normalClaims.tz).toBe('Asia/Kolkata');
+    expect(normalClaims.session).toEqual({ remembered: false, idleLogoutMinutes: 15, idleLockMinutes: 5 });
+    expect(rememberedClaims.session?.remembered).toBe(true);
   });
 });

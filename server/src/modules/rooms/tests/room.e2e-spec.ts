@@ -145,7 +145,7 @@ describe('QRX-1 Rooms & Cleaning Logs HTTP surface', () => {
     const invalid = await request(server())
       .post(`/api/v1/rooms/${roomId}/status`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ status: 'active' });
+      .send({ status: 'active', reason: 'Attempt to reactivate.' });
     expect(invalid.status).toBe(HttpStatus.BAD_REQUEST);
   });
 

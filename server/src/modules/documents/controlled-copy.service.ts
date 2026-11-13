@@ -1,17 +1,24 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
 import {
   AuditAction,
   DocumentVersionState,
   ErrorCode,
+  formatDateInZone,
   formatVersionLabel,
   type DocVersionCheckData,
 } from '@pharmaqms/shared';
+import { Model } from 'mongoose';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import * as QRCode from 'qrcode';
 import { AppException } from '../../common/exceptions/app.exception';
 import { PdfRenderService } from '../../common/pdf/pdf-render.service';
+import { signatureManifestPageHtml, signatureManifestTableHtml } from '../../common/pdf/signature-manifest-html';
+import { EsignService } from '../../platform/esign/esign.service';
 import { AuditService } from '../../platform/audit/audit.service';
 import { QrService } from '../../platform/qr/qr.service';
+import { Tenant, TenantDocument } from '../../platform/tenant/schemas/tenant.schema';
+import { resolveTenantTimezone } from '../../platform/tenant/tenant-settings.util';
 import { DOCUMENT_ENTITY_TYPE, DOCUMENT_VERSION_ENTITY_TYPE } from './document-entity-types';
 import { DocumentsService, type DocumentActor } from './documents.service';
 
@@ -25,6 +32,10 @@ export class ControlledCopyService {
     private readonly qrService: QrService,
     private readonly auditService: AuditService,
     private readonly pdfRenderService: PdfRenderService,
+    // Iron Rule 6: the printed effective date is the tenant-local calendar day.
+    @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
+    // PLT-3 / SPEC.md §5.2: approval signatures for the manifest on every printed copy.
+    private readonly esignService: EsignService,
   ) {}
 
   // DOC-4: stamp header block (doc no., version, effective date), footer watermark, and the
@@ -45,7 +56,9 @@ export class ControlledCopyService {
     }
     const document = await this.documentsService.findDocumentOrThrow(tenantId, version.documentId.toString());
     const versionLabel = formatVersionLabel(version.majorVersion, version.minorVersion);
-    const effectiveDate = version.effectiveDate ? version.effectiveDate.toISOString().slice(0, 10) : '—';
+    // Iron Rule 6: a version that became Effective at 01:00 IST prints that IST day, not UTC's.
+    const timeZone = resolveTenantTimezone(await this.tenantModel.findById(tenantId));
+    const effectiveDate = formatDateInZone(version.effectiveDate, timeZone);
 
     // DOC-5: the QR on the printed copy identifies the exact VERSION, so a stale print scans as
     // OBSOLETE once superseded.
@@ -58,10 +71,21 @@ export class ControlledCopyService {
     const qrPng = await QRCode.toBuffer(qr.scanUrl, { type: 'png', width: 240, margin: 1 });
 
     const header = { docNumber: document.docNumber, versionLabel, effectiveDate, title: document.title };
-    const pdf =
-      version.fileContentType === 'application/pdf'
-        ? await this.stampPdf((await this.documentsService.getVersionFile(tenantId, versionId)).buffer, header, qrPng)
-        : await this.renderCoverSheet(header, qr.scanUrl, qrPng);
+    // PLT-3 / SPEC.md §5.2: the approval e-signatures (name, meaning, timestamp) travel with every
+    // printed copy — as an appended manifest page on a stamped PDF, or on the DOCX cover sheet.
+    const signatures = await this.esignService.findForEntity(tenantId, DOCUMENT_VERSION_ENTITY_TYPE, versionId);
+    const manifestSubtitle = `${document.docNumber} — ${document.title} — Version ${versionLabel}, effective ${effectiveDate}`;
+    let pdf: Buffer;
+    if (version.fileContentType === 'application/pdf') {
+      const manifestPage = await this.pdfRenderService.render(
+        signatureManifestPageHtml('Signature manifest', manifestSubtitle, signatures, timeZone),
+        { preferCSSPageSize: true },
+      );
+      const original = (await this.documentsService.getVersionFile(tenantId, versionId)).buffer;
+      pdf = await this.stampPdf(original, header, qrPng, manifestPage);
+    } else {
+      pdf = await this.renderCoverSheet(header, qr.scanUrl, qrPng, signatureManifestTableHtml(signatures, timeZone));
+    }
 
     // DOC-4: who printed which version, when — a print is a distribution event.
     await this.auditService.record({
@@ -91,6 +115,7 @@ export class ControlledCopyService {
 
     const scannedVersion = formatVersionLabel(version.majorVersion, version.minorVersion);
     const isCurrent = version.state === DocumentVersionState.EFFECTIVE;
+    const tenant = await this.tenantModel.findById(resolved.tenantId);
 
     return {
       status: isCurrent ? 'current' : 'obsolete',
@@ -99,6 +124,8 @@ export class ControlledCopyService {
       scannedEffectiveDate: version.effectiveDate ? version.effectiveDate.toISOString() : null,
       currentVersion: isCurrent ? null : (documentData.effectiveVersion?.versionLabel ?? null),
       documentId: document._id.toString(),
+      // Iron Rule 6: lets the logged-out scan page show the plant-local effective date.
+      timeZone: resolveTenantTimezone(tenant),
     };
   }
 
@@ -106,8 +133,15 @@ export class ControlledCopyService {
     original: Buffer,
     header: { docNumber: string; versionLabel: string; effectiveDate: string; title: string },
     qrPng: Buffer,
+    manifestPage: Buffer,
   ): Promise<Buffer> {
     const pdf = await PDFDocument.load(original);
+    // PLT-3 / SPEC.md §5.2: the signature manifest is appended BEFORE the stamping loop, so it
+    // carries the same header band, watermark and version-check QR as every content page.
+    const manifest = await PDFDocument.load(manifestPage);
+    for (const page of await pdf.copyPages(manifest, manifest.getPageIndices())) {
+      pdf.addPage(page);
+    }
     const font = await pdf.embedFont(StandardFonts.Helvetica);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
     const qrImage = await pdf.embedPng(qrPng);
@@ -137,6 +171,7 @@ export class ControlledCopyService {
     header: { docNumber: string; versionLabel: string; effectiveDate: string; title: string },
     scanUrl: string,
     qrPng: Buffer,
+    manifestTableHtml: string,
   ): Promise<Buffer> {
     const qrDataUrl = `data:image/png;base64,${qrPng.toString('base64')}`;
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
@@ -144,6 +179,9 @@ export class ControlledCopyService {
         .band { background: #f1f5f9; padding: 6mm; border: 1px solid #cbd5e1; }
         .qr { width: 45mm; height: 45mm; margin-top: 10mm; }
         .watermark { margin-top: 14mm; color: #64748b; font-size: 10pt; }
+        table.manifest { width: 100%; border-collapse: collapse; margin-top: 3mm; font-size: 9pt; }
+        table.manifest th, table.manifest td { text-align: left; padding: 1.5mm 2mm; border-bottom: 0.2mm solid #cbd5e1; }
+        table.manifest th { background: #f1f5f9; }
         @page { size: A4; margin: 0; }
       </style></head><body>
         <div class="band">
@@ -154,6 +192,8 @@ export class ControlledCopyService {
         attach this sheet to the printed copy. Scan the code below to verify this is the current version.</p>
         <img class="qr" src="${qrDataUrl}" alt="QR" />
         <p style="font-size:9pt;color:#64748b">${escapeHtml(scanUrl)}</p>
+        <h2 style="font-size:11pt;margin-top:10mm">Signature manifest</h2>
+        ${manifestTableHtml}
         <p class="watermark">${WATERMARK_TEXT}</p>
       </body></html>`;
     return this.pdfRenderService.render(html, { preferCSSPageSize: true });

@@ -5,6 +5,7 @@ import { useToast } from '../../components/ui/toast';
 import { extractErrorMessage } from '../../lib/api-error';
 import { createRoomCleaningAmendment, fetchRoomStatusCard, logRoomCleaning } from '../../lib/room-api';
 import { CALIBRATION_STATUS_TONE, ROOM_STATUS_TONE, toneFor } from '../../lib/status-tone';
+import { formatDate, formatDateTime } from '../../lib/tenant-time';
 
 // The big colored "Cleaning status" box is a mobile-card-only presentation (bg+border, uppercase,
 // large text) — derived from the same CALIBRATION_STATUS_TONE tone the desktop calibration/room-
@@ -99,11 +100,11 @@ export function RoomStatusCard({ roomId }: { roomId: string }) {
         <p className="text-xl font-bold">{cleaningLabel}</p>
         {card.lastCleaningEntry && (
           <p className="text-xs">
-            Last cleaned {card.lastCleaningEntry.occurredAt.slice(0, 16).replace('T', ' ')} by {card.lastCleaningEntry.performedByUserFullName}
+            Last cleaned {formatDateTime(card.lastCleaningEntry.occurredAt)} by {card.lastCleaningEntry.performedByUserFullName}
           </p>
         )}
-        {card.nextRoutineDueDate && <p className="text-xs">Next routine due {card.nextRoutineDueDate.slice(0, 10)}</p>}
-        {card.nextFullDueDate && <p className="text-xs">Next full clean due {card.nextFullDueDate.slice(0, 10)}</p>}
+        {card.nextRoutineDueDate && <p className="text-xs">Next routine due {formatDate(card.nextRoutineDueDate)}</p>}
+        {card.nextFullDueDate && <p className="text-xs">Next full clean due {formatDate(card.nextFullDueDate)}</p>}
       </div>
 
       {card.status === 'retired' && (
@@ -127,7 +128,7 @@ export function RoomStatusCard({ roomId }: { roomId: string }) {
                     {entry.entryType === 'amendment' ? 'Correction' : entry.cleaningType === 'full' ? 'Full clean' : 'Routine clean'}
                   </span>
                   {' — '}
-                  {entry.performedByUserFullName} ({entry.occurredAt.slice(0, 16).replace('T', ' ')})
+                  {entry.performedByUserFullName} ({formatDateTime(entry.occurredAt)})
                 </p>
                 {entry.remarks && <p className="text-xs text-neutral-500">{entry.remarks}</p>}
                 {entry.entryType !== 'amendment' && (

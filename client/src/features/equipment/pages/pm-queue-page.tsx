@@ -6,6 +6,7 @@ import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchOpenPmTasks } from '../../../lib/equipment-api';
+import { formatDate } from '../../../lib/tenant-time';
 
 // EQP-9: QA/engineering-facing PM queue — every OPEN task, tenant-wide.
 export function PmQueuePage() {
@@ -36,7 +37,7 @@ export function PmQueuePage() {
                         {task.equipmentCode} — {task.equipmentName}
                       </Link>
                     </Td>
-                    <Td>{task.dueDate.slice(0, 10)}</Td>
+                    <Td>{formatDate(task.dueDate)}</Td>
                   </Tr>
                 ))}
           </tbody>

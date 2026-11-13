@@ -32,6 +32,7 @@ import { TrainingAssessment, TrainingAssessmentSchema } from '../schemas/trainin
 import { TrainingAssignment, TrainingAssignmentDocument, TrainingAssignmentSchema } from '../schemas/training-assignment.schema';
 import { TrainingAssessmentService } from '../training-assessment.service';
 import { TrainingService } from '../training.service';
+import { ReauthenticationModule } from '../../../platform/auth/reauthentication.module';
 
 describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
   let mongod: MongoMemoryServer;
@@ -52,6 +53,7 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
         ConfigModule.forRoot({ isGlobal: true, load: [esignConfig] }),
         JwtModule.register({}),
         MongooseModule.forRoot(mongod.getUri()),
+        ReauthenticationModule,
         MongooseModule.forFeature([
           { name: TrainingAssignment.name, schema: TrainingAssignmentSchema },
           { name: DocumentTrainingTarget.name, schema: DocumentTrainingTargetSchema },

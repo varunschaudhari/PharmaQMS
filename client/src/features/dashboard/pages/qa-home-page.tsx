@@ -22,6 +22,7 @@ import { fetchRoomCleaningDue } from '../../../lib/room-api';
 import { fetchMyPendingTasks } from '../../../lib/workflow-api';
 import { formatDueRelative, formatRelative } from '../../../lib/relative-time';
 import { loadDashboardPreferences, saveDashboardPreferences, type WidgetPreference } from '../../../lib/dashboard-preferences';
+import { formatDate } from '../../../lib/tenant-time';
 
 const MAX_ROWS = 5;
 
@@ -305,7 +306,7 @@ export function QaHomePage() {
               </Link>
               <span className="text-neutral-500">
                 {' '}
-                — due {entry.nextDueDate.slice(0, 10)} ({formatDueRelative(entry.nextDueDate)})
+                — due {formatDate(entry.nextDueDate)} ({formatDueRelative(entry.nextDueDate)})
               </span>
             </li>
           ))}
@@ -373,7 +374,7 @@ export function QaHomePage() {
               </Link>
               <span className="text-neutral-500">
                 {' '}
-                — due {entry.nextDueDate.slice(0, 10)} ({formatDueRelative(entry.nextDueDate)})
+                — due {formatDate(entry.nextDueDate)} ({formatDueRelative(entry.nextDueDate)})
               </span>
             </li>
           ))}
@@ -417,7 +418,7 @@ export function QaHomePage() {
               </Link>
               <span className="text-neutral-500">
                 {' '}
-                — expired {agency.accreditationValidUntil!.slice(0, 10)} ({formatRelative(agency.accreditationValidUntil!)})
+                — expired {formatDate(agency.accreditationValidUntil)} ({formatRelative(agency.accreditationValidUntil!)})
               </span>
             </li>
           ))}

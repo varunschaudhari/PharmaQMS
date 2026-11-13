@@ -7,6 +7,7 @@ import { TwoStepSignDialog } from '../../../components/ui/two-step-sign-dialog';
 import { useAuth } from '../../auth/context/auth-context';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { completePmTask, fetchPmPlan, fetchPmTasksForEquipment, upsertPmPlan } from '../../../lib/equipment-api';
+import { formatDate } from '../../../lib/tenant-time';
 
 const EDIT_PERMISSION = 'equipment:edit';
 
@@ -74,7 +75,7 @@ export function PmPanel({ equipmentId }: { equipmentId: string }) {
         <h3 className="text-xs font-semibold uppercase text-neutral-500">Plan</h3>
         {plan ? (
           <p className="mt-1 text-sm text-neutral-700">
-            Every {plan.frequencyMonths} month(s) — {plan.checklistText}. Next due {plan.nextDueDate.slice(0, 10)}.
+            Every {plan.frequencyMonths} month(s) — {plan.checklistText}. Next due {formatDate(plan.nextDueDate)}.
           </p>
         ) : (
           <p className="mt-1 text-sm text-neutral-500">No PM plan configured yet.</p>
@@ -83,7 +84,7 @@ export function PmPanel({ equipmentId }: { equipmentId: string }) {
         {canEdit && (
           <form onSubmit={handlePlanSubmit} className="mt-3 grid grid-cols-2 gap-2 text-sm">
             <input name="frequencyMonths" type="number" min={1} placeholder="Frequency (months)" required defaultValue={plan?.frequencyMonths} className="rounded border border-neutral-300 px-2 py-1" />
-            <input name="nextDueDate" aria-label="Next due date" type="date" required defaultValue={plan?.nextDueDate.slice(0, 10)} className="rounded border border-neutral-300 px-2 py-1" />
+            <input name="nextDueDate" aria-label="Next due date" type="date" required defaultValue={formatDate(plan?.nextDueDate, '')} className="rounded border border-neutral-300 px-2 py-1" />
             <textarea name="checklistText" placeholder="Checklist (what to check)" required defaultValue={plan?.checklistText} rows={2} className="col-span-2 rounded border border-neutral-300 px-2 py-1" />
             <Button type="submit" variant="primary" isLoading={planMutation.isPending} className="col-span-2">
               {plan ? 'Update plan' : 'Create plan'}
@@ -101,7 +102,7 @@ export function PmPanel({ equipmentId }: { equipmentId: string }) {
             {tasks.map((task) => (
               <li key={task.id} className="rounded border border-neutral-200 p-2">
                 <p>
-                  Due {task.dueDate.slice(0, 10)} — <span className="font-medium">{task.status === 'open' ? 'Open' : 'Completed'}</span>
+                  Due {formatDate(task.dueDate)} — <span className="font-medium">{task.status === 'open' ? 'Open' : 'Completed'}</span>
                 </p>
                 {task.completionNote && <p className="text-xs text-neutral-500">{task.completionNote}</p>}
                 {canEdit && task.status === 'open' && (

@@ -12,3 +12,4 @@ export * from './training';
 export * from './equipment';
 export * from './room';
 export * from './material-lot';
+export * from './change-reason';

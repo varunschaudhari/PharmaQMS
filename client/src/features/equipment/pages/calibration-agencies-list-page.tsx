@@ -9,6 +9,7 @@ import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchCalibrationAgencies } from '../../../lib/calibration-agency-api';
 import { CALIBRATION_AGENCY_STATUS_TONE, toneFor } from '../../../lib/status-tone';
+import { formatDate } from '../../../lib/tenant-time';
 
 // EQP-11: external calibration agency register.
 export function CalibrationAgenciesListPage() {
@@ -60,7 +61,7 @@ export function CalibrationAgenciesListPage() {
                       </Td>
                       <Td>{agency.accreditationNumber ?? '—'}</Td>
                       <Td className={expired ? 'font-semibold text-danger-600' : ''}>
-                        {agency.accreditationValidUntil ? agency.accreditationValidUntil.slice(0, 10) : '—'}
+                        {agency.accreditationValidUntil ? formatDate(agency.accreditationValidUntil) : '—'}
                         {expired && ' (expired)'}
                       </Td>
                       <Td>

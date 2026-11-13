@@ -9,6 +9,7 @@ import { MaterialLotStatusCard } from '../components/material-lot-status-card';
 import { RoomStatusCard } from '../components/room-status-card';
 import { TrainingSessionCard } from '../components/training-session-card';
 import { MobileShell } from '../mobile-shell';
+import { formatDateInZone } from '@pharmaqms/shared';
 
 // PLT-7 / DOC-5: /s/:code — the scan landing router. Printed controlled-copy codes resolve to
 // the PUBLIC version check first (no login, no PII); every other code requires an authenticated,
@@ -65,7 +66,7 @@ function VersionCheckCard({ check, isAuthenticated }: { check: DocVersionCheckDa
           {isCurrent ? (
             <p className="mt-1 text-sm text-neutral-700">
               v{check.scannedVersion}
-              {check.scannedEffectiveDate ? ` — effective ${check.scannedEffectiveDate.slice(0, 10)}` : ''}
+              {check.scannedEffectiveDate ? ` — effective ${formatDateInZone(check.scannedEffectiveDate, check.timeZone)}` : ''}
             </p>
           ) : (
             <p className="mt-1 text-sm text-neutral-700">

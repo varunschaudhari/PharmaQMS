@@ -1,12 +1,14 @@
 import { HttpStatus, INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
+import { AuditAction } from '@pharmaqms/shared';
 import bcrypt from 'bcryptjs';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
 import request from 'supertest';
 import { AppModule } from '../../../app.module';
 import { AllExceptionsFilter } from '../../../common/filters/all-exceptions.filter';
+import { AuditEvent, AuditEventDocument } from '../../audit/schemas/audit-event.schema';
 import { Role, RoleDocument } from '../schemas/role.schema';
 import { User, UserDocument } from '../schemas/user.schema';
 
@@ -106,5 +108,47 @@ describe('PLT-1 Auth HTTP surface', () => {
 
     expect(response.status).toBe(HttpStatus.BAD_REQUEST);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('PLT-1 (SPEC §5.3/§7.3): POST /auth/unlock resumes an idle-locked session with the correct password and audits who unlocked it', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ tenantId, email: 'qa.head@example.com', password: 'Correct1!', rememberDevice: true });
+    const token = login.body.data.tokens.accessToken as string;
+    const userId = login.body.data.user.userId as string;
+    const auditModel = app.get<Model<AuditEventDocument>>(getModelToken(AuditEvent.name));
+
+    const wrong = await request(app.getHttpServer())
+      .post('/api/v1/auth/unlock')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ credential: 'not-my-password' });
+    expect(wrong.status).toBe(HttpStatus.UNAUTHORIZED);
+    expect(wrong.body.error.code).toBe('AUTH_INVALID_CREDENTIALS');
+
+    const right = await request(app.getHttpServer())
+      .post('/api/v1/auth/unlock')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ credential: 'Correct1!' });
+    expect(right.status).toBe(HttpStatus.OK);
+    expect(right.body.data).toEqual({ unlocked: true });
+
+    // Real audit events (not mocked): the failed attempt, then the attributable unlock.
+    const actions = (await auditModel.find({ tenantId, entityType: 'User', entityId: userId }).sort({ occurredAt: 1, _id: 1 })).map((e) => e.action);
+    expect(actions).toContain(AuditAction.CREDENTIAL_REAUTH_FAILED);
+    expect(actions[actions.length - 1]).toBe(AuditAction.CREDENTIAL_REAUTH_SUCCEEDED);
+  });
+
+  it('PLT-1: POST /auth/unlock requires an authenticated session and a credential', async () => {
+    const anonymous = await request(app.getHttpServer()).post('/api/v1/auth/unlock').send({ credential: 'Correct1!' });
+    expect(anonymous.status).toBe(HttpStatus.UNAUTHORIZED);
+
+    const login = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ tenantId, email: 'qa.head@example.com', password: 'Correct1!' });
+    const missing = await request(app.getHttpServer())
+      .post('/api/v1/auth/unlock')
+      .set('Authorization', `Bearer ${login.body.data.tokens.accessToken as string}`)
+      .send({});
+    expect(missing.status).toBe(HttpStatus.BAD_REQUEST);
   });
 });

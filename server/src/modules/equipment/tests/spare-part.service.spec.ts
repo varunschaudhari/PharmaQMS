@@ -86,21 +86,33 @@ describe('EQP-12 SparePartService', () => {
     const tenantId = id();
     const part = await service.create(tenantId, { partNumber: 'C-1', name: 'Filter', linkedEquipmentIds: [] }, actor);
 
-    const discontinued = await service.transitionStatus(tenantId, part.id, SparePartStatus.DISCONTINUED, actor);
+    const discontinued = await service.transitionStatus(tenantId, part.id, SparePartStatus.DISCONTINUED, actor, 'Supplier stopped making it.');
     expect(discontinued.after.status).toBe(SparePartStatus.DISCONTINUED);
 
-    const reactivated = await service.transitionStatus(tenantId, part.id, SparePartStatus.ACTIVE, actor);
+    const reactivated = await service.transitionStatus(tenantId, part.id, SparePartStatus.ACTIVE, actor, 'Supplier resumed production.');
     expect(reactivated.after.status).toBe(SparePartStatus.ACTIVE);
+  });
+
+  it('EQP-12: an invalid transition (Active -> Active) is rejected and changes nothing', async () => {
+    const tenantId = id();
+    const part = await service.create(tenantId, { partNumber: 'C-2', name: 'Gasket', linkedEquipmentIds: [] }, actor);
+
+    await expect(service.transitionStatus(tenantId, part.id, SparePartStatus.ACTIVE, actor, 'No-op attempt.')).rejects.toThrow(
+      /Invalid spare part status transition/,
+    );
+    expect((await service.get(tenantId, part.id)).status).toBe(SparePartStatus.ACTIVE);
   });
 
   it('EQP-12: updating linkedEquipmentIds re-validates equipment existence', async () => {
     const tenantId = id();
     const part = await service.create(tenantId, { partNumber: 'D-1', name: 'Valve', linkedEquipmentIds: [] }, actor);
 
-    await expect(service.update(tenantId, part.id, { linkedEquipmentIds: [id()] }, actor)).rejects.toThrow(/were not found/);
+    await expect(service.update(tenantId, part.id, { linkedEquipmentIds: [id()], reason: 'Fits a new press.' }, actor)).rejects.toThrow(
+      /were not found/,
+    );
 
     const validEquipmentId = await seedEquipment(tenantId);
-    const { after } = await service.update(tenantId, part.id, { linkedEquipmentIds: [validEquipmentId] }, actor);
+    const { after } = await service.update(tenantId, part.id, { linkedEquipmentIds: [validEquipmentId], reason: 'Fits a new press.' }, actor);
     expect(after.linkedEquipmentIds).toEqual([validEquipmentId]);
   });
 

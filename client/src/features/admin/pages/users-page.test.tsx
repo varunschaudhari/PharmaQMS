@@ -49,7 +49,7 @@ describe('PLT-6-WA UsersPage', () => {
     vi.clearAllMocks();
   });
 
-  it('PLT-6-WA: editing the WhatsApp number (on blur) and toggling opt-in both call updateUser with the audited fields', async () => {
+  it('PLT-6-WA / SPEC §5.1: editing the WhatsApp number (on blur) and toggling opt-in both call updateUser with the audited fields and a mandatory reason', async () => {
     const user = userEvent.setup();
     fetchUsers.mockResolvedValue({ data: [baseUser()], meta: { page: 1, limit: 50, total: 1 } });
     fetchRoles.mockResolvedValue([{ id: 'role-1', name: 'Operator' }]);
@@ -64,12 +64,35 @@ describe('PLT-6-WA UsersPage', () => {
     await user.type(phoneInput, '+919876543210');
     await user.tab(); // blur
 
+    // Nothing is saved until a reason is given.
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.type(screen.getByLabelText(/Reason for change/), 'Operator gave a new number.');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(updateUser).toHaveBeenCalledWith('user-1', { whatsappPhoneNumber: '+919876543210' }),
+      expect(updateUser).toHaveBeenCalledWith('user-1', { whatsappPhoneNumber: '+919876543210', reason: 'Operator gave a new number.' }),
     );
 
     await user.click(screen.getByLabelText('WhatsApp opt-in for Olive Operator'));
-    await waitFor(() => expect(updateUser).toHaveBeenCalledWith('user-1', { whatsappOptIn: true }));
+    await user.type(screen.getByLabelText(/Reason for change/), 'Operator consented.');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(updateUser).toHaveBeenCalledWith('user-1', { whatsappOptIn: true, reason: 'Operator consented.' }));
+  });
+
+  it('PLT-8 / SPEC §5.1: deactivating a user asks for a reason and cancelling changes nothing', async () => {
+    const user = userEvent.setup();
+    fetchUsers.mockResolvedValue({ data: [baseUser()], meta: { page: 1, limit: 50, total: 1 } });
+    fetchRoles.mockResolvedValue([]);
+    fetchDepartments.mockResolvedValue([]);
+
+    renderWithQueryClient();
+
+    await user.click(await screen.findByRole('button', { name: 'Deactivate' }));
+    expect(screen.getByRole('dialog', { name: 'Deactivate Olive Operator' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('PLT-6-WA: an unchanged phone number on blur does not call updateUser', async () => {

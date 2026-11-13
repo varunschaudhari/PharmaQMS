@@ -1,4 +1,11 @@
-import type { TrainingAssignmentData } from '@pharmaqms/shared';
+import {
+  DEFAULT_TENANT_TIMEZONE,
+  formatDateInZone,
+  formatDateTimeInZone,
+  type SignatureData,
+  type TrainingAssignmentData,
+} from '@pharmaqms/shared';
+import { signatureLine } from '../../common/pdf/signature-manifest-html';
 
 // TRN-7: a minimal projection — the PDF only needs title/provider/date, never the certificate
 // file itself (that stays a separate authenticated download, same as EQP-8's protocol/report).
@@ -16,11 +23,23 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function completedCell(assignment: TrainingAssignmentData, signature: SignatureData | undefined, timeZone: string): string {
+  if (!assignment.completedAt) return '—';
+  if (!signature) return formatDateInZone(assignment.completedAt, timeZone);
+  return `<div style="font-size:8pt">${escapeHtml(signatureLine(signature, timeZone))}</div>`;
+}
+
 export function employeeRecordHtml(
   userFullName: string,
   assignments: TrainingAssignmentData[],
   externalRecords: EmployeeRecordExternalTrainingRow[] = [],
+  // Iron Rule 6: every date below is shown in the tenant's timezone.
+  timeZone: string = DEFAULT_TENANT_TIMEZONE,
+  // PLT-3 / SPEC.md §5.2 + TRN-4 "all completed trainings WITH SIGNATURES": the read-and-understood
+  // e-signature (meaning, signer, timestamp) printed against each completed assignment.
+  signatures: SignatureData[] = [],
 ): string {
+  const signatureByAssignment = new Map(signatures.map((signature) => [signature.entityId, signature]));
   const rows = assignments
     .map((a) => {
       // TRN-6: "Retraining required" is derived (an assessment attempt exists, but hasn't passed
@@ -42,8 +61,8 @@ export function employeeRecordHtml(
         <td>${escapeHtml(a.documentTitle)}</td>
         <td>v${escapeHtml(a.versionLabel)}</td>
         <td style="color:${statusColor};font-weight:600">${statusLabel}</td>
-        <td>${a.assignedAt.slice(0, 10)}</td>
-        <td>${a.completedAt ? a.completedAt.slice(0, 10) : '—'}</td>
+        <td>${formatDateInZone(a.assignedAt, timeZone)}</td>
+        <td>${completedCell(a, signatureByAssignment.get(a.id), timeZone)}</td>
         <td>${assessmentCell}</td>
       </tr>`;
     })
@@ -54,7 +73,7 @@ export function employeeRecordHtml(
       (r) => `<tr>
         <td>${escapeHtml(r.title)}</td>
         <td>${escapeHtml(r.trainingProvider)}</td>
-        <td>${r.trainingDate.slice(0, 10)}</td>
+        <td>${formatDateInZone(r.trainingDate, timeZone)}</td>
       </tr>`,
     )
     .join('');
@@ -70,9 +89,9 @@ export function employeeRecordHtml(
       @page { size: A4; margin: 18mm 0 12mm 0; }
     </style></head><body>
       <h1>Training Record — ${escapeHtml(userFullName)}</h1>
-      <p class="meta">Generated ${new Date().toISOString().slice(0, 10)} — TRN-4 per-employee training record (SPEC.md §7.2)</p>
+      <p class="meta">Generated ${formatDateTimeInZone(new Date(), timeZone)} (${escapeHtml(timeZone)}) — TRN-4 per-employee training record (SPEC.md §7.2)</p>
       <table>
-        <thead><tr><th>Document</th><th>Title</th><th>Version</th><th>Status</th><th>Assigned</th><th>Completed</th><th>Assessment</th></tr></thead>
+        <thead><tr><th>Document</th><th>Title</th><th>Version</th><th>Status</th><th>Assigned</th><th>Completed / e-signature</th><th>Assessment</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="7">No training assigned.</td></tr>'}</tbody>
       </table>
 

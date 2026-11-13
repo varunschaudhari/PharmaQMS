@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { CalibrationStatus, NotificationEvent, deriveRoomCleaningStatus } from '@pharmaqms/shared';
+import { CalibrationStatus, NotificationEvent, deriveRoomCleaningStatus, formatDateInZone } from '@pharmaqms/shared';
 import { Model } from 'mongoose';
 import type {
   DueDateFinding,
@@ -60,6 +60,7 @@ export class RoomCleaningScanner implements DueDateScanner {
       // The more urgent of the two due dates drives the dedupe key/body — whichever is earlier.
       const earliestDueDate = schedule.nextRoutineDueDate <= schedule.nextFullDueDate ? nextRoutineDueDate : nextFullDueDate;
       const dueDateKey = earliestDueDate.slice(0, 10);
+      const shownDate = formatDateInZone(earliestDueDate, context.timeZone); // Iron Rule 6
       const overdue = status === CalibrationStatus.OVERDUE;
       const event = overdue ? NotificationEvent.OVERDUE : NotificationEvent.DUE_SOON;
 
@@ -69,7 +70,7 @@ export class RoomCleaningScanner implements DueDateScanner {
         entityType: ROOM_ENTITY_TYPE,
         entityId: room._id.toString(),
         title: `Room cleaning ${overdue ? 'overdue' : 'due soon'}: ${room.roomCode}`,
-        body: `${room.roomCode} — ${room.name} cleaning is ${overdue ? 'overdue' : 'due soon'} (due ${dueDateKey}).`,
+        body: `${room.roomCode} — ${room.name} cleaning is ${overdue ? 'overdue' : 'due soon'} (due ${shownDate}).`,
         dedupeKey: `room-cleaning:${room._id.toString()}:${dueDateKey}:${event}`,
       });
     }

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { NotificationEvent } from '@pharmaqms/shared';
+import { NotificationEvent, formatDateInZone } from '@pharmaqms/shared';
 import { Model } from 'mongoose';
 import type {
   DueDateFinding,
@@ -55,6 +55,7 @@ export class EquipmentQualificationScanner implements DueDateScanner {
       if (!headUserId) continue;
 
       const dueDateKey = entry.nextRequalificationDueDate.slice(0, 10);
+      const shownDate = formatDateInZone(entry.nextRequalificationDueDate, context.timeZone); // Iron Rule 6
       const event = isOverdue ? NotificationEvent.OVERDUE : NotificationEvent.DUE_SOON;
       findings.push({
         userId: headUserId,
@@ -62,7 +63,7 @@ export class EquipmentQualificationScanner implements DueDateScanner {
         entityType: EQUIPMENT_ENTITY_TYPE,
         entityId: equipment._id.toString(),
         title: `Requalification ${isOverdue ? 'overdue' : 'due soon'}: ${equipment.equipmentCode}`,
-        body: `${equipment.equipmentCode} — ${equipment.name} requalification is ${isOverdue ? 'overdue' : 'due soon'} (due ${dueDateKey}).`,
+        body: `${equipment.equipmentCode} — ${equipment.name} requalification is ${isOverdue ? 'overdue' : 'due soon'} (due ${shownDate}).`,
         dedupeKey: `equipment-requalification:${equipment._id.toString()}:${dueDateKey}:${event}`,
       });
     }

@@ -4,6 +4,7 @@ import type {
   CalibrationCertificateRegistryEntryData,
   CalibrationDueByAgencyEntryData,
   CreateCalibrationAgencyRequest,
+  TransitionCalibrationAgencyStatusRequest,
   UpdateCalibrationAgencyRequest,
 } from '@pharmaqms/shared';
 import { apiClient } from './api-client';
@@ -28,8 +29,10 @@ export async function updateCalibrationAgency(id: string, payload: UpdateCalibra
   return response.data.data;
 }
 
-export async function transitionCalibrationAgencyStatus(id: string, status: CalibrationAgencyStatus): Promise<CalibrationAgencyData> {
-  const response = await apiClient.post(`/equipment/calibration-agencies/${id}/status`, { status });
+// SPEC.md §5.1: a status change on a live record carries a mandatory reason.
+export async function transitionCalibrationAgencyStatus(id: string, status: CalibrationAgencyStatus, reason: string): Promise<CalibrationAgencyData> {
+  const payload: TransitionCalibrationAgencyStatusRequest = { status, reason };
+  const response = await apiClient.post(`/equipment/calibration-agencies/${id}/status`, payload);
   return response.data.data;
 }
 

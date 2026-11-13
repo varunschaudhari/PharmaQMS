@@ -10,6 +10,7 @@ import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchTrainingSessionList } from '../../../lib/training-api';
+import { formatDateTime } from '../../../lib/tenant-time';
 
 // TRN-8: trainer-led session register (SPEC.md §7.2).
 export function TrainingSessionsListPage() {
@@ -28,7 +29,7 @@ export function TrainingSessionsListPage() {
         title="Trainer-led sessions"
         actions={
           <>
-            <ExportAuditButton entityType="TrainingSession" label="Export audit history (CSV)" />
+            <ExportAuditButton entityType="TrainingSession" label="Export audit history" />
             <ButtonLink to="/training/sessions/new" variant="primary">
               New session
             </ButtonLink>
@@ -70,7 +71,7 @@ export function TrainingSessionsListPage() {
                     </Td>
                     <Td>{session.title}</Td>
                     <Td>{session.trainerName}</Td>
-                    <Td>{session.scheduledAt.slice(0, 16).replace('T', ' ')}</Td>
+                    <Td>{formatDateTime(session.scheduledAt)}</Td>
                     <Td>{session.location ?? '—'}</Td>
                     <Td>{session.attendeeCount}</Td>
                   </Tr>

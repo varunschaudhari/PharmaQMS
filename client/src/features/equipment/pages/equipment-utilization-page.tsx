@@ -6,6 +6,7 @@ import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchAllEquipmentUtilization } from '../../../lib/equipment-api';
+import { formatDateTime } from '../../../lib/tenant-time';
 
 function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60);
@@ -51,7 +52,7 @@ export function EquipmentUtilizationPage() {
                     <Td>{row.sessionCountAllTime}</Td>
                     <Td>{formatMinutes(row.totalUsageMinutesLast30Days)}</Td>
                     <Td>{row.sessionCountLast30Days}</Td>
-                    <Td>{row.lastUsedAt ? row.lastUsedAt.slice(0, 16).replace('T', ' ') : '—'}</Td>
+                    <Td>{row.lastUsedAt ? formatDateTime(row.lastUsedAt) : '—'}</Td>
                   </Tr>
                 ))}
           </tbody>

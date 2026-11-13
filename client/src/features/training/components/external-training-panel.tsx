@@ -8,6 +8,7 @@ import {
   recordExternalTraining,
 } from '../../../lib/training-api';
 import { useAuth } from '../../auth/context/auth-context';
+import { formatDate } from '../../../lib/tenant-time';
 
 const EDIT_PERMISSION = 'training:edit';
 
@@ -85,7 +86,7 @@ export function ExternalTrainingPanel({ userId }: { userId: string }) {
           {records.map((record) => (
             <li key={record.id} className="rounded border border-neutral-200 p-2">
               <p>
-                <span className="font-medium">{record.title}</span> — {record.trainingProvider} — {record.trainingDate.slice(0, 10)}
+                <span className="font-medium">{record.title}</span> — {record.trainingProvider} — {formatDate(record.trainingDate)}
               </p>
               {record.notes && <p className="text-xs text-neutral-500">{record.notes}</p>}
               <button

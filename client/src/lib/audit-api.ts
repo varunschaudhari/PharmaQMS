@@ -27,15 +27,18 @@ function downloadCsvBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+// PLT-2 (SPEC.md §5.1): audit trail "exportable (PDF/CSV) for inspections".
+export type AuditExportFormat = 'csv' | 'pdf';
+
 // PLT-2: per-record audit-trail export — same blob-fetch pattern as downloadEquipmentLabel
-// (the CSV is JWT-authenticated, so a plain <a href> can't carry the bearer token).
-export async function downloadAuditRecordExport(entityType: string, entityId: string): Promise<void> {
-  const response = await apiClient.get(`/audit/${entityType}/${entityId}/history/export`, { responseType: 'blob' });
-  downloadCsvBlob(response.data as Blob, `${entityType}-${entityId}-history.csv`);
+// (the export is JWT-authenticated, so a plain <a href> can't carry the bearer token).
+export async function downloadAuditRecordExport(entityType: string, entityId: string, format: AuditExportFormat = 'csv'): Promise<void> {
+  const response = await apiClient.get(`/audit/${entityType}/${entityId}/history/export`, { params: { format }, responseType: 'blob' });
+  downloadCsvBlob(response.data as Blob, `${entityType}-${entityId}-history.${format}`);
 }
 
 // PLT-2: per-module audit-trail export (every event ever recorded for an entityType, tenant-wide).
-export async function downloadAuditModuleExport(entityType: string): Promise<void> {
-  const response = await apiClient.get(`/audit/${entityType}/export`, { responseType: 'blob' });
-  downloadCsvBlob(response.data as Blob, `${entityType}-history.csv`);
+export async function downloadAuditModuleExport(entityType: string, format: AuditExportFormat = 'csv'): Promise<void> {
+  const response = await apiClient.get(`/audit/${entityType}/export`, { params: { format }, responseType: 'blob' });
+  downloadCsvBlob(response.data as Blob, `${entityType}-history.${format}`);
 }

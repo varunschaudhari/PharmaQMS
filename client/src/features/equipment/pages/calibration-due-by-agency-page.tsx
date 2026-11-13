@@ -10,6 +10,7 @@ import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { downloadCalibrationDueByAgencyCsv, downloadCalibrationDueByAgencyPdf, fetchCalibrationDueByAgency } from '../../../lib/calibration-agency-api';
 import { formatDueRelative } from '../../../lib/relative-time';
 import { CALIBRATION_STATUS_TONE, toneFor } from '../../../lib/status-tone';
+import { formatDate } from '../../../lib/tenant-time';
 
 // EQP-11 (c): agency-wise due list — "this is what QA sends the agency each month," grouped by
 // agency, exportable to CSV.
@@ -70,7 +71,7 @@ export function CalibrationDueByAgencyPage() {
                         <StatusBadge {...toneFor(CALIBRATION_STATUS_TONE, entry.calibrationStatus)} />
                       </Td>
                       <Td>
-                        {entry.nextDueDate.slice(0, 10)} <span className="text-neutral-400">({formatDueRelative(entry.nextDueDate)})</span>
+                        {formatDate(entry.nextDueDate)} <span className="text-neutral-400">({formatDueRelative(entry.nextDueDate)})</span>
                         {entry.accreditationExpired && <span className="ml-2 text-xs font-semibold text-danger-600">(accreditation expired)</span>}
                       </Td>
                     </Tr>

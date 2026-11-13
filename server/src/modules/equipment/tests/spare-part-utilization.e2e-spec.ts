@@ -139,14 +139,14 @@ describe('EQP-12 Spare Parts + Utilization HTTP surface', () => {
     const discontinue = await request(server())
       .post(`/api/v1/equipment/spare-parts/${sparePartId}/status`)
       .set('Authorization', `Bearer ${engineerToken}`)
-      .send({ status: 'discontinued' });
+      .send({ status: 'discontinued', reason: 'Supplier stopped making it.' });
     expect(discontinue.status).toBe(HttpStatus.CREATED);
     expect(discontinue.body.data.status).toBe('discontinued');
 
     const reactivate = await request(server())
       .post(`/api/v1/equipment/spare-parts/${sparePartId}/status`)
       .set('Authorization', `Bearer ${engineerToken}`)
-      .send({ status: 'active' });
+      .send({ status: 'active', reason: 'Supplier resumed production.' });
     expect(reactivate.status).toBe(HttpStatus.CREATED);
     expect(reactivate.body.data.status).toBe('active');
   });

@@ -58,7 +58,8 @@ export class UserAdminController {
     const { before, after } = await this.userAdminService.updateUser(tenantId, id, dto);
     return {
       data: after,
-      audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown> },
+      // SPEC.md §5.1: the mandatory reason travels into the audit event.
+      audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown>, reason: dto.reason },
     };
   }
 }

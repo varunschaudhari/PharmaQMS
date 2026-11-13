@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { extractErrorMessage } from '../../lib/api-error';
 import { fetchTrainingSessionScanView, markTrainingSessionAttendance } from '../../lib/training-api';
+import { formatDateTime } from '../../lib/tenant-time';
 
 // TRN-8: the scan-to-attendance view (SPEC.md §7.2) — "attendee scans session QR to mark
 // presence." Needs only authentication, same EQP-6/QRX-1/QRX-2 precedent (the scan itself is the
@@ -34,7 +35,7 @@ export function TrainingSessionCard({ sessionId }: { sessionId: string }) {
           Trainer: {card.trainerName}
           {card.location ? ` — ${card.location}` : ''}
         </p>
-        <p className="text-sm text-neutral-600">{card.scheduledAt.slice(0, 16).replace('T', ' ')}</p>
+        <p className="text-sm text-neutral-600">{formatDateTime(card.scheduledAt)}</p>
         <p className="mt-2 text-sm">
           <span className="font-medium">{card.attendeeCount}</span> attendee{card.attendeeCount === 1 ? '' : 's'} checked in
         </p>

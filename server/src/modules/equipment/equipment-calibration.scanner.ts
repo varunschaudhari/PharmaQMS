@@ -5,6 +5,7 @@ import {
   NotificationEvent,
   calibrationDueWhatsAppParams,
   deriveCalibrationStatus,
+  formatDateInZone,
 } from '@pharmaqms/shared';
 import { Model } from 'mongoose';
 import type {
@@ -60,6 +61,7 @@ export class EquipmentCalibrationScanner implements DueDateScanner {
       }
 
       const dueDateKey = schedule.nextDueDate.toISOString().slice(0, 10);
+      const shownDate = formatDateInZone(schedule.nextDueDate, context.timeZone); // Iron Rule 6
       const overdue = status === CalibrationStatus.OVERDUE;
       const event = overdue ? NotificationEvent.OVERDUE : NotificationEvent.DUE_SOON;
       findings.push({
@@ -68,9 +70,9 @@ export class EquipmentCalibrationScanner implements DueDateScanner {
         entityType: EQUIPMENT_ENTITY_TYPE,
         entityId: equipment._id.toString(),
         title: `Calibration ${overdue ? 'overdue' : 'due soon'}: ${equipment.equipmentCode}`,
-        body: `${equipment.equipmentCode} — ${equipment.name} calibration is ${overdue ? 'overdue' : 'due soon'} (due ${dueDateKey}).`,
+        body: `${equipment.equipmentCode} — ${equipment.name} calibration is ${overdue ? 'overdue' : 'due soon'} (due ${shownDate}).`,
         dedupeKey: `equipment-calibration:${equipment._id.toString()}:${dueDateKey}:${event}`,
-        whatsapp: calibrationDueWhatsAppParams(equipment.equipmentCode, equipment.name, dueDateKey, overdue),
+        whatsapp: calibrationDueWhatsAppParams(equipment.equipmentCode, equipment.name, shownDate, overdue),
       });
     }
     return findings;

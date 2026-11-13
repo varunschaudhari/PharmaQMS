@@ -7,6 +7,7 @@ import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchOverdueTraining } from '../../../lib/training-api';
 import { formatDueRelative } from '../../../lib/relative-time';
+import { formatDate } from '../../../lib/tenant-time';
 
 // TRN-5: overdue tracking — QA dashboard widget.
 export function TrainingOverduePage() {
@@ -44,7 +45,7 @@ export function TrainingOverduePage() {
                     </Td>
                     <Td>{assignment.versionLabel}</Td>
                     <Td className="font-semibold text-danger-600">
-                      {assignment.dueDate?.slice(0, 10)}
+                      {formatDate(assignment.dueDate)}
                       {assignment.dueDate && <span className="font-normal text-neutral-400"> ({formatDueRelative(assignment.dueDate)})</span>}
                     </Td>
                   </Tr>

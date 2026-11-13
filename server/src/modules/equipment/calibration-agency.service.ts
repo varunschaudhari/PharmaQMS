@@ -25,6 +25,8 @@ import { CalibrationAgency, CalibrationAgencyDocument } from './schemas/calibrat
 import { CalibrationRecord, CalibrationRecordDocument } from './schemas/calibration-record.schema';
 import { CalibrationSchedule, CalibrationScheduleDocument } from './schemas/calibration-schedule.schema';
 import { Equipment, EquipmentDocument } from './schemas/equipment.schema';
+import { Tenant, TenantDocument } from '../../platform/tenant/schemas/tenant.schema';
+import { resolveTenantTimezone } from '../../platform/tenant/tenant-settings.util';
 
 export interface CalibrationAgencyActor {
   userId: string;
@@ -58,6 +60,8 @@ export class CalibrationAgencyService {
     private readonly auditService: AuditService,
     @Inject(FILE_STORAGE) private readonly fileStorage: FileStorage,
     private readonly pdfRenderService: PdfRenderService,
+    // Iron Rule 6: the due-list PDF's dates are rendered in the tenant's timezone.
+    @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
   ) {}
 
   async create(tenantId: string, dto: CreateCalibrationAgencyRequest, actor: CalibrationAgencyActor): Promise<CalibrationAgencyData> {
@@ -126,6 +130,8 @@ export class CalibrationAgencyService {
         accreditationNumber: agency.accreditationNumber,
         accreditationValidUntil: agency.accreditationValidUntil,
       },
+      // SPEC.md §5.1: mandatory reason for a change to a live record.
+      reason: dto.reason,
     });
 
     return { before, after: toAgencyData(agency) };
@@ -138,6 +144,8 @@ export class CalibrationAgencyService {
     agencyId: string,
     toStatus: CalibrationAgencyStatus,
     actor: CalibrationAgencyActor,
+    // SPEC.md §5.1: mandatory reason for a status change.
+    reason: string,
   ): Promise<{ before: Record<string, unknown>; after: CalibrationAgencyData }> {
     const agency = await this.findOrThrow(tenantId, agencyId);
     const fromStatus = agency.status;
@@ -163,6 +171,7 @@ export class CalibrationAgencyService {
       action: AuditAction.STATUS_CHANGE,
       before: { status: fromStatus },
       after: { status: toStatus },
+      reason,
     });
 
     return { before: { status: fromStatus }, after: toAgencyData(agency) };
@@ -344,8 +353,8 @@ export class CalibrationAgencyService {
   // EQP-11 (c): PDF export of the agency-wise due list — same puppeteer seam as EQP-10/TRN-4,
   // grouped by agency, alongside the CSV export above (the session brief called for both).
   async generateDueByAgencyPdf(tenantId: string): Promise<Buffer> {
-    const entries = await this.listDueByAgency(tenantId);
-    const html = calibrationDueByAgencyHtml(entries);
+    const [entries, tenant] = await Promise.all([this.listDueByAgency(tenantId), this.tenantModel.findById(tenantId)]);
+    const html = calibrationDueByAgencyHtml(entries, resolveTenantTimezone(tenant));
     return this.pdfRenderService.render(html, { preferCSSPageSize: true, ...REPORT_LETTERHEAD_PDF_OPTIONS });
   }
 

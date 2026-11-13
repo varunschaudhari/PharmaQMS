@@ -119,6 +119,35 @@ describe('EQP-1 EQP-2 EQP-3 Equipment HTTP surface', () => {
     expect(card.body.data.availableActions).toEqual(['log_usage', 'log_cleaning', 'report_breakdown']);
   });
 
+  it('EQP-1 / SPEC §5.1: edits and status changes without a reason are rejected; the reason is recorded on the audit event', async () => {
+    const noReason = await request(server())
+      .patch(`/api/v1/equipment/${equipmentId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ location: 'Granulation Suite 3' });
+    expect(noReason.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(noReason.body.error.code).toBe('VALIDATION_ERROR');
+
+    const blankReason = await request(server())
+      .patch(`/api/v1/equipment/${equipmentId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ location: 'Granulation Suite 3', reason: '   ' });
+    expect(blankReason.status).toBe(HttpStatus.BAD_REQUEST);
+
+    const statusNoReason = await request(server())
+      .post(`/api/v1/equipment/${equipmentId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'under_maintenance' });
+    expect(statusNoReason.status).toBe(HttpStatus.BAD_REQUEST);
+
+    const withReason = await request(server())
+      .patch(`/api/v1/equipment/${equipmentId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ location: 'Granulation Suite 3', reason: 'Machine relocated during line re-layout.' });
+    expect(withReason.status).toBe(HttpStatus.OK);
+    const updateEvents = await auditEventModel.find({ tenantId, entityType: 'Equipment', action: AuditAction.UPDATE });
+    expect(updateEvents[updateEvents.length - 1].reason).toBe('Machine relocated during line re-layout.');
+  });
+
   it('EQP-1: a status transition follows the map and is audited; an invalid one is rejected', async () => {
     const valid = await request(server())
       .post(`/api/v1/equipment/${equipmentId}/status`)
@@ -134,11 +163,11 @@ describe('EQP-1 EQP-2 EQP-3 Equipment HTTP surface', () => {
     await request(server())
       .post(`/api/v1/equipment/${equipmentId}/status`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ status: 'retired' });
+      .send({ status: 'retired', reason: 'Decommissioned.' });
     const invalid = await request(server())
       .post(`/api/v1/equipment/${equipmentId}/status`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ status: 'active' });
+      .send({ status: 'active', reason: 'Attempt to reactivate.' });
     expect(invalid.status).toBe(HttpStatus.BAD_REQUEST);
   });
 

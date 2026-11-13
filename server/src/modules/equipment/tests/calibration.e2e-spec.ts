@@ -173,7 +173,7 @@ describe('EQP-4 EQP-5 Calibration HTTP surface', () => {
     const manual = await request(server())
       .post(`/api/v1/equipment/${equipmentId}/status`)
       .set('Authorization', `Bearer ${engineerToken}`)
-      .send({ status: 'active' });
+      .send({ status: 'active', reason: 'Attempted manual release.' });
     expect(manual.status).toBe(HttpStatus.BAD_REQUEST);
 
     const signingToken = await challenge(qaToken);

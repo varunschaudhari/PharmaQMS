@@ -155,11 +155,11 @@ describe('EQP-11 Calibration Agency HTTP surface', () => {
   });
 
   it('EQP-11: a status transition follows the map and is reversible', async () => {
-    const suspended = await request(server()).post(`/api/v1/equipment/calibration-agencies/${agencyId}/status`).set('Authorization', `Bearer ${engineerToken}`).send({ status: 'suspended' });
+    const suspended = await request(server()).post(`/api/v1/equipment/calibration-agencies/${agencyId}/status`).set('Authorization', `Bearer ${engineerToken}`).send({ status: 'suspended', reason: 'Accreditation under review.' });
     expect(suspended.status).toBe(HttpStatus.CREATED);
     expect(suspended.body.data.status).toBe('suspended');
 
-    const reactivated = await request(server()).post(`/api/v1/equipment/calibration-agencies/${agencyId}/status`).set('Authorization', `Bearer ${engineerToken}`).send({ status: 'active' });
+    const reactivated = await request(server()).post(`/api/v1/equipment/calibration-agencies/${agencyId}/status`).set('Authorization', `Bearer ${engineerToken}`).send({ status: 'active', reason: 'Accreditation renewed.' });
     expect(reactivated.status).toBe(HttpStatus.CREATED);
     expect(reactivated.body.data.status).toBe('active');
   });

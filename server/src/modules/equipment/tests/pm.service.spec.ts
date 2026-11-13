@@ -30,6 +30,7 @@ import { PmPlan, PmPlanDocument, PmPlanSchema } from '../schemas/pm-plan.schema'
 import { PmService } from '../pm.service';
 import { PmTask, PmTaskDocument, PmTaskSchema } from '../schemas/pm-task.schema';
 import { QualificationRecord, QualificationRecordSchema } from '../schemas/qualification-record.schema';
+import { ReauthenticationModule } from '../../../platform/auth/reauthentication.module';
 
 describe('EQP-9 PmService', () => {
   let mongod: MongoMemoryServer;
@@ -49,6 +50,7 @@ describe('EQP-9 PmService', () => {
         ConfigModule.forRoot({ isGlobal: true, load: [qrConfig, esignConfig] }),
         JwtModule.register({}),
         MongooseModule.forRoot(mongod.getUri()),
+        ReauthenticationModule,
         MongooseModule.forFeature([
           { name: Equipment.name, schema: EquipmentSchema },
           { name: Department.name, schema: DepartmentSchema },

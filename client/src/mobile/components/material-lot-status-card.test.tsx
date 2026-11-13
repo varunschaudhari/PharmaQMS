@@ -78,7 +78,7 @@ describe('QRX-2 MaterialLotStatusCard', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Move to Under Test' })).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Move to Under Test' }));
 
-    await user.type(screen.getByPlaceholderText('Disposition note (optional)'), 'Sent to QC for testing.');
+    await user.type(screen.getByLabelText('Reason for this disposition'), 'Sent to QC for testing.');
     await user.click(screen.getByRole('button', { name: 'Continue to sign' }));
 
     expect(screen.getByText('QA Disposition')).toBeInTheDocument();

@@ -25,6 +25,7 @@ import { MATERIAL_LOT_NUMBERING_TYPE } from '../material-lot-entity-types';
 import { MaterialLotService } from '../material-lot.service';
 import { MaterialLot, MaterialLotSchema } from '../schemas/material-lot.schema';
 import type { Model } from 'mongoose';
+import { ReauthenticationModule } from '../../../platform/auth/reauthentication.module';
 
 describe('QRX-2 MaterialLotService', () => {
   let mongod: MongoMemoryServer;
@@ -41,6 +42,7 @@ describe('QRX-2 MaterialLotService', () => {
         ConfigModule.forRoot({ isGlobal: true, load: [qrConfig, esignConfig] }),
         JwtModule.register({}),
         MongooseModule.forRoot(mongod.getUri()),
+        ReauthenticationModule,
         MongooseModule.forFeature([
           { name: MaterialLot.name, schema: MaterialLotSchema },
           { name: User.name, schema: UserSchema },

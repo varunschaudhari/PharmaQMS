@@ -18,7 +18,9 @@ export interface AuthConfig {
   passwordPolicy: PasswordPolicy;
 }
 
-export const authConfig = registerAs<AuthConfig>('auth', () => ({
+// Exported on its own so code that may run without ConfigModule (e.g. ReauthenticationService in
+// unit specs) falls back to exactly these env-derived values, never to a second set of defaults.
+export const loadAuthConfig = (): AuthConfig => ({
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET ?? 'dev-access-secret-change-me',
     accessTtl: process.env.JWT_ACCESS_TTL ?? '15m',
@@ -39,4 +41,6 @@ export const authConfig = registerAs<AuthConfig>('auth', () => ({
     // 0 = never expires. Tenant-level override arrives with PLT-8 (tenant/user admin).
     expiryDays: Number(process.env.AUTH_PASSWORD_EXPIRY_DAYS ?? 90),
   },
-}));
+});
+
+export const authConfig = registerAs<AuthConfig>('auth', loadAuthConfig);

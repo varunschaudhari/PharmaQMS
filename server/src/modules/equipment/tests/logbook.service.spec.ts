@@ -40,6 +40,7 @@ import { MaintenanceTask, MaintenanceTaskSchema } from '../schemas/maintenance-t
 import { MaintenanceService } from '../maintenance.service';
 import { PmPlan, PmPlanSchema } from '../schemas/pm-plan.schema';
 import { QualificationRecord, QualificationRecordSchema } from '../schemas/qualification-record.schema';
+import { ReauthenticationModule } from '../../../platform/auth/reauthentication.module';
 
 class MemoryFileStorage implements FileStorage {
   private readonly files = new Map<string, StoredFile>();
@@ -72,6 +73,7 @@ describe('EQP-6 EQP-7 LogbookService', () => {
         ConfigModule.forRoot({ isGlobal: true, load: [qrConfig, esignConfig] }),
         JwtModule.register({}),
         MongooseModule.forRoot(mongod.getUri()),
+        ReauthenticationModule,
         MongooseModule.forFeature([
           { name: Equipment.name, schema: EquipmentSchema },
           { name: Department.name, schema: DepartmentSchema },

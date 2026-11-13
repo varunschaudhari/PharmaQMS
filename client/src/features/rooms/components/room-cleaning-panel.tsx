@@ -11,6 +11,7 @@ import {
   fetchRoomCleaningSchedule,
   upsertRoomCleaningSchedule,
 } from '../../../lib/room-api';
+import { formatDate, formatDateTime } from '../../../lib/tenant-time';
 
 const FREQUENCY_LABELS: Record<string, string> = {
   per_shift: 'Per shift',
@@ -82,8 +83,8 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
         {schedule ? (
           <p className="mt-1 text-sm text-neutral-700">
             Routine: {FREQUENCY_LABELS[schedule.routineFrequency] ?? schedule.routineFrequency} (next due{' '}
-            {schedule.nextRoutineDueDate.slice(0, 10)}). Full clean every {schedule.fullCleaningIntervalDays} day(s) (next due{' '}
-            {schedule.nextFullDueDate.slice(0, 10)}).
+            {formatDate(schedule.nextRoutineDueDate)}). Full clean every {schedule.fullCleaningIntervalDays} day(s) (next due{' '}
+            {formatDate(schedule.nextFullDueDate)}).
           </p>
         ) : (
           <p className="mt-1 text-sm text-neutral-500">No cleaning schedule configured yet.</p>
@@ -113,7 +114,7 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
               name="nextRoutineDueDate"
               type="date"
               required
-              defaultValue={schedule?.nextRoutineDueDate.slice(0, 10)}
+              defaultValue={formatDate(schedule?.nextRoutineDueDate, '')}
               className="w-full rounded border border-neutral-300 px-2 py-1"
             />
           </div>
@@ -126,7 +127,7 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
               name="nextFullDueDate"
               type="date"
               required
-              defaultValue={schedule?.nextFullDueDate.slice(0, 10)}
+              defaultValue={formatDate(schedule?.nextFullDueDate, '')}
               className="w-full rounded border border-neutral-300 px-2 py-1"
             />
           </div>
@@ -149,7 +150,7 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
                     {entry.entryType === 'amendment' ? 'Correction' : entry.cleaningType === 'full' ? 'Full clean' : 'Routine clean'}
                   </span>
                   {' — '}
-                  {entry.performedByUserFullName} ({entry.occurredAt.slice(0, 16).replace('T', ' ')})
+                  {entry.performedByUserFullName} ({formatDateTime(entry.occurredAt)})
                 </p>
                 {entry.remarks && <p className="text-xs text-neutral-500">{entry.remarks}</p>}
                 {entry.amendsEntryId && <p className="text-xs text-neutral-400">Corrects entry {entry.amendsEntryId}</p>}

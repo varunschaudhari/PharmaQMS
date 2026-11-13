@@ -5,6 +5,7 @@ import { Textarea } from '../../../components/ui/form-controls';
 import { Modal } from '../../../components/ui/modal';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { createLogbookAmendment, fetchLogbook, openLogbookPhoto } from '../../../lib/equipment-api';
+import { formatDateTime } from '../../../lib/tenant-time';
 
 const ENTRY_TYPE_LABELS: Record<string, string> = {
   usage_start: 'Usage started',
@@ -51,7 +52,7 @@ export function LogbookPanel({ equipmentId }: { equipmentId: string }) {
               <p className={entry.entryType === 'amendment' ? 'italic text-neutral-700' : 'text-neutral-800'}>
                 <span className="font-medium">{ENTRY_TYPE_LABELS[entry.entryType] ?? entry.entryType}</span>
                 {' — '}
-                {entry.performedByUserFullName} ({entry.occurredAt.slice(0, 16).replace('T', ' ')})
+                {entry.performedByUserFullName} ({formatDateTime(entry.occurredAt)})
               </p>
               {entry.productBatchRef && <p className="text-xs text-neutral-500">Batch/product: {entry.productBatchRef}</p>}
               {entry.cleaningType && <p className="text-xs text-neutral-500">Type: {entry.cleaningType}</p>}

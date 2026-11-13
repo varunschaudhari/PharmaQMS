@@ -71,4 +71,10 @@ export enum AuditAction {
   // check-in (so the session's own HistoryTab doubles as its attendance audit trail).
   TRAINING_SESSION_CREATED = 'training_session_created',
   TRAINING_SESSION_ATTENDANCE_MARKED = 'training_session_attendance_marked',
+  // PLT-1 / PLT-3 (SPEC.md §5.3): re-authentication of an already signed-in user — the e-signature
+  // credential challenge and the idle-lock unlock. Failures count toward the same lockout as login
+  // (and a lock-triggering failure is recorded as ACCOUNT_LOCKED instead), so a held session can't
+  // be used to guess the password without limit.
+  CREDENTIAL_REAUTH_FAILED = 'credential_reauth_failed',
+  CREDENTIAL_REAUTH_SUCCEEDED = 'credential_reauth_succeeded',
 }

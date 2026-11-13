@@ -52,7 +52,8 @@ export class EquipmentController {
     @Body(new ZodValidationPipe(updateEquipmentRequestSchema)) dto: UpdateEquipmentRequest,
   ) {
     const { before, after } = await this.equipmentService.update(tenantId, id, dto);
-    return { data: after, audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown> } };
+    // SPEC.md §5.1: the mandatory reason travels into the audit event.
+    return { data: after, audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown>, reason: dto.reason } };
   }
 
   @RequirePermission(PermissionModule.EQUIPMENT, PermissionAction.EDIT)
@@ -66,7 +67,7 @@ export class EquipmentController {
     const { before, after } = await this.equipmentService.transitionStatus(tenantId, id, dto.status);
     return {
       data: after,
-      audit: { entityId: after.id, before, after: { status: after.status }, reason: dto.reason ?? null },
+      audit: { entityId: after.id, before, after: { status: after.status }, reason: dto.reason },
     };
   }
 

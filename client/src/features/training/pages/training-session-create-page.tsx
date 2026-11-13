@@ -6,6 +6,7 @@ import { Input } from '../../../components/ui/form-controls';
 import { FormField } from '../../../components/ui/form-field';
 import { PageHeader } from '../../../components/ui/page-header';
 import { extractErrorMessage } from '../../../lib/api-error';
+import { plantLocalInputToUtcIso } from '../../../lib/tenant-time';
 import { createTrainingSession } from '../../../lib/training-api';
 
 // TRN-8: schedule a new trainer-led session — gets a PLT-5 code and a QR code immediately, ready
@@ -24,7 +25,8 @@ export function TrainingSessionCreatePage() {
       createTrainingSession({
         title,
         trainerName,
-        scheduledAt: new Date(scheduledAt).toISOString(),
+        // Iron Rule 6: the typed time is plant-local (tenant timezone), not the browser's zone.
+        scheduledAt: plantLocalInputToUtcIso(scheduledAt),
         location: location || undefined,
       }),
     onSuccess: (session) => navigate(`/training/sessions/${session.id}`),
@@ -48,7 +50,7 @@ export function TrainingSessionCreatePage() {
           <Input id="session-trainer" required value={trainerName} onChange={(event) => setTrainerName(event.target.value)} />
         </FormField>
 
-        <FormField label="Scheduled date & time" htmlFor="session-scheduled-at" required>
+        <FormField label="Scheduled date & time (plant time)" htmlFor="session-scheduled-at" required>
           <Input id="session-scheduled-at" type="datetime-local" required value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} />
         </FormField>
 

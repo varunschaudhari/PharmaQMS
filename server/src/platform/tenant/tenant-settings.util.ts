@@ -1,8 +1,10 @@
 import {
+  DEFAULT_TENANT_TIMEZONE,
   DEFAULT_WHATSAPP_TEMPLATE_NAMES,
   NotificationChannel,
   NotificationEmailMode,
   type CredentialType,
+  type SessionPolicyClaims,
   type WhatsAppTemplateKey,
 } from '@pharmaqms/shared';
 import type { TenantDocument } from './schemas/tenant.schema';
@@ -28,6 +30,20 @@ export function resolveJwtTtlSettings(
     accessTtl: `${tenant.settings.accessTokenTtlMinutes}m`,
     refreshTtlDefault: `${tenant.settings.refreshTokenTtlHoursDefault}h`,
     refreshTtlRemembered: `${tenant.settings.refreshTokenTtlDaysRemembered}d`,
+  };
+}
+
+// Iron Rule 6 / SPEC.md §5.4: the zone every screen, PDF and export formats instants in.
+export function resolveTenantTimezone(tenant: TenantDocument | null): string {
+  return tenant?.settings.timezone || DEFAULT_TENANT_TIMEZONE;
+}
+
+// PLT-1 (SPEC.md §5.3/§7.3): idle policy defaults match the tenant schema defaults (15 / 5 min).
+export function resolveSessionPolicy(tenant: TenantDocument | null, remembered: boolean): SessionPolicyClaims {
+  return {
+    remembered,
+    idleLogoutMinutes: tenant?.settings.idleLogoutMinutes ?? 15,
+    idleLockMinutes: tenant?.settings.idleLockMinutesRemembered ?? 5,
   };
 }
 

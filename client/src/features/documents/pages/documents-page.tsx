@@ -13,6 +13,7 @@ import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchDocuments } from '../../../lib/documents-api';
 import { DOCUMENT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
+import { formatDate } from '../../../lib/tenant-time';
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   sop: 'SOP',
@@ -47,7 +48,7 @@ export function DocumentsPage() {
         title="Documents"
         actions={
           <>
-            <ExportAuditButton entityType="Document" label="Export audit history (CSV)" />
+            <ExportAuditButton entityType="Document" label="Export audit history" />
             <ButtonLink to="/documents/new" variant="primary" size="sm">
               New document
             </ButtonLink>
@@ -118,7 +119,7 @@ export function DocumentsPage() {
                         <StatusBadge tone={tone} label={label} />
                       </Td>
                       <Td>{document.effectiveVersion?.versionLabel ?? '—'}</Td>
-                      <Td>{document.nextReviewDate ? document.nextReviewDate.slice(0, 10) : '—'}</Td>
+                      <Td>{document.nextReviewDate ? formatDate(document.nextReviewDate) : '—'}</Td>
                     </Tr>
                   );
                 })}

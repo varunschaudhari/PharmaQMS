@@ -14,6 +14,7 @@ import { useToast } from '../../../components/ui/toast';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { fetchReviewDue, reaffirmDocument } from '../../../lib/documents-api';
 import { formatDueRelative } from '../../../lib/relative-time';
+import { formatDate } from '../../../lib/tenant-time';
 
 // DOC-6: QA dashboard widget — documents past (or approaching) their periodic review, with the
 // two outcomes: reaffirm (e-signed, minor version) or revise (starts a new version draft).
@@ -74,7 +75,7 @@ export function ReviewDuePage() {
                       </Td>
                       <Td>{document.title}</Td>
                       <Td className={overdue ? 'font-semibold text-danger-600' : ''}>
-                        {document.nextReviewDate?.slice(0, 10)}
+                        {formatDate(document.nextReviewDate)}
                         {document.nextReviewDate && <span className="font-normal text-neutral-400"> ({formatDueRelative(document.nextReviewDate)})</span>}
                       </Td>
                       <Td>

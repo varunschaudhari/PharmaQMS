@@ -41,7 +41,7 @@ export function EquipmentListPage() {
         title="Equipment"
         actions={
           <>
-            <ExportAuditButton entityType="Equipment" label="Export audit history (CSV)" />
+            <ExportAuditButton entityType="Equipment" label="Export audit history" />
             <ButtonLink to="/equipment/new" variant="primary">
               New equipment
             </ButtonLink>

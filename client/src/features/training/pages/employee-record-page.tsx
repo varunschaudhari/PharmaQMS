@@ -8,6 +8,7 @@ import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { downloadEmployeeTrainingRecordPdf, fetchEmployeeTrainingRecord } from '../../../lib/training-api';
 import { TRAINING_ASSIGNMENT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { ExternalTrainingPanel } from '../components/external-training-panel';
+import { formatDate } from '../../../lib/tenant-time';
 
 // TRN-4: per-employee training record — "the first thing auditors ask for" (SPEC §7.2).
 export function EmployeeRecordPage() {
@@ -49,8 +50,8 @@ export function EmployeeRecordPage() {
                   <Td>
                     <StatusBadge {...toneFor(TRAINING_ASSIGNMENT_STATUS_TONE, assignment.status)} />
                   </Td>
-                  <Td>{assignment.assignedAt.slice(0, 10)}</Td>
-                  <Td>{assignment.completedAt ? assignment.completedAt.slice(0, 10) : '—'}</Td>
+                  <Td>{formatDate(assignment.assignedAt)}</Td>
+                  <Td>{assignment.completedAt ? formatDate(assignment.completedAt) : '—'}</Td>
                 </Tr>
               ))}
         </tbody>

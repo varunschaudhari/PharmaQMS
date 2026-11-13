@@ -140,7 +140,7 @@ describe('PLT-8 Tenant/Department/User admin HTTP surface', () => {
     const updateUserResponse = await request(app.getHttpServer())
       .patch(`/api/v1/admin/users/${userId}`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ isActive: false });
+      .send({ isActive: false, reason: 'Left the company.' });
     expect(updateUserResponse.status).toBe(HttpStatus.OK);
     expect(updateUserResponse.body.data.isActive).toBe(false);
 

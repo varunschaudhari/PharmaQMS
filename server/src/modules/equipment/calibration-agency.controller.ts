@@ -98,7 +98,7 @@ export class CalibrationAgencyController {
     @Param('id') id: string,
     @Body(new ZodValidationPipe(transitionCalibrationAgencyStatusRequestSchema)) dto: TransitionCalibrationAgencyStatusRequest,
   ) {
-    const { after } = await this.agencyService.transitionStatus(tenantId, id, dto.status, { userId: user.userId, fullName: user.fullName });
+    const { after } = await this.agencyService.transitionStatus(tenantId, id, dto.status, { userId: user.userId, fullName: user.fullName }, dto.reason);
     return { data: after };
   }
 

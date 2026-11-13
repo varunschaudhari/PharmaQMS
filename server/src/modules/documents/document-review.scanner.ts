@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { NotificationEvent, documentReviewDueWhatsAppParams } from '@pharmaqms/shared';
+import { NotificationEvent, documentReviewDueWhatsAppParams, formatDateInZone } from '@pharmaqms/shared';
 import type {
   DueDateFinding,
   DueDateScanContext,
@@ -23,6 +23,8 @@ export class DocumentReviewScanner implements DueDateScanner {
       const overdue = new Date(document.nextReviewDate!) <= context.now;
       const event = overdue ? NotificationEvent.OVERDUE : NotificationEvent.DUE_SOON;
       const dueDate = document.nextReviewDate!.slice(0, 10);
+      // Iron Rule 6: shown in the tenant's timezone; `dueDate` stays the (unchanged) dedupe key.
+      const shownDate = formatDateInZone(document.nextReviewDate, context.timeZone);
       return {
         userId: document.authorId,
         event,
@@ -31,10 +33,10 @@ export class DocumentReviewScanner implements DueDateScanner {
         title: overdue
           ? `Periodic review OVERDUE: ${document.docNumber}`
           : `Periodic review due soon: ${document.docNumber}`,
-        body: `${document.docNumber} — ${document.title} is due for periodic review on ${dueDate}. Outcome: reaffirm or revise (SPEC DOC-6).`,
+        body: `${document.docNumber} — ${document.title} is due for periodic review on ${shownDate}. Outcome: reaffirm or revise (SPEC DOC-6).`,
         // Stable per document per due date: a reaffirm/revision moves the date and re-arms it.
         dedupeKey: `doc-review:${event}:${document.id}:${dueDate}`,
-        whatsapp: documentReviewDueWhatsAppParams(document.docNumber, document.title, dueDate),
+        whatsapp: documentReviewDueWhatsAppParams(document.docNumber, document.title, shownDate),
       };
     });
   }

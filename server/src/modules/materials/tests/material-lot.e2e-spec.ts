@@ -142,7 +142,7 @@ describe('QRX-2 Material Status Labels HTTP surface', () => {
     const response = await request(server())
       .post(`/api/v1/materials/${lotId}/status`)
       .set('Authorization', `Bearer ${qaToken}`)
-      .send({ signingToken, status: 'quarantine' });
+      .send({ signingToken, status: 'quarantine', note: 'Attempt to move back.' });
     expect(response.status).toBe(HttpStatus.BAD_REQUEST);
   });
 

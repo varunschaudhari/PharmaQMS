@@ -21,6 +21,7 @@ import { Notification, NotificationSchema } from '../../../platform/notification
 import { Tenant, TenantDocument, TenantSchema } from '../../../platform/tenant/schemas/tenant.schema';
 import { MaintenanceService } from '../maintenance.service';
 import { MaintenanceTask, MaintenanceTaskDocument, MaintenanceTaskSchema } from '../schemas/maintenance-task.schema';
+import { ReauthenticationModule } from '../../../platform/auth/reauthentication.module';
 
 describe('EQP-7 MaintenanceService', () => {
   let mongod: MongoMemoryServer;
@@ -38,6 +39,7 @@ describe('EQP-7 MaintenanceService', () => {
         ConfigModule.forRoot({ isGlobal: true, load: [esignConfig] }),
         JwtModule.register({}),
         MongooseModule.forRoot(mongod.getUri()),
+        ReauthenticationModule,
         MongooseModule.forFeature([
           { name: MaintenanceTask.name, schema: MaintenanceTaskSchema },
           { name: Tenant.name, schema: TenantSchema },

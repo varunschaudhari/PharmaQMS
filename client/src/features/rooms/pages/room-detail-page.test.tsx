@@ -86,9 +86,12 @@ describe('QRX-1 RoomDetailPage', () => {
 
     expect(screen.getByRole('button', { name: 'Retired' })).toBeInTheDocument();
 
+    // SPEC §5.1: the status buttons stay disabled until a reason is entered.
+    expect(screen.getByRole('button', { name: 'Retired' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Reason for status change'), 'Area demolished.');
     await user.click(screen.getByRole('button', { name: 'Retired' }));
     expect(window.confirm).toHaveBeenCalled();
-    await waitFor(() => expect(transitionRoomStatus).toHaveBeenCalledWith('room-1', { status: 'retired', reason: undefined }));
+    await waitFor(() => expect(transitionRoomStatus).toHaveBeenCalledWith('room-1', { status: 'retired', reason: 'Area demolished.' }));
 
     await user.click(screen.getByRole('button', { name: 'Single label PDF' }));
     expect(downloadRoomLabel).toHaveBeenCalledWith('ABCDE23456', 'single');

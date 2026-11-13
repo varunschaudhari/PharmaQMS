@@ -52,7 +52,11 @@ describe('EQP-12 SparePartDetailPage', () => {
     expect(screen.getByText(/Supplier: SKF/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Discontinue' }));
-    await waitFor(() => expect(transitionSparePartStatus).toHaveBeenCalledWith('part-1', 'discontinued'));
+    // SPEC §5.1: nothing is sent until a reason is given.
+    expect(transitionSparePartStatus).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(/Reason for change/), 'Supplier stopped making it.');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(transitionSparePartStatus).toHaveBeenCalledWith('part-1', 'discontinued', 'Supplier stopped making it.'));
   });
 
   it('EQP-12: links equipment via the checkbox editor and saves', async () => {
@@ -73,7 +77,9 @@ describe('EQP-12 SparePartDetailPage', () => {
 
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Save linked equipment' }));
+    await user.type(screen.getByLabelText(/Reason for change/), 'Fits the new press.');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(updateSparePart).toHaveBeenCalledWith('part-1', { linkedEquipmentIds: ['eq-1'] }));
+    await waitFor(() => expect(updateSparePart).toHaveBeenCalledWith('part-1', { linkedEquipmentIds: ['eq-1'], reason: 'Fits the new press.' }));
   });
 });

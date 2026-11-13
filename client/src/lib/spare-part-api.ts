@@ -3,6 +3,7 @@ import type {
   PaginationMeta,
   SparePartData,
   SparePartStatus,
+  TransitionSparePartStatusRequest,
   UpdateSparePartRequest,
 } from '@pharmaqms/shared';
 import { apiClient } from './api-client';
@@ -46,7 +47,9 @@ export async function updateSparePart(id: string, payload: UpdateSparePartReques
   return response.data.data;
 }
 
-export async function transitionSparePartStatus(id: string, status: SparePartStatus): Promise<SparePartData> {
-  const response = await apiClient.post(`/equipment/spare-parts/${id}/status`, { status });
+// SPEC.md §5.1: a status change on a live record carries a mandatory reason.
+export async function transitionSparePartStatus(id: string, status: SparePartStatus, reason: string): Promise<SparePartData> {
+  const payload: TransitionSparePartStatusRequest = { status, reason };
+  const response = await apiClient.post(`/equipment/spare-parts/${id}/status`, payload);
   return response.data.data;
 }

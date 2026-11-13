@@ -10,6 +10,7 @@ import { useAuth } from '../../auth/context/auth-context';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { closeMaintenanceTask, fetchMaintenanceTasksForEquipment, verifyMaintenanceTask } from '../../../lib/equipment-api';
 import { MAINTENANCE_TASK_STATUS_TONE, toneFor } from '../../../lib/status-tone';
+import { formatDate } from '../../../lib/tenant-time';
 
 const EDIT_PERMISSION = 'equipment:edit';
 const APPROVE_PERMISSION = 'equipment:approve';
@@ -77,7 +78,7 @@ export function MaintenanceTaskPanel({ equipmentId }: { equipmentId: string }) {
           {tasks.map((task) => (
             <li key={task.id} className="rounded border border-neutral-200 p-2">
               <p className="flex items-center gap-2">
-                <StatusBadge {...toneFor(MAINTENANCE_TASK_STATUS_TONE, task.status)} /> — created {task.createdAt.slice(0, 10)}
+                <StatusBadge {...toneFor(MAINTENANCE_TASK_STATUS_TONE, task.status)} /> — created {formatDate(task.createdAt)}
               </p>
               {task.engineerCompletionNote && <p className="text-xs text-neutral-500">Engineer note: {task.engineerCompletionNote}</p>}
               {task.verificationNote && <p className="text-xs text-neutral-500">Verification note: {task.verificationNote}</p>}

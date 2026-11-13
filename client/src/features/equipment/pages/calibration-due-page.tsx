@@ -9,6 +9,7 @@ import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchCalibrationDue } from '../../../lib/equipment-api';
 import { formatDueRelative } from '../../../lib/relative-time';
 import { CALIBRATION_STATUS_TONE, toneFor } from '../../../lib/status-tone';
+import { formatDate } from '../../../lib/tenant-time';
 
 // EQP-4: QA-facing calibration-due dashboard.
 export function CalibrationDuePage() {
@@ -44,7 +45,7 @@ export function CalibrationDuePage() {
                       <StatusBadge {...toneFor(CALIBRATION_STATUS_TONE, entry.calibrationStatus)} />
                     </Td>
                     <Td>
-                      {entry.nextDueDate.slice(0, 10)} <span className="text-neutral-400">({formatDueRelative(entry.nextDueDate)})</span>
+                      {formatDate(entry.nextDueDate)} <span className="text-neutral-400">({formatDueRelative(entry.nextDueDate)})</span>
                     </Td>
                   </Tr>
                 ))}

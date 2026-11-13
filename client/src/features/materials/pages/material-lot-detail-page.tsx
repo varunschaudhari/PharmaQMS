@@ -12,6 +12,7 @@ import { extractErrorMessage } from '../../../lib/api-error';
 import { dispositionMaterialLotStatus, downloadMaterialLotLabel, fetchMaterialLot } from '../../../lib/material-lot-api';
 import { MATERIAL_LOT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { useAuth } from '../../auth/context/auth-context';
+import { formatDate } from '../../../lib/tenant-time';
 
 const APPROVE_PERMISSION = 'materials:approve';
 
@@ -41,7 +42,7 @@ export function MaterialLotDetailPage() {
   }
 
   const dispositionMutation = useMutation({
-    mutationFn: (signingToken: string) => dispositionMaterialLotStatus(id as string, signingToken, disposition!.toStatus, note || undefined),
+    mutationFn: (signingToken: string) => dispositionMaterialLotStatus(id as string, signingToken, disposition!.toStatus, note.trim()),
     onSuccess: () => {
       closeDisposition();
       void queryClient.invalidateQueries({ queryKey: ['material-lot', id] });
@@ -67,7 +68,7 @@ export function MaterialLotDetailPage() {
         description={
           <>
             {lot.manufacturer ? `${lot.manufacturer} — ` : ''}
-            Received {lot.receivedDate.slice(0, 10)}
+            Received {formatDate(lot.receivedDate)}
           </>
         }
         actions={
@@ -120,7 +121,8 @@ export function MaterialLotDetailPage() {
           onStepChange={(step) => setDisposition({ toStatus: disposition.toStatus, step })}
           title={`QA Disposition — ${toneFor(MATERIAL_LOT_STATUS_TONE, disposition.toStatus).label}`}
           meaning={SignatureMeaning.QA_DISPOSITION}
-          noteValid
+          // SPEC §5.1: the disposition note is the mandatory reason for this status change.
+          noteValid={note.trim().length > 0}
           onSign={async (token) => {
             await dispositionMutation.mutateAsync(token);
           }}
@@ -132,7 +134,13 @@ export function MaterialLotDetailPage() {
               approval gets a new record.
             </p>
           )}
-          <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Disposition note (optional)" rows={3} />
+          <Textarea
+            aria-label="Reason for this disposition"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Reason for this disposition (required — recorded in the audit trail and on the e-signature)"
+            rows={3}
+          />
         </TwoStepSignDialog>
       )}
     </div>

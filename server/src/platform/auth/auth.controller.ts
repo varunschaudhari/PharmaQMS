@@ -9,14 +9,20 @@ import {
   changePasswordRequestSchema,
   loginRequestSchema,
   refreshRequestSchema,
+  unlockSessionRequestSchema,
   type ChangePasswordRequest,
   type LoginRequest,
   type RefreshRequest,
+  type UnlockSessionRequest,
 } from './dto/auth.dto';
+import { ReauthenticationService } from './reauthentication.service';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly reauthenticationService: ReauthenticationService,
+  ) {}
 
   @Public()
   @HttpCode(HttpStatus.OK)
@@ -50,5 +56,18 @@ export class AuthController {
       dto.newPassword,
     );
     return { data: { success: true }, audit: result.audit };
+  }
+
+  // PLT-1 (SPEC.md §5.3 + §7.3): unlock a remembered (shop-floor) device's idle-locked session.
+  // Lockout-aware and audited by ReauthenticationService — every unlock is attributable, and
+  // wrong passwords count toward the same lockout as login.
+  @HttpCode(HttpStatus.OK)
+  @Post('unlock')
+  async unlock(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(unlockSessionRequestSchema)) dto: UnlockSessionRequest,
+  ) {
+    await this.reauthenticationService.verify(user.tenantId, user.userId, dto.credential, 'session_unlock');
+    return { data: { unlocked: true } };
   }
 }

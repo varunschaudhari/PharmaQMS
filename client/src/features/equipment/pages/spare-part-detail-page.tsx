@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '../../../components/ui/button';
 import { Card, CardHeader } from '../../../components/ui/card';
+import { ChangeReasonDialog } from '../../../components/ui/change-reason-dialog';
 import { HistoryTab } from '../../../components/ui/history-tab';
 import { PageHeader } from '../../../components/ui/page-header';
 import { extractErrorMessage } from '../../../lib/api-error';
@@ -17,6 +18,8 @@ export function SparePartDetailPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  // SPEC.md §5.1: every edit / status change waits here until a reason is given.
+  const [pending, setPending] = useState<PendingSparePartChange | null>(null);
   const [selectedEquipmentIds, setSelectedEquipmentIds] = useState<string[] | null>(null);
 
   const { data: part, isLoading } = useQuery({
@@ -36,7 +39,8 @@ export function SparePartDetailPage() {
   }
 
   const linkageMutation = useMutation({
-    mutationFn: (linkedEquipmentIds: string[]) => updateSparePart(id as string, { linkedEquipmentIds }),
+    mutationFn: ({ linkedEquipmentIds, reason }: { linkedEquipmentIds: string[]; reason: string }) =>
+      updateSparePart(id as string, { linkedEquipmentIds, reason }),
     onSuccess: () => {
       setSelectedEquipmentIds(null);
       invalidate();
@@ -45,7 +49,7 @@ export function SparePartDetailPage() {
   });
 
   const statusMutation = useMutation({
-    mutationFn: (status: SparePartStatus) => transitionSparePartStatus(id as string, status),
+    mutationFn: ({ status, reason }: { status: SparePartStatus; reason: string }) => transitionSparePartStatus(id as string, status, reason),
     onSuccess: invalidate,
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to change status.'),
   });
@@ -78,11 +82,11 @@ export function SparePartDetailPage() {
         <CardHeader title="Status" />
         <div className="mt-2 flex gap-2">
           {part.status === SparePartStatus.ACTIVE ? (
-            <Button type="button" variant="secondary" onClick={() => statusMutation.mutate(SparePartStatus.DISCONTINUED)} isLoading={statusMutation.isPending}>
+            <Button type="button" variant="secondary" onClick={() => setPending({ kind: 'status', title: 'Discontinue spare part', status: SparePartStatus.DISCONTINUED })} isLoading={statusMutation.isPending}>
               Discontinue
             </Button>
           ) : (
-            <Button type="button" variant="secondary" onClick={() => statusMutation.mutate(SparePartStatus.ACTIVE)} isLoading={statusMutation.isPending}>
+            <Button type="button" variant="secondary" onClick={() => setPending({ kind: 'status', title: 'Reactivate spare part', status: SparePartStatus.ACTIVE })} isLoading={statusMutation.isPending}>
               Reactivate
             </Button>
           )}
@@ -113,7 +117,7 @@ export function SparePartDetailPage() {
         )}
         {selectedEquipmentIds !== null && (
           <div className="mt-3 flex gap-2">
-            <Button type="button" variant="primary" isLoading={linkageMutation.isPending} onClick={() => linkageMutation.mutate(selectedEquipmentIds)}>
+            <Button type="button" variant="primary" isLoading={linkageMutation.isPending} onClick={() => setPending({ kind: 'linkage', title: 'Save linked equipment', linkedEquipmentIds: selectedEquipmentIds })}>
               Save linked equipment
             </Button>
             <Button type="button" variant="secondary" onClick={() => setSelectedEquipmentIds(null)}>
@@ -126,6 +130,25 @@ export function SparePartDetailPage() {
       <Card>
         <HistoryTab entityType="SparePart" entityId={part.id} />
       </Card>
+
+      {pending && (
+        <ChangeReasonDialog
+          title={pending.title}
+          onCancel={() => setPending(null)}
+          onConfirm={async (reason) => {
+            if (pending.kind === 'linkage') {
+              await linkageMutation.mutateAsync({ linkedEquipmentIds: pending.linkedEquipmentIds, reason });
+            } else {
+              await statusMutation.mutateAsync({ status: pending.status, reason });
+            }
+            setPending(null);
+          }}
+        />
+      )}
     </div>
   );
 }
+
+type PendingSparePartChange =
+  | { kind: 'linkage'; title: string; linkedEquipmentIds: string[] }
+  | { kind: 'status'; title: string; status: SparePartStatus };

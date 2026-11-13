@@ -1,12 +1,17 @@
-import type {
-  CalibrationRecordData,
-  CalibrationScheduleData,
-  LogbookEntryData,
-  MaintenanceTaskData,
-  PmPlanData,
-  PmTaskData,
-  QualificationRecordData,
+import {
+  DEFAULT_TENANT_TIMEZONE,
+  formatDateInZone,
+  formatDateTimeInZone,
+  type CalibrationRecordData,
+  type CalibrationScheduleData,
+  type LogbookEntryData,
+  type MaintenanceTaskData,
+  type PmPlanData,
+  type PmTaskData,
+  type QualificationRecordData,
+  type SignatureData,
 } from '@pharmaqms/shared';
+import { signatureManifestTableHtml } from '../../common/pdf/signature-manifest-html';
 import type { EquipmentHistoryReport } from './equipment-history-report.service';
 
 // EQP-10: full-lifecycle equipment history — puppeteer HTML->PDF (PdfRenderService), same
@@ -15,8 +20,9 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function dateOnly(value: string | null): string {
-  return value ? value.slice(0, 10) : '—';
+// Iron Rule 6: dates in the tenant's timezone (calendar dates are never shifted).
+function dateOnly(value: string | null, timeZone: string): string {
+  return formatDateInZone(value, timeZone);
 }
 
 function section(title: string, bodyHtml: string): string {
@@ -34,10 +40,10 @@ function table(headers: string[], rows: string[][], emptyLabel: string): string 
   return `<table><thead><tr>${headHtml}</tr></thead><tbody>${rowsHtml}</tbody></table>`;
 }
 
-function qualificationSection(records: QualificationRecordData[]): string {
+function qualificationSection(records: QualificationRecordData[], timeZone: string): string {
   const rows = records.map((r) => [
     escapeHtml(r.qualificationType.toUpperCase()),
-    dateOnly(r.performedDate),
+    dateOnly(r.performedDate, timeZone),
     `<span class="${r.result === 'fail' ? 'bad' : 'good'}">${escapeHtml(r.result.toUpperCase())}</span>`,
     r.requalificationFrequencyMonths ? `${r.requalificationFrequencyMonths} month(s)` : '—',
     escapeHtml(r.notes ?? '—'),
@@ -48,12 +54,12 @@ function qualificationSection(records: QualificationRecordData[]): string {
   );
 }
 
-function calibrationSection(schedule: CalibrationScheduleData | null, records: CalibrationRecordData[]): string {
+function calibrationSection(schedule: CalibrationScheduleData | null, records: CalibrationRecordData[], timeZone: string): string {
   const scheduleHtml = schedule
-    ? `<p class="meta">Schedule: every ${schedule.frequencyMonths} month(s) — ${escapeHtml(schedule.parameters)} — next due ${dateOnly(schedule.nextDueDate)}</p>`
+    ? `<p class="meta">Schedule: every ${schedule.frequencyMonths} month(s) — ${escapeHtml(schedule.parameters)} — next due ${dateOnly(schedule.nextDueDate, timeZone)}</p>`
     : `<p class="empty">No calibration schedule configured.</p>`;
   const rows = records.map((r) => [
-    dateOnly(r.performedDate),
+    dateOnly(r.performedDate, timeZone),
     `<span class="${r.result === 'fail' ? 'bad' : 'good'}">${escapeHtml(r.result.toUpperCase())}</span>`,
     escapeHtml(r.status.replace(/_/g, ' ')),
     escapeHtml(r.impactAssessmentNote ?? r.toleranceNotes ?? '—'),
@@ -65,35 +71,35 @@ function calibrationSection(schedule: CalibrationScheduleData | null, records: C
   );
 }
 
-function pmSection(plan: PmPlanData | null, tasks: PmTaskData[]): string {
+function pmSection(plan: PmPlanData | null, tasks: PmTaskData[], timeZone: string): string {
   const planHtml = plan
-    ? `<p class="meta">Plan: every ${plan.frequencyMonths} month(s) — ${escapeHtml(plan.checklistText)} — next due ${dateOnly(plan.nextDueDate)}</p>`
+    ? `<p class="meta">Plan: every ${plan.frequencyMonths} month(s) — ${escapeHtml(plan.checklistText)} — next due ${dateOnly(plan.nextDueDate, timeZone)}</p>`
     : `<p class="empty">No PM plan configured.</p>`;
   const rows = tasks.map((t) => [
-    dateOnly(t.dueDate),
+    dateOnly(t.dueDate, timeZone),
     escapeHtml(t.status),
-    t.completedAt ? dateOnly(t.completedAt) : '—',
+    t.completedAt ? dateOnly(t.completedAt, timeZone) : '—',
     escapeHtml(t.completionNote ?? '—'),
   ]);
   return section('Preventive Maintenance (EQP-9)', planHtml + table(['Due', 'Status', 'Completed', 'Completion note'], rows, 'No PM tasks.'));
 }
 
-function logbookSection(entries: LogbookEntryData[]): string {
+function logbookSection(entries: LogbookEntryData[], timeZone: string): string {
   const rows = entries.map((e) => [
     escapeHtml(e.entryType.replace(/_/g, ' ')),
-    new Date(e.occurredAt).toISOString().slice(0, 16).replace('T', ' '),
+    formatDateTimeInZone(e.occurredAt, timeZone),
     escapeHtml(e.performedByUserFullName),
     escapeHtml(e.description ?? e.productBatchRef ?? e.cleaningType ?? '—'),
   ]);
   return section('Digital Logbook (EQP-6)', table(['Type', 'Occurred', 'By', 'Detail'], rows, 'No logbook entries.'));
 }
 
-function maintenanceSection(tasks: MaintenanceTaskData[]): string {
+function maintenanceSection(tasks: MaintenanceTaskData[], timeZone: string): string {
   const rows = tasks.map((t) => [
-    dateOnly(t.createdAt),
+    dateOnly(t.createdAt, timeZone),
     escapeHtml(t.status.replace(/_/g, ' ')),
     escapeHtml(t.engineerCompletionNote ?? '—'),
-    t.verifiedAt ? dateOnly(t.verifiedAt) : '—',
+    t.verifiedAt ? dateOnly(t.verifiedAt, timeZone) : '—',
   ]);
   return section(
     'Breakdown Maintenance (EQP-7)',
@@ -101,7 +107,13 @@ function maintenanceSection(tasks: MaintenanceTaskData[]): string {
   );
 }
 
-export function equipmentHistoryReportHtml(report: EquipmentHistoryReport): string {
+export function equipmentHistoryReportHtml(
+  report: EquipmentHistoryReport,
+  timeZone: string = DEFAULT_TENANT_TIMEZONE,
+  // PLT-3 / SPEC.md §5.2: every e-signature recorded against this equipment (calibration
+  // verification, OOT disposition, PM completion, maintenance verification).
+  signatures: SignatureData[] = [],
+): string {
   const { equipment } = report;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
       * { margin: 0; box-sizing: border-box; } body { font-family: Arial, sans-serif; padding: 12mm; font-size: 9pt; color: #0f172a; }
@@ -118,14 +130,15 @@ export function equipmentHistoryReportHtml(report: EquipmentHistoryReport): stri
     </style></head><body>
       <h1>Equipment History Report — ${escapeHtml(equipment.equipmentCode)}: ${escapeHtml(equipment.name)}</h1>
       <p class="meta">
-        Generated ${new Date().toISOString().slice(0, 10)} — EQP-10 full-lifecycle report (SPEC.md §7.3).
+        Generated ${formatDateTimeInZone(new Date(), timeZone)} (${escapeHtml(timeZone)}) — EQP-10 full-lifecycle report (SPEC.md §7.3).
         Location: ${escapeHtml(equipment.location)}. Status: ${escapeHtml(equipment.status.replace(/_/g, ' '))}.
         ${equipment.isGmpCritical ? 'GMP-critical.' : ''}
       </p>
-      ${qualificationSection(report.qualificationRecords)}
-      ${calibrationSection(report.calibrationSchedule, report.calibrationRecords)}
-      ${pmSection(report.pmPlan, report.pmTasks)}
-      ${logbookSection(report.logbookEntries)}
-      ${maintenanceSection(report.maintenanceTasks)}
+      ${qualificationSection(report.qualificationRecords, timeZone)}
+      ${calibrationSection(report.calibrationSchedule, report.calibrationRecords, timeZone)}
+      ${pmSection(report.pmPlan, report.pmTasks, timeZone)}
+      ${logbookSection(report.logbookEntries, timeZone)}
+      ${maintenanceSection(report.maintenanceTasks, timeZone)}
+      ${section('E-signature manifest (PLT-3, SPEC §5.2)', signatureManifestTableHtml(signatures, timeZone))}
     </body></html>`;
 }

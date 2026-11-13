@@ -100,6 +100,8 @@ export class SparePartService {
         supplier: sparePart.supplier,
         linkedEquipmentIds: sparePart.linkedEquipmentIds,
       },
+      // SPEC.md §5.1: mandatory reason for a change to a live record.
+      reason: dto.reason,
     });
 
     return { before, after: toSparePartData(sparePart) };
@@ -111,6 +113,8 @@ export class SparePartService {
     sparePartId: string,
     toStatus: SparePartStatus,
     actor: SparePartActor,
+    // SPEC.md §5.1: mandatory reason for a status change.
+    reason: string,
   ): Promise<{ before: Record<string, unknown>; after: SparePartData }> {
     const sparePart = await this.findOrThrow(tenantId, sparePartId);
     const fromStatus = sparePart.status;
@@ -136,6 +140,7 @@ export class SparePartService {
       action: AuditAction.STATUS_CHANGE,
       before: { status: fromStatus },
       after: { status: toStatus },
+      reason,
     });
 
     return { before: { status: fromStatus }, after: toSparePartData(sparePart) };

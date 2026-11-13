@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { CalibrationStatus, NotificationEvent, derivePmStatus } from '@pharmaqms/shared';
+import { CalibrationStatus, NotificationEvent, derivePmStatus, formatDateInZone } from '@pharmaqms/shared';
 import { Model } from 'mongoose';
 import type {
   DueDateFinding,
@@ -59,6 +59,7 @@ export class EquipmentPmScanner implements DueDateScanner {
       if (!headUserId) continue;
 
       const dueDateKey = plan.nextDueDate.toISOString().slice(0, 10);
+      const shownDate = formatDateInZone(plan.nextDueDate, context.timeZone); // Iron Rule 6
       const event = status === CalibrationStatus.OVERDUE ? NotificationEvent.OVERDUE : NotificationEvent.DUE_SOON;
       findings.push({
         userId: headUserId,
@@ -66,7 +67,7 @@ export class EquipmentPmScanner implements DueDateScanner {
         entityType: EQUIPMENT_ENTITY_TYPE,
         entityId: equipment._id.toString(),
         title: `PM ${status === CalibrationStatus.OVERDUE ? 'due' : 'due soon'}: ${equipment.equipmentCode}`,
-        body: `${equipment.equipmentCode} — ${equipment.name} preventive maintenance is ${status === CalibrationStatus.OVERDUE ? 'due' : 'due soon'} (due ${dueDateKey}).`,
+        body: `${equipment.equipmentCode} — ${equipment.name} preventive maintenance is ${status === CalibrationStatus.OVERDUE ? 'due' : 'due soon'} (due ${shownDate}).`,
         dedupeKey: `equipment-pm:${equipment._id.toString()}:${dueDateKey}:${event}`,
       });
     }

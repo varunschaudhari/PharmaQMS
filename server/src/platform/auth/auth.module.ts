@@ -5,6 +5,7 @@ import { AuditModule } from '../audit/audit.module';
 import { Tenant, TenantSchema } from '../tenant/schemas/tenant.schema';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { ReauthenticationModule } from './reauthentication.module';
 import { Role, RoleSchema } from './schemas/role.schema';
 import { User, UserSchema } from './schemas/user.schema';
 
@@ -23,6 +24,7 @@ import { User, UserSchema } from './schemas/user.schema';
     ]),
     // PLT-2: login/lockout/password-change events are audited (see AuthService).
     AuditModule,
+    ReauthenticationModule,
   ],
   controllers: [AuthController],
   providers: [AuthService],

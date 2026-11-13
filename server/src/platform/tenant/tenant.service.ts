@@ -117,6 +117,8 @@ function toTenantData(doc: {
     accessTokenTtlMinutes: number;
     refreshTokenTtlHoursDefault: number;
     refreshTokenTtlDaysRemembered: number;
+    idleLogoutMinutes?: number;
+    idleLockMinutesRemembered?: number;
     notificationEmailMode: string;
     trainingGracePeriodDays: number;
     blockUsageWhenCalibrationOverdue: boolean;
@@ -137,6 +139,9 @@ function toTenantData(doc: {
       accessTokenTtlMinutes: doc.settings.accessTokenTtlMinutes,
       refreshTokenTtlHoursDefault: doc.settings.refreshTokenTtlHoursDefault,
       refreshTokenTtlDaysRemembered: doc.settings.refreshTokenTtlDaysRemembered,
+      // PLT-1: tenants provisioned before these settings existed fall back to the schema defaults.
+      idleLogoutMinutes: doc.settings.idleLogoutMinutes ?? 15,
+      idleLockMinutesRemembered: doc.settings.idleLockMinutesRemembered ?? 5,
       notificationEmailMode: doc.settings.notificationEmailMode as TenantData['settings']['notificationEmailMode'],
       trainingGracePeriodDays: doc.settings.trainingGracePeriodDays,
       blockUsageWhenCalibrationOverdue: doc.settings.blockUsageWhenCalibrationOverdue,

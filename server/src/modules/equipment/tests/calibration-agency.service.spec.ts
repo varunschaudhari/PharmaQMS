@@ -33,6 +33,7 @@ import { Equipment, EquipmentSchema } from '../schemas/equipment.schema';
 import { LogbookEntry, LogbookEntrySchema } from '../schemas/logbook-entry.schema';
 import { PmPlan, PmPlanSchema } from '../schemas/pm-plan.schema';
 import { QualificationRecord, QualificationRecordSchema } from '../schemas/qualification-record.schema';
+import { ReauthenticationModule } from '../../../platform/auth/reauthentication.module';
 
 class MemoryFileStorage implements FileStorage {
   private readonly files = new Map<string, StoredFile>();
@@ -63,6 +64,7 @@ describe('EQP-11 CalibrationAgencyService', () => {
         ConfigModule.forRoot({ isGlobal: true, load: [qrConfig, esignConfig] }),
         JwtModule.register({}),
         MongooseModule.forRoot(mongod.getUri()),
+        ReauthenticationModule,
         MongooseModule.forFeature([
           { name: Equipment.name, schema: EquipmentSchema },
           { name: Department.name, schema: DepartmentSchema },
@@ -132,8 +134,11 @@ describe('EQP-11 CalibrationAgencyService', () => {
     expect(agency.status).toBe(CalibrationAgencyStatus.ACTIVE);
     expect(agency.accreditationNumber).toBe('NABL-12345');
 
-    const { after } = await agencyService.update(tenantId, agency.id, { contactName: 'Rita Rao' }, actor);
+    const { after } = await agencyService.update(tenantId, agency.id, { contactName: 'Rita Rao', reason: 'New lab contact.' }, actor);
     expect(after.contactName).toBe('Rita Rao');
+    // SPEC §5.1: the mandatory reason is recorded on the audit event.
+    const updateEvent = await auditEventModel.findOne({ tenantId, entityType: 'CalibrationAgency', action: 'update' });
+    expect(updateEvent?.reason).toBe('New lab contact.');
 
     const withCertificate = await agencyService.uploadCertificate(tenantId, agency.id, actor, certificate());
     expect(withCertificate.certificates).toHaveLength(1);
@@ -150,10 +155,10 @@ describe('EQP-11 CalibrationAgencyService', () => {
     const tenantId = id();
     const agency = await agencyService.create(tenantId, { name: 'Precision Cal Co' }, actor);
 
-    const suspended = await agencyService.transitionStatus(tenantId, agency.id, CalibrationAgencyStatus.SUSPENDED, actor);
+    const suspended = await agencyService.transitionStatus(tenantId, agency.id, CalibrationAgencyStatus.SUSPENDED, actor, 'Audit finding.');
     expect(suspended.after.status).toBe(CalibrationAgencyStatus.SUSPENDED);
 
-    const reactivated = await agencyService.transitionStatus(tenantId, agency.id, CalibrationAgencyStatus.ACTIVE, actor);
+    const reactivated = await agencyService.transitionStatus(tenantId, agency.id, CalibrationAgencyStatus.ACTIVE, actor, 'Finding closed.');
     expect(reactivated.after.status).toBe(CalibrationAgencyStatus.ACTIVE);
   });
 

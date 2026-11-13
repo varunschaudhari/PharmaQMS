@@ -12,6 +12,10 @@ export interface TenantSettings {
   accessTokenTtlMinutes: number;
   refreshTokenTtlHoursDefault: number;
   refreshTokenTtlDaysRemembered: number;
+  // PLT-1 (SPEC.md §5.3/§7.3): idle logout for normal sessions; idle lock screen for remembered
+  // (registered shop-floor) devices.
+  idleLogoutMinutes: number;
+  idleLockMinutesRemembered: number;
   // PLT-6: immediate per-event emails, or one daily digest per user.
   notificationEmailMode: NotificationEmailMode;
   // TRN-5: grace period (days from assignment) before a pending training becomes overdue.

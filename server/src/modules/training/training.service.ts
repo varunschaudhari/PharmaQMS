@@ -18,7 +18,7 @@ import { PdfRenderService } from '../../common/pdf/pdf-render.service';
 import { AuditService } from '../../platform/audit/audit.service';
 import { User, UserDocument } from '../../platform/auth/schemas/user.schema';
 import { EsignService } from '../../platform/esign/esign.service';
-import { resolveTrainingGracePeriodDays } from '../../platform/tenant/tenant-settings.util';
+import { resolveTenantTimezone, resolveTrainingGracePeriodDays } from '../../platform/tenant/tenant-settings.util';
 import { Tenant, TenantDocument } from '../../platform/tenant/schemas/tenant.schema';
 import { employeeRecordHtml } from './employee-record-html';
 import {
@@ -267,7 +267,16 @@ export class TrainingService {
     }
     // TRN-7: "the first thing auditors ask for" (SPEC §7.2) means a complete record — classroom/
     // external trainings belong alongside document-based assignments, not just the latter.
-    const externalRecords = await this.externalTrainingRecordModel.find({ tenantId, userId }).sort({ trainingDate: -1 });
+    const [externalRecords, tenant, signatures] = await Promise.all([
+      this.externalTrainingRecordModel.find({ tenantId, userId }).sort({ trainingDate: -1 }),
+      this.tenantModel.findById(tenantId),
+      // PLT-3 / SPEC.md §5.2: the read-and-understood signatures printed on the record.
+      this.esignService.findForEntities(
+        tenantId,
+        TRAINING_ASSIGNMENT_ENTITY_TYPE,
+        assignments.map((assignment) => assignment.id),
+      ),
+    ]);
     const html = employeeRecordHtml(
       user.fullName,
       assignments,
@@ -276,6 +285,9 @@ export class TrainingService {
         trainingProvider: r.trainingProvider,
         trainingDate: r.trainingDate.toISOString(),
       })),
+      // Iron Rule 6: the record's dates are rendered in the tenant's timezone.
+      resolveTenantTimezone(tenant),
+      signatures,
     );
     return this.pdfRenderService.render(html, { preferCSSPageSize: true, ...REPORT_LETTERHEAD_PDF_OPTIONS });
   }
