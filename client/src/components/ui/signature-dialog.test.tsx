@@ -1,5 +1,5 @@
 import { SignatureMeaning } from '@pharmaqms/shared';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SignatureDialog } from './signature-dialog';
@@ -42,5 +42,42 @@ describe('PLT-3 SignatureDialog', () => {
     await user.click(screen.getByRole('button', { name: /^sign$/i }));
 
     await waitFor(() => expect(screen.getByText('Incorrect password.')).toBeInTheDocument());
+  });
+
+  it('PLT-3: Escape and click-outside cannot cancel a signature while it is being submitted', async () => {
+    const user = userEvent.setup();
+    let resolveChallenge: (value: { signingToken: string; expiresAt: string }) => void = () => undefined;
+    challengeSignature.mockReturnValue(
+      new Promise((resolve) => {
+        resolveChallenge = resolve;
+      }),
+    );
+    const onSign = vi.fn().mockResolvedValue(undefined);
+    const onCancel = vi.fn();
+    render(<SignatureDialog meaning={SignatureMeaning.APPROVED_BY} onSign={onSign} onCancel={onCancel} />);
+
+    await user.type(screen.getByLabelText('Password'), 'Correct1!');
+    await user.click(screen.getByRole('button', { name: /^sign$/i }));
+    await waitFor(() => expect(challengeSignature).toHaveBeenCalled());
+
+    await user.keyboard('{Escape}');
+    fireEvent.mouseDown(screen.getByRole('dialog'));
+    expect(onCancel).not.toHaveBeenCalled();
+
+    resolveChallenge({ signingToken: 'signing-token-2', expiresAt: '2026-01-01T00:00:00.000Z' });
+    await waitFor(() => expect(onSign).toHaveBeenCalledWith('signing-token-2'));
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('PLT-3: Escape and click-outside still cancel the dialog when no signature is in flight', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    render(<SignatureDialog meaning={SignatureMeaning.APPROVED_BY} onSign={vi.fn()} onCancel={onCancel} />);
+
+    await user.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    fireEvent.mouseDown(screen.getByRole('dialog'));
+    expect(onCancel).toHaveBeenCalledTimes(2);
   });
 });

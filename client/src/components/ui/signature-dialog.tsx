@@ -19,6 +19,8 @@ export interface SignatureDialogProps {
 // PLT-3 / Iron Rule 4: always re-challenges for a fresh credential — a valid session is never
 // enough to sign. Shared across every regulated entity's approve/review/train/verify action.
 // Only the chrome moved onto <Modal> — the challenge/error/submit logic below is unchanged.
+// PLT-3: Escape/click-outside are disabled while the challenge + onSign are in flight, exactly
+// like the Cancel button — otherwise the dialog would close while the signature still completes.
 export function SignatureDialog({ meaning, onSign, onCancel }: SignatureDialogProps) {
   const [credential, setCredential] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export function SignatureDialog({ meaning, onSign, onCancel }: SignatureDialogPr
       title={SIGNATURE_MEANING_LABELS[meaning]}
       description="Re-enter your password to sign. A valid session alone is not enough."
       onClose={onCancel}
+      dismissible={!isSubmitting}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

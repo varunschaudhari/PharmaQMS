@@ -6,6 +6,9 @@ export interface ModalProps {
   onClose: () => void;
   children: ReactNode;
   widthClassName?: string;
+  // When false, Escape and click-outside do nothing — callers set this while an irreversible
+  // request is in flight (PLT-3: an e-signature must never complete after the user "cancelled").
+  dismissible?: boolean;
 }
 
 // Replaces every hand-rolled `role="dialog"` overlay in the app (12 independent copies found
@@ -13,19 +16,20 @@ export interface ModalProps {
 // one implementation. Adds Escape-to-close and click-outside-to-close, both missing everywhere
 // today — `onClose` is always wired to the caller's existing cancel handler, so this is additive
 // dismissal, not a behavior change to what confirms/submits the dialog.
-export function Modal({ title, description, onClose, children, widthClassName = 'max-w-sm' }: ModalProps) {
+export function Modal({ title, description, onClose, children, widthClassName = 'max-w-sm', dismissible = true }: ModalProps) {
   const titleId = useId();
 
   useEffect(() => {
+    if (!dismissible) return undefined;
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') onClose();
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, dismissible]);
 
   function handleOverlayMouseDown(event: MouseEvent<HTMLDivElement>): void {
-    if (event.target === event.currentTarget) onClose();
+    if (dismissible && event.target === event.currentTarget) onClose();
   }
 
   return (
