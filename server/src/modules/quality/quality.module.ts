@@ -1,0 +1,63 @@
+import { Module, OnModuleInit } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { PdfModule } from '../../common/pdf/pdf.module';
+import { StorageModule } from '../../common/storage/storage.module';
+import { AuditModule } from '../../platform/audit/audit.module';
+import { User, UserSchema } from '../../platform/auth/schemas/user.schema';
+import { EsignModule } from '../../platform/esign/esign.module';
+import { DueDateScannerRegistry } from '../../platform/notifications/due-date/due-date-scanner.registry';
+import { NumberingModule } from '../../platform/numbering/numbering.module';
+import { QrModule } from '../../platform/qr/qr.module';
+import { Department, DepartmentSchema } from '../../platform/tenant/schemas/department.schema';
+import { Tenant, TenantSchema } from '../../platform/tenant/schemas/tenant.schema';
+import { WorkflowModule } from '../../platform/workflow/workflow.module';
+import { CapaController } from './capa.controller';
+import { CapaOverdueScanner } from './capa-overdue.scanner';
+import { CapaService } from './capa.service';
+import { DeviationOverdueScanner } from './deviation-overdue.scanner';
+import { DeviationService } from './deviation.service';
+import { DeviationsController } from './deviations.controller';
+import { QualityLookupController } from './quality-lookup.controller';
+import { QualityReportService } from './quality-report.service';
+import { QualityWorkflowListener } from './quality-workflow.listener';
+import { Capa, CapaSchema } from './schemas/capa.schema';
+import { Deviation, DeviationSchema } from './schemas/deviation.schema';
+
+// Quality module — DEV (SPEC.md §7.5) and CAPA (§7.6). One business module because DEV-5 links
+// deviations and CAPAs directly. Depends only on platform services; links to equipment, rooms
+// and lots are resolved through the PLT-7 QR registry, never by reading another module.
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: Deviation.name, schema: DeviationSchema },
+      { name: Capa.name, schema: CapaSchema },
+      { name: Department.name, schema: DepartmentSchema },
+      { name: Tenant.name, schema: TenantSchema },
+      { name: User.name, schema: UserSchema },
+    ]),
+    AuditModule,
+    EsignModule,
+    NumberingModule,
+    QrModule,
+    WorkflowModule,
+    StorageModule,
+    PdfModule,
+  ],
+  controllers: [DeviationsController, CapaController, QualityLookupController],
+  providers: [DeviationService, CapaService, QualityReportService, QualityWorkflowListener, DeviationOverdueScanner, CapaOverdueScanner],
+  exports: [DeviationService, CapaService],
+})
+export class QualityModule implements OnModuleInit {
+  constructor(
+    // PLT-6 NotificationsModule is global — injectable without importing the dynamic module.
+    private readonly scannerRegistry: DueDateScannerRegistry,
+    private readonly deviationScanner: DeviationOverdueScanner,
+    private readonly capaScanner: CapaOverdueScanner,
+  ) {}
+
+  // DEV-7 / CAPA-5: register the overdue scanners into the PLT-6 daily-scan framework.
+  onModuleInit(): void {
+    this.scannerRegistry.register(this.deviationScanner);
+    this.scannerRegistry.register(this.capaScanner);
+  }
+}

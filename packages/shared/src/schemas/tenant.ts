@@ -21,6 +21,10 @@ const tenantSettingsSchema = z.object({
   notificationEmailMode: z.nativeEnum(NotificationEmailMode).default(NotificationEmailMode.IMMEDIATE),
   // TRN-5: default grace period chosen to match a typical GMP SOP read-and-understood window.
   trainingGracePeriodDays: z.coerce.number().int().min(1).default(7),
+  // DEV-3 / DEV-7: default investigation due dates per class (provisional defaults 15 / 30 / 45).
+  deviationDueDaysCritical: z.coerce.number().int().min(1).max(365).default(15),
+  deviationDueDaysMajor: z.coerce.number().int().min(1).max(365).default(30),
+  deviationDueDaysMinor: z.coerce.number().int().min(1).max(365).default(45),
   // EQP-4: default true — a GxP system should default to the safer, blocking behavior.
   blockUsageWhenCalibrationOverdue: z.coerce.boolean().default(true),
   // EQP-7: null until the tenant designates a maintenance Role.

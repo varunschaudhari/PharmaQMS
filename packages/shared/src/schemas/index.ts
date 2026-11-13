@@ -14,3 +14,4 @@ export * from './room';
 export * from './material-lot';
 export * from './change-reason';
 export * from './date-input';
+export * from './quality';

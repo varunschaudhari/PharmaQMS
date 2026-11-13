@@ -121,17 +121,32 @@ function ResolvedEntity({ code }: { code: string }) {
   // EQP-3: equipment scans render the real status card; every other entity type still gets the
   // generic stub until its own module lands.
   if (data.entityType === 'Equipment') {
-    return <EquipmentStatusCard equipmentId={data.entityId} />;
+    return (
+      <>
+        <EquipmentStatusCard equipmentId={data.entityId} />
+        <ReportDeviationLink code={code} />
+      </>
+    );
   }
 
   // QRX-1: room scans render the cleaning status card.
   if (data.entityType === 'Room') {
-    return <RoomStatusCard roomId={data.entityId} />;
+    return (
+      <>
+        <RoomStatusCard roomId={data.entityId} />
+        <ReportDeviationLink code={code} />
+      </>
+    );
   }
 
   // QRX-2: material lot scans render the status-verification card.
   if (data.entityType === 'MaterialLot') {
-    return <MaterialLotStatusCard lotId={data.entityId} />;
+    return (
+      <>
+        <MaterialLotStatusCard lotId={data.entityId} />
+        <ReportDeviationLink code={code} />
+      </>
+    );
   }
 
   // TRN-8: trainer-led session scans render the mark-my-attendance card.
@@ -148,5 +163,18 @@ function ResolvedEntity({ code }: { code: string }) {
         The {data.entityType} mobile view arrives with its module in Phase 1.
       </p>
     </div>
+  );
+}
+
+// DEV-2: every equipment / room / lot status card offers "Report deviation", pre-filled with the
+// scanned entity. Reporting needs only a signed-in user (DEV-1).
+function ReportDeviationLink({ code }: { code: string }) {
+  return (
+    <Link
+      to={`/s/${code}/report-deviation`}
+      className="mt-4 block w-full rounded-lg border border-danger-300 bg-surface px-4 py-3 text-center text-sm font-semibold text-danger-700 shadow-sm hover:bg-danger-50"
+    >
+      Report deviation
+    </Link>
   );
 }

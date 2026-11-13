@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../../auth/context/auth-context';
 import { signFakeAccessTokenForTest } from '../../../lib/jwt.test-helpers';
+import { MemoryRouter } from 'react-router-dom';
 import { CalibrationPanel } from './calibration-panel';
 
 const {
@@ -41,7 +42,10 @@ function renderPanel(permissions: PermissionKey[]) {
   return render(
     <AuthProvider>
       <QueryClientProvider client={queryClient}>
-        <CalibrationPanel equipmentId="eq-1" />
+        {/* The panel links out (DEV-8 "Raise deviation"), so it needs the router it always has in the app. */}
+        <MemoryRouter>
+          <CalibrationPanel equipmentId="eq-1" equipmentLabel="EQP-0001 — pH meter" />
+        </MemoryRouter>
       </QueryClientProvider>
     </AuthProvider>,
   );
@@ -131,6 +135,17 @@ describe('EQP-4 EQP-5 CalibrationPanel', () => {
         'rec-2',
         expect.objectContaining({ outcome: 'release', note: 'Risk assessed as acceptable.', signingToken: 'tok-1' }),
       ),
+    );
+  });
+
+  it('DEV-8: a failed calibration offers "Raise deviation", pre-filled with the equipment and linked to the record', async () => {
+    fetchCalibrationRecords.mockResolvedValue([
+      { id: 'rec-9', tenantId: 't1', equipmentId: 'eq-1', scheduleId: 'sch-1', performedDate: '2026-06-01T00:00:00.000Z', result: 'fail', certificateFileName: 'c.pdf', certificateContentType: 'application/pdf', toleranceNotes: null, impactAssessmentNote: 'Drifted 8%.', status: 'pending_qa_verification', deviationRef: null, recordedByUserId: 'u1', createdAt: '2026-06-01T00:00:00.000Z' },
+    ]);
+    renderPanel([]);
+    const link = await screen.findByRole('link', { name: 'Raise deviation' });
+    expect(link.getAttribute('href')).toBe(
+      `/quality/deviations/new?equipmentId=eq-1&calibrationRecordId=rec-9&linkLabel=${encodeURIComponent('EQP-0001 — pH meter')}`,
     );
   });
 });

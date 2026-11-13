@@ -9,6 +9,8 @@ export enum SignatureMeaning {
   // EQP-9: PM completion is a single-step e-sign (unlike EQP-7's separate engineer-completion +
   // configurable QA-verification) — one distinct meaning for that one step.
   PM_COMPLETED = 'pm_completed',
+  // CAPA-2: the action owner attests the CAPA action is done (with completion note + evidence).
+  ACTION_COMPLETED = 'action_completed',
 }
 
 export const SIGNATURE_MEANING_LABELS: Record<SignatureMeaning, string> = {
@@ -18,4 +20,5 @@ export const SIGNATURE_MEANING_LABELS: Record<SignatureMeaning, string> = {
   [SignatureMeaning.VERIFIED_BY]: 'Verified by',
   [SignatureMeaning.QA_DISPOSITION]: 'QA Disposition',
   [SignatureMeaning.PM_COMPLETED]: 'PM Completed by',
+  [SignatureMeaning.ACTION_COMPLETED]: 'Action completed by',
 };

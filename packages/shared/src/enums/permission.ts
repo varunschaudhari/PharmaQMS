@@ -11,6 +11,9 @@ export enum PermissionModule {
   // QRX-2 (SPEC.md §7.4): material lots are their own master entity — same "own module, own
   // permissions" precedent as ROOMS.
   MATERIALS = 'materials',
+  // DEV / CAPA (SPEC.md §7.5–7.6, Phase 2).
+  DEVIATIONS = 'deviations',
+  CAPA = 'capa',
 }
 
 export enum PermissionAction {

@@ -180,6 +180,70 @@ Chosen to match existing skills (MERN) and validated patterns from prior builds 
 | QRX-1 | P1 | Room/area master with QR: scan → cleaning status (last cleaned, by whom, due), log cleaning entry (same pattern as EQP-6). |
 | QRX-2 | P1 | Material status QR label: generated against a material/lot entry with status Quarantine/Approved/Rejected; scan shows status + QA sign-off details. **View + status-change by QA only. No quantities. No movement.** (See Non-Goals.) |
 
+
+### 7.5–7.7 Phase 2 modules — Deviations, CAPA, Change Control
+
+**Status: provisional.** Approved for build on 2026-11-13 from the proposal in
+`docs/spec-proposals/phase-2-deviations-capa-change-control.md`. Field lists, classification
+definitions and due-date defaults are to be confirmed against the design partner's SOPs (§10);
+changes after that review follow the normal CHANGELOG impact assessment.
+
+Decisions taken at approval:
+- Deviation due-date defaults per class are tenant-configurable: Critical 15 days, Major 30 days, Minor 45 days.
+- CHG-6 blocks submission of a new document version without an approved change request, for the document types a tenant designates; other types only link.
+- Build order: DEV-1…9 and CAPA-1…5 + CAPA-8 first. CAPA-6 and CAPA-7 are built with Change Control, because CAPA-7 is defined through CHG and CAPA-6 shares CHG-7's hand-off to Training.
+
+All three modules use the PLT services: audit trail and History tab, e-signatures with a signature
+manifest on PDFs, PLT-4 approval steps, PLT-5 numbering, PLT-6 due/overdue notifications, the
+mandatory §5.1 reason for changes, and tenant-timezone display.
+
+### 7.5 Module: Deviations (DEV)
+
+**Lifecycle:** `Draft → Logged → Under Investigation → Pending QA Closure → Closed`; a draft that was never logged may be `Cancelled`.
+
+| ID | P | Requirement |
+|---|---|---|
+| DEV-1 | P0 | Log a deviation: number (PLT-5), title, description, date/time of occurrence (plant time), date discovered, department, type (planned / unplanned), free-text product/batch reference, reporter (automatic). Optional links to equipment, room, material lot and document version. |
+| DEV-2 | P0 | Report from the shop floor: a "Report deviation" action on the QR status cards for equipment, rooms and lots, pre-filled with the scanned entity. |
+| DEV-3 | P0 | QA triage: classification (critical / major / minor), immediate-action / containment note, initial impact assessment, assigned investigator, due date (tenant default per class). Triage is e-signed ("Reviewed by"). |
+| DEV-4 | P0 | Investigation: root-cause analysis (method: 5-Why / Fishbone / Other, plus free text), root-cause category, product impact assessment, attachments. |
+| DEV-5 | P0 | CAPA linkage: a deviation can raise one or more CAPAs or link existing ones; it can't be closed while a linked CAPA marked "required for closure" is not yet closed. |
+| DEV-6 | P0 | Closure: QA closure e-signature through a PLT-4 workflow (configurable steps). Closed deviations are read-only; corrections need a new linked deviation or an addendum entry. |
+| DEV-7 | P0 | Overdue tracking: due-soon/overdue scanner, notifications, QA dashboard widget. Extending a due date is an audited change with a mandatory reason. |
+| DEV-8 | P1 | EQP-5 integration: a failed / out-of-tolerance calibration offers "Raise deviation", pre-filled and linked to the calibration record. |
+| DEV-9 | P1 | Deviation register and trend report (by class, department, root-cause category, period), with CSV and PDF export. |
+
+### 7.6 Module: CAPA
+
+**Lifecycle:** `Draft → Pending Plan Approval → In Progress → Pending Effectiveness Check → Closed — Effective` or `Closed — Not Effective` (which raises a linked follow-up CAPA); a draft may be `Cancelled`.
+
+| ID | P | Requirement |
+|---|---|---|
+| CAPA-1 | P0 | Create a CAPA: number (PLT-5), source (deviation / audit observation / complaint / OOS / management review / other), problem statement, linked source record(s), owner, department, target date. |
+| CAPA-2 | P0 | Action plan: one or more actions, each corrective or preventive, with description, owner and due date. Completing an action needs a completion note plus evidence (file upload), and is e-signed by the owner. |
+| CAPA-3 | P0 | Plan approval: the action plan is approved through PLT-4 before work starts. |
+| CAPA-4 | P0 | Effectiveness check: criteria and a scheduled date set before plan approval. When due, QA records "effective" or "not effective" with justification (e-signed). Not effective raises a new linked CAPA. |
+| CAPA-5 | P0 | Overdue tracking for CAPAs, actions and effectiveness checks (scanner, notifications, dashboard). Due-date extensions need a mandatory reason and QA approval permission. |
+| CAPA-6 | P1 | Training linkage: a "retraining" action creates TRN assignments for the chosen document version and users or roles, and completes when they're all trained. *(Built with Change Control.)* |
+| CAPA-7 | P1 | Document linkage: a "document revision" action links to a DOC revision, via CHG when change control applies (CHG-6). *(Built with Change Control.)* |
+| CAPA-8 | P1 | CAPA register and metrics (on-time closure %, effectiveness rate, ageing), with CSV and PDF export. |
+
+### 7.7 Module: Change Control (CHG)
+
+**Lifecycle:** `Draft → Impact Assessment → Pending Approval → Approved → Implementation → Pending Closure Verification → Closed`, plus `Rejected` and `Cancelled` (drafts).
+
+| ID | P | Requirement |
+|---|---|---|
+| CHG-1 | P0 | Raise a change request: number (PLT-5), title, description, justification, change type (document / equipment / process / facility / supplier / computerized system), temporary or permanent, proposed implementation date, initiator. Links to affected documents, equipment, rooms and materials. |
+| CHG-2 | P0 | Impact assessment: each impacted function (tenant-configurable list) records impact yes/no with notes. Risk classification minor / major with rationale. Assessments are e-signed ("Reviewed by"). |
+| CHG-3 | P0 | Approval through PLT-4, with steps that can depend on risk. E-signed ("Approved by"). Rejection returns the request to the initiator with a mandatory comment. |
+| CHG-4 | P0 | Implementation plan: tasks (owner, due date, completion note, evidence). The change can't be closed until every task is complete. |
+| CHG-5 | P0 | Closure verification: QA verifies implementation is complete and every linked document revision is Effective, then closes with an e-signature ("Verified by"). |
+| CHG-6 | P0 | Link to document revisions (DOC-2/DOC-3): a new document version can reference an approved change request. For the document types a tenant designates, submitting a new version for approval is blocked until it is linked to an Approved change request. |
+| CHG-7 | P1 | Training impact: when a linked document version becomes Effective, TRN-3 retraining runs as today; the change request shows the training-completion status of its linked versions. |
+| CHG-8 | P1 | Equipment and system changes: linking equipment flags it "change in progress"; closure can require a requalification record (EQP-8). |
+| CHG-9 | P1 | Change-control register and ageing report, with CSV and PDF export. |
+
 ---
 
 ## 8. Phasing & Build Order (Claude Code sessions)

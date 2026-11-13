@@ -19,3 +19,5 @@ export * from './material-lot';
 export * from './training-assessment';
 export * from './calibration-agency';
 export * from './spare-part';
+export * from './deviation';
+export * from './capa';

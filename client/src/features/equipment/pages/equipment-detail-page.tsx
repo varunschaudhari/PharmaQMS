@@ -131,7 +131,7 @@ export function EquipmentDetailPage() {
         </Card>
       )}
 
-      <CalibrationPanel equipmentId={equipment.id} />
+      <CalibrationPanel equipmentId={equipment.id} equipmentLabel={`${equipment.equipmentCode} — ${equipment.name}`} />
 
       <QualificationPanel equipmentId={equipment.id} />
 

@@ -15,4 +15,8 @@ import type { PermissionKey } from './enums/permission';
 // their existing, unchanged behavior — this map is additive, not a behavior change for anything else.
 export const WORKFLOW_SUBMIT_ENTITY_TYPE_PERMISSION: Readonly<Record<string, PermissionKey>> = {
   DocumentVersion: 'documents:edit',
+  // DEV-6 / CAPA-3: closure and plan approval are submitted by their own modules' endpoints;
+  // the generic endpoint must not become a permission-free back door to the same effect.
+  Deviation: 'deviations:edit',
+  Capa: 'capa:edit',
 };

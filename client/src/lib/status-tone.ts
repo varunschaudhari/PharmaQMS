@@ -1,6 +1,9 @@
 import {
+  CapaStatus,
   CalibrationAgencyStatus,
   CalibrationStatus,
+  DeviationClassification,
+  DeviationStatus,
   DocumentStatus,
   EquipmentStatus,
   MaintenanceTaskStatus,
@@ -135,3 +138,30 @@ export const TRAINING_ASSESSMENT_STATUS_TONE: Record<TrainingAssessmentStatus, T
 export function toneFor<T extends string>(map: Record<T, ToneEntry>, value: T): ToneEntry {
   return map[value] ?? { tone: 'neutral', label: value };
 }
+
+// DEV (SPEC.md §7.5): deviation lifecycle and classification.
+export const DEVIATION_STATUS_TONE: Record<DeviationStatus, ToneEntry> = {
+  [DeviationStatus.DRAFT]: { tone: 'neutral', label: 'Draft' },
+  [DeviationStatus.LOGGED]: { tone: 'warning', label: 'Logged' },
+  [DeviationStatus.UNDER_INVESTIGATION]: { tone: 'info', label: 'Under investigation' },
+  [DeviationStatus.PENDING_QA_CLOSURE]: { tone: 'info', label: 'Pending QA closure' },
+  [DeviationStatus.CLOSED]: { tone: 'success', label: 'Closed' },
+  [DeviationStatus.CANCELLED]: { tone: 'neutral', label: 'Cancelled' },
+};
+
+export const DEVIATION_CLASSIFICATION_TONE: Record<DeviationClassification, ToneEntry> = {
+  [DeviationClassification.CRITICAL]: { tone: 'danger', label: 'Critical' },
+  [DeviationClassification.MAJOR]: { tone: 'warning', label: 'Major' },
+  [DeviationClassification.MINOR]: { tone: 'neutral', label: 'Minor' },
+};
+
+// CAPA (SPEC.md §7.6).
+export const CAPA_STATUS_TONE: Record<CapaStatus, ToneEntry> = {
+  [CapaStatus.DRAFT]: { tone: 'neutral', label: 'Draft' },
+  [CapaStatus.PENDING_PLAN_APPROVAL]: { tone: 'info', label: 'Pending plan approval' },
+  [CapaStatus.IN_PROGRESS]: { tone: 'info', label: 'In progress' },
+  [CapaStatus.PENDING_EFFECTIVENESS_CHECK]: { tone: 'warning', label: 'Pending effectiveness check' },
+  [CapaStatus.CLOSED_EFFECTIVE]: { tone: 'success', label: 'Closed — effective' },
+  [CapaStatus.CLOSED_NOT_EFFECTIVE]: { tone: 'danger', label: 'Closed — not effective' },
+  [CapaStatus.CANCELLED]: { tone: 'neutral', label: 'Cancelled' },
+};

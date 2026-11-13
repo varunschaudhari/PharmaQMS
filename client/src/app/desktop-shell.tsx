@@ -1,6 +1,7 @@
 import {
   ChevronDown,
   ChevronRight,
+  ClipboardCheck,
   DoorOpen,
   FileText,
   FlaskConical,
@@ -87,6 +88,17 @@ const NAV_GROUPS: NavGroup[] = [
     icon: Package,
     basePath: '/materials',
     items: [{ to: '/materials', label: 'Material lots', end: true }],
+  },
+  {
+    // DEV / CAPA (SPEC.md §7.5–7.6). Open to everyone: any user can report a deviation (DEV-1),
+    // and owners / investigators see their own records; the registers are permission-gated.
+    label: 'Quality',
+    icon: ClipboardCheck,
+    basePath: '/quality',
+    items: [
+      { to: '/quality/deviations', label: 'Deviations' },
+      { to: '/quality/capa', label: 'CAPA' },
+    ],
   },
   {
     label: 'Test Records',

@@ -1,3 +1,5 @@
+**Status: APPROVED 2026-11-13 and merged into SPEC.md §7.5–7.7 (provisional). This file is kept for history; SPEC.md is the source of truth.**
+
 # PROPOSAL — SPEC.md §7.5–7.7: Deviations, CAPA, Change Control (Phase 2)
 
 **Status: DRAFT, not approved. No code may be written against these IDs until they are approved

@@ -20,6 +20,7 @@ import { fetchCalibrationAgencies } from '../../../lib/calibration-agency-api';
 import { fetchRejectedMaterialLots } from '../../../lib/material-lot-api';
 import { fetchRoomCleaningDue } from '../../../lib/room-api';
 import { fetchMyPendingTasks } from '../../../lib/workflow-api';
+import { fetchCapas, fetchDeviations } from '../../../lib/quality-api';
 import { formatDueRelative, formatRelative } from '../../../lib/relative-time';
 import { loadDashboardPreferences, saveDashboardPreferences, type WidgetPreference } from '../../../lib/dashboard-preferences';
 import { formatDate } from '../../../lib/tenant-time';
@@ -36,6 +37,8 @@ const WIDGET_IDS = [
   'overdue-room-cleaning',
   'rejected-material-lots',
   'expired-agency-accreditation',
+  'overdue-deviations',
+  'overdue-capas',
 ] as const;
 
 const WIDGET_LABELS: Record<(typeof WIDGET_IDS)[number], string> = {
@@ -46,6 +49,8 @@ const WIDGET_LABELS: Record<(typeof WIDGET_IDS)[number], string> = {
   'overdue-room-cleaning': 'Overdue room cleaning',
   'rejected-material-lots': 'Rejected material lots',
   'expired-agency-accreditation': 'Expired agency accreditation',
+  'overdue-deviations': 'Overdue deviations',
+  'overdue-capas': 'Overdue CAPAs',
 };
 
 // Buckets a list of ISO due-date strings by how overdue they are — a lightweight severity
@@ -195,6 +200,8 @@ export function QaHomePage() {
   const canViewDocuments = permissions.includes('documents:view');
   const canViewRooms = permissions.includes('rooms:view');
   const canViewMaterials = permissions.includes('materials:view');
+  const canViewDeviations = permissions.includes('deviations:view');
+  const canViewCapa = permissions.includes('capa:view');
 
   const [preferences, setPreferences] = useState<WidgetPreference[]>(() => loadDashboardPreferences([...WIDGET_IDS]));
   const [showCustomize, setShowCustomize] = useState(false);
@@ -244,6 +251,18 @@ export function QaHomePage() {
     queryKey: ['room-cleaning-due'],
     queryFn: fetchRoomCleaningDue,
     enabled: canViewRooms,
+  });
+
+  // DEV-7 / CAPA-5: QA dashboard widgets for overdue investigations and CAPAs.
+  const { data: overdueDeviations, isLoading: overdueDeviationsLoading } = useQuery({
+    queryKey: ['deviations', { overdue: true }, 'dashboard'],
+    queryFn: () => fetchDeviations({ overdue: true }, 1, MAX_ROWS),
+    enabled: canViewDeviations,
+  });
+  const { data: overdueCapas, isLoading: overdueCapasLoading } = useQuery({
+    queryKey: ['capas', { overdue: true }, 'dashboard'],
+    queryFn: () => fetchCapas({ overdue: true }, 1, MAX_ROWS),
+    enabled: canViewCapa,
   });
 
   const { data: rejectedLots, isLoading: rejectedLotsLoading } = useQuery({
@@ -425,6 +444,49 @@ export function QaHomePage() {
         </DashboardCard>
       ),
     },
+  };
+
+  widgets['overdue-deviations'] = {
+    permitted: canViewDeviations,
+    node: (
+      <DashboardCard
+        title="Overdue deviations"
+        count={overdueDeviations?.meta.total ?? 0}
+        viewAllTo="/quality/deviations"
+        emptyLabel="No deviation investigations are overdue."
+        isLoading={overdueDeviationsLoading}
+      >
+        {(overdueDeviations?.data ?? []).map((deviation) => (
+          <li key={deviation.id}>
+            <Link to={`/quality/deviations/${deviation.id}`} className="font-medium text-brand-700 hover:underline">
+              {deviation.deviationNumber} — {deviation.title}
+            </Link>
+            <span className="text-neutral-500"> — due {deviation.dueDate?.slice(0, 10)}</span>
+          </li>
+        ))}
+      </DashboardCard>
+    ),
+  };
+  widgets['overdue-capas'] = {
+    permitted: canViewCapa,
+    node: (
+      <DashboardCard
+        title="Overdue CAPAs"
+        count={overdueCapas?.meta.total ?? 0}
+        viewAllTo="/quality/capa"
+        emptyLabel="No CAPAs, actions or effectiveness checks are overdue."
+        isLoading={overdueCapasLoading}
+      >
+        {(overdueCapas?.data ?? []).map((capa) => (
+          <li key={capa.id}>
+            <Link to={`/quality/capa/${capa.id}`} className="font-medium text-brand-700 hover:underline">
+              {capa.capaNumber} — {capa.title}
+            </Link>
+            <span className="text-neutral-500"> — owner {capa.ownerName}</span>
+          </li>
+        ))}
+      </DashboardCard>
+    ),
   };
 
   const permittedIds = new Set(Object.entries(widgets).filter(([, w]) => w?.permitted).map(([id]) => id));

@@ -38,6 +38,12 @@ import { EQUIPMENT_NUMBERING_TYPE } from '../modules/equipment/equipment-entity-
 import { Equipment, EquipmentDocument } from '../modules/equipment/schemas/equipment.schema';
 import { EquipmentService } from '../modules/equipment/equipment.service';
 import { MATERIAL_LOT_NUMBERING_TYPE } from '../modules/materials/material-lot-entity-types';
+import {
+  CAPA_ENTITY_TYPE,
+  CAPA_NUMBERING_TYPE,
+  DEVIATION_ENTITY_TYPE,
+  DEVIATION_NUMBERING_TYPE,
+} from '../modules/quality/quality-entity-types';
 import { MaterialLot, MaterialLotDocument } from '../modules/materials/schemas/material-lot.schema';
 import { MaterialLotService } from '../modules/materials/material-lot.service';
 import { ROOM_NUMBERING_TYPE } from '../modules/rooms/room-entity-types';
@@ -63,7 +69,7 @@ const DEMO_TENANT_ID = '000000000000000000000001';
 const DEMO_PASSWORD = 'Demo123!';
 
 const { VIEW, CREATE, EDIT, REVIEW, APPROVE, ADMIN } = PermissionAction;
-const { DOCUMENTS, TRAINING, EQUIPMENT, ROOMS, MATERIALS, ADMIN: ADMIN_MODULE } = PermissionModule;
+const { DOCUMENTS, TRAINING, EQUIPMENT, ROOMS, MATERIALS, DEVIATIONS, CAPA, ADMIN: ADMIN_MODULE } = PermissionModule;
 
 function perms(module: PermissionModule, actions: PermissionAction[]): PermissionKey[] {
   return actions.map((action): PermissionKey => `${module}:${action}`);
@@ -80,6 +86,8 @@ const ROLE_DEFINITIONS: Array<{ name: string; permissions: PermissionKey[] }> = 
       ...perms(EQUIPMENT, EVERY_ACTION),
       ...perms(ROOMS, EVERY_ACTION),
       ...perms(MATERIALS, EVERY_ACTION),
+      ...perms(DEVIATIONS, EVERY_ACTION),
+      ...perms(CAPA, EVERY_ACTION),
       ...perms(ADMIN_MODULE, EVERY_ACTION),
     ],
   },
@@ -91,6 +99,8 @@ const ROLE_DEFINITIONS: Array<{ name: string; permissions: PermissionKey[] }> = 
       ...perms(EQUIPMENT, EVERY_ACTION),
       ...perms(ROOMS, EVERY_ACTION),
       ...perms(MATERIALS, EVERY_ACTION),
+      ...perms(DEVIATIONS, EVERY_ACTION),
+      ...perms(CAPA, EVERY_ACTION),
       ...perms(ADMIN_MODULE, [VIEW]),
     ],
   },
@@ -102,6 +112,9 @@ const ROLE_DEFINITIONS: Array<{ name: string; permissions: PermissionKey[] }> = 
       ...perms(EQUIPMENT, [VIEW, CREATE, EDIT]),
       ...perms(ROOMS, [VIEW, CREATE, EDIT]),
       ...perms(MATERIALS, [VIEW, CREATE]),
+      // DEV-4 / CAPA-2: department heads investigate and own CAPAs; QA triages and approves.
+      ...perms(DEVIATIONS, [VIEW, EDIT]),
+      ...perms(CAPA, [VIEW, CREATE, EDIT]),
     ],
   },
   {
@@ -114,6 +127,8 @@ const ROLE_DEFINITIONS: Array<{ name: string; permissions: PermissionKey[] }> = 
       // QRX-2: status-change ("QA Disposition") is QA-only — QA Executive gets APPROVE alongside
       // view/create, unlike Dept Head above.
       ...perms(MATERIALS, [VIEW, CREATE, APPROVE]),
+      ...perms(DEVIATIONS, [VIEW, CREATE, EDIT]),
+      ...perms(CAPA, [VIEW, CREATE, EDIT]),
     ],
   },
   {
@@ -148,6 +163,9 @@ const NUMBERING_SCHEMES = [
   { entityType: MATERIAL_LOT_NUMBERING_TYPE, prefix: 'LOT', useDepartmentToken: false, paddingWidth: 3, yearlyReset: false },
   { entityType: TEST_RECORD_NUMBERING_TYPE, prefix: 'TR', useDepartmentToken: false, paddingWidth: 4, yearlyReset: false },
   { entityType: TRAINING_SESSION_NUMBERING_TYPE, prefix: 'TRS', useDepartmentToken: false, paddingWidth: 4, yearlyReset: false },
+  // DEV-1 / CAPA-1: department is optional on a deviation, so no department token; yearly series.
+  { entityType: DEVIATION_NUMBERING_TYPE, prefix: 'DEV', useDepartmentToken: false, paddingWidth: 4, yearlyReset: true },
+  { entityType: CAPA_NUMBERING_TYPE, prefix: 'CAPA', useDepartmentToken: false, paddingWidth: 4, yearlyReset: true },
 ];
 
 const USERS: Array<{ email: string; fullName: string; role: string; department: string | null }> = [
@@ -343,7 +361,22 @@ async function seed(): Promise<void> {
       });
       templatesCreated += 1;
     }
-    console.log(`✓ workflow templates (PLT-4, 2-step review → approval): ${templatesCreated} created`);
+    // DEV-6: deviation closure is a QA Head e-signature; CAPA-3: the CAPA plan goes through the
+    // same department review → QA approval as documents. Both are editable in Workflow admin.
+    const qualityTemplates = [
+      {
+        entityType: DEVIATION_ENTITY_TYPE,
+        name: 'Deviation QA Closure',
+        steps: [{ name: 'QA Head Closure', roleId: qaHeadRoleId, signatureMeaning: SignatureMeaning.APPROVED_BY, rejectToStepIndex: null }],
+      },
+      { entityType: CAPA_ENTITY_TYPE, name: 'CAPA Plan Approval', steps: approvalSteps },
+    ];
+    for (const template of qualityTemplates) {
+      if (existingTemplates.has(template.entityType)) continue;
+      await workflowService.createTemplate({ tenantId: DEMO_TENANT_ID, ...template });
+      templatesCreated += 1;
+    }
+    console.log(`✓ workflow templates (PLT-4, documents / test records / deviations / CAPA): ${templatesCreated} created`);
 
     // EQP-7: breakdown-triggered maintenance tasks are assigned to this role.
     await tenantService.updateSettings(DEMO_TENANT_ID, {

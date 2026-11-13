@@ -16,6 +16,9 @@ export interface UpdateTenantSettingsInput {
   refreshTokenTtlDaysRemembered?: number;
   notificationEmailMode?: string;
   trainingGracePeriodDays?: number;
+  deviationDueDaysCritical?: number;
+  deviationDueDaysMajor?: number;
+  deviationDueDaysMinor?: number;
   blockUsageWhenCalibrationOverdue?: boolean;
   maintenanceRoleId?: string | null;
   requireMaintenanceVerification?: boolean;
@@ -93,6 +96,12 @@ export class TenantService {
       refreshTokenTtlDaysRemembered: tenant.settings.refreshTokenTtlDaysRemembered,
       notificationEmailMode: tenant.settings.notificationEmailMode,
       trainingGracePeriodDays: tenant.settings.trainingGracePeriodDays,
+      // PLT-2: every audited setting appears in the before-snapshot so the diff is accurate.
+      idleLogoutMinutes: tenant.settings.idleLogoutMinutes,
+      idleLockMinutesRemembered: tenant.settings.idleLockMinutesRemembered,
+      deviationDueDaysCritical: tenant.settings.deviationDueDaysCritical,
+      deviationDueDaysMajor: tenant.settings.deviationDueDaysMajor,
+      deviationDueDaysMinor: tenant.settings.deviationDueDaysMinor,
       blockUsageWhenCalibrationOverdue: tenant.settings.blockUsageWhenCalibrationOverdue,
       maintenanceRoleId: tenant.settings.maintenanceRoleId,
       requireMaintenanceVerification: tenant.settings.requireMaintenanceVerification,
@@ -121,6 +130,9 @@ function toTenantData(doc: {
     idleLockMinutesRemembered?: number;
     notificationEmailMode: string;
     trainingGracePeriodDays: number;
+    deviationDueDaysCritical?: number;
+    deviationDueDaysMajor?: number;
+    deviationDueDaysMinor?: number;
     blockUsageWhenCalibrationOverdue: boolean;
     maintenanceRoleId: string | null;
     requireMaintenanceVerification: boolean;
@@ -144,6 +156,10 @@ function toTenantData(doc: {
       idleLockMinutesRemembered: doc.settings.idleLockMinutesRemembered ?? 5,
       notificationEmailMode: doc.settings.notificationEmailMode as TenantData['settings']['notificationEmailMode'],
       trainingGracePeriodDays: doc.settings.trainingGracePeriodDays,
+      // DEV-3: tenants provisioned before these settings existed fall back to the schema defaults.
+      deviationDueDaysCritical: doc.settings.deviationDueDaysCritical ?? 15,
+      deviationDueDaysMajor: doc.settings.deviationDueDaysMajor ?? 30,
+      deviationDueDaysMinor: doc.settings.deviationDueDaysMinor ?? 45,
       blockUsageWhenCalibrationOverdue: doc.settings.blockUsageWhenCalibrationOverdue,
       maintenanceRoleId: doc.settings.maintenanceRoleId,
       requireMaintenanceVerification: doc.settings.requireMaintenanceVerification,

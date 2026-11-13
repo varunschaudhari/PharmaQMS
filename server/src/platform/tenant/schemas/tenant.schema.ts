@@ -48,6 +48,17 @@ export class TenantSettings {
   @Prop({ type: Number, required: true, default: 7 })
   trainingGracePeriodDays!: number;
 
+  // DEV-3 / DEV-7 (SPEC.md §7.5): default investigation due date, in days after triage, per
+  // deviation classification. Provisional defaults pending the design partner's SOPs.
+  @Prop({ type: Number, required: true, default: 15 })
+  deviationDueDaysCritical!: number;
+
+  @Prop({ type: Number, required: true, default: 30 })
+  deviationDueDaysMajor!: number;
+
+  @Prop({ type: Number, required: true, default: 45 })
+  deviationDueDaysMinor!: number;
+
   // EQP-4: whether overdue calibration blocks usage logging (with a warning) or just warns.
   @Prop({ type: Boolean, required: true, default: true })
   blockUsageWhenCalibrationOverdue!: boolean;

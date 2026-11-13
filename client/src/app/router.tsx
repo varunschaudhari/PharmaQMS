@@ -45,6 +45,13 @@ const PmQueuePage = lazy(() => import('../features/equipment/pages/pm-queue-page
 const MaterialLotCreatePage = lazy(() => import('../features/materials/pages/material-lot-create-page').then((m) => ({ default: m.MaterialLotCreatePage })));
 const MaterialLotDetailPage = lazy(() => import('../features/materials/pages/material-lot-detail-page').then((m) => ({ default: m.MaterialLotDetailPage })));
 const MaterialLotsListPage = lazy(() => import('../features/materials/pages/material-lots-list-page').then((m) => ({ default: m.MaterialLotsListPage })));
+const DeviationCreatePage = lazy(() => import('../features/deviations/pages/deviation-create-page').then((m) => ({ default: m.DeviationCreatePage })));
+const DeviationDetailPage = lazy(() => import('../features/deviations/pages/deviation-detail-page').then((m) => ({ default: m.DeviationDetailPage })));
+const DeviationsListPage = lazy(() => import('../features/deviations/pages/deviations-list-page').then((m) => ({ default: m.DeviationsListPage })));
+const CapaCreatePage = lazy(() => import('../features/capa/pages/capa-create-page').then((m) => ({ default: m.CapaCreatePage })));
+const CapaDetailPage = lazy(() => import('../features/capa/pages/capa-detail-page').then((m) => ({ default: m.CapaDetailPage })));
+const CapaListPage = lazy(() => import('../features/capa/pages/capa-list-page').then((m) => ({ default: m.CapaListPage })));
+const ReportDeviationPage = lazy(() => import('../mobile/pages/report-deviation-page').then((m) => ({ default: m.ReportDeviationPage })));
 const RoomCleaningDuePage = lazy(() => import('../features/rooms/pages/room-cleaning-due-page').then((m) => ({ default: m.RoomCleaningDuePage })));
 const RoomCreatePage = lazy(() => import('../features/rooms/pages/room-create-page').then((m) => ({ default: m.RoomCreatePage })));
 const RoomDetailPage = lazy(() => import('../features/rooms/pages/room-detail-page').then((m) => ({ default: m.RoomDetailPage })));
@@ -77,6 +84,7 @@ export function AppRouter() {
         {/* PLT-7: mobile scan landing — no desktop shell; handles its own auth redirect so the
             scanned target survives login (SPEC.md §7.3 mobile UX). */}
         <Route path="/s/:code" element={<ScanLandingPage />} />
+        <Route path="/s/:code/report-deviation" element={<ReportDeviationPage />} />
         <Route
           path="/"
           element={
@@ -487,6 +495,66 @@ export function AppRouter() {
             <ProtectedRoute>
               <DesktopShell>
                 <MaterialLotDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quality/deviations"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <DeviationsListPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quality/deviations/new"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <DeviationCreatePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quality/deviations/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <DeviationDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quality/capa"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <CapaListPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quality/capa/new"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <CapaCreatePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quality/capa/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <CapaDetailPage />
               </DesktopShell>
             </ProtectedRoute>
           }

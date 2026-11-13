@@ -81,4 +81,17 @@ export enum AuditAction {
   // itself is never recorded anywhere but as a bcrypt hash).
   SIGNING_PIN_SET = 'signing_pin_set',
   SIGNING_PIN_RESET = 'signing_pin_reset',
+  // DEV (SPEC.md §7.5): deviation-specific events beyond create/update/status_change.
+  DEVIATION_TRIAGED = 'deviation_triaged',
+  DEVIATION_DUE_DATE_EXTENDED = 'deviation_due_date_extended',
+  DEVIATION_ATTACHMENT_ADDED = 'deviation_attachment_added',
+  DEVIATION_ADDENDUM_ADDED = 'deviation_addendum_added',
+  DEVIATION_CAPA_LINKED = 'deviation_capa_linked',
+  // CAPA (SPEC.md §7.6).
+  CAPA_ACTION_ADDED = 'capa_action_added',
+  CAPA_ACTION_UPDATED = 'capa_action_updated',
+  CAPA_ACTION_REMOVED = 'capa_action_removed',
+  CAPA_ACTION_COMPLETED = 'capa_action_completed',
+  CAPA_EFFECTIVENESS_RECORDED = 'capa_effectiveness_recorded',
+  CAPA_DUE_DATE_EXTENDED = 'capa_due_date_extended',
 }

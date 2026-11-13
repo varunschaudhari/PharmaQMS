@@ -70,6 +70,14 @@ export class QrService {
     }
   }
 
+  // PLT-7: read-only lookup of an entity's QR identity (code + display code/name), tenant-scoped.
+  // Lets a business module confirm that a QR-identified entity (equipment, room, material lot)
+  // exists in this tenant and show its code, without depending on that entity's own module.
+  async findForEntity(tenantId: string, entityType: string, entityId: string): Promise<QrCodeData | null> {
+    const doc = await this.qrCodeModel.findOne({ tenantId, entityType, entityId });
+    return doc ? this.toData(doc) : null;
+  }
+
   // PLT-7 / Iron Rule 5: a code resolves only within the caller's tenant; a foreign or unknown
   // code is indistinguishably NOT_FOUND (never reveal that the code exists elsewhere).
   async resolve(tenantId: string, code: string): Promise<QrResolutionData> {

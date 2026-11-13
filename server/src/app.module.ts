@@ -29,6 +29,7 @@ import { TrainingModule } from './modules/training/training.module';
 import { EquipmentModule } from './modules/equipment/equipment.module';
 import { RoomsModule } from './modules/rooms/room.module';
 import { MaterialsModule } from './modules/materials/material-lot.module';
+import { QualityModule } from './modules/quality/quality.module';
 
 @Module({
   imports: [
@@ -63,6 +64,7 @@ import { MaterialsModule } from './modules/materials/material-lot.module';
     EquipmentModule,
     RoomsModule,
     MaterialsModule,
+    QualityModule,
   ],
   controllers: [AppController],
   providers: [

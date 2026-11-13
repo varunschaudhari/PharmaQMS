@@ -1,7 +1,7 @@
 import { CalibrationDispositionOutcome, CalibrationResult, SignatureMeaning } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Button } from '../../../components/ui/button';
+import { Button, ButtonLink } from '../../../components/ui/button';
 import { Select, Textarea } from '../../../components/ui/form-controls';
 import { SignatureDialog } from '../../../components/ui/signature-dialog';
 import { TwoStepSignDialog } from '../../../components/ui/two-step-sign-dialog';
@@ -24,7 +24,7 @@ const APPROVE_PERMISSION = 'equipment:approve';
 // EQP-4/EQP-5: calibration schedule + record management, nested in the equipment detail page.
 // Scheduling/recording is gated to equipment:edit (engineering); QA verify/disposition sign-offs
 // are gated to equipment:approve — the same split enforced server-side by CalibrationController.
-export function CalibrationPanel({ equipmentId }: { equipmentId: string }) {
+export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId: string; equipmentLabel?: string }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
@@ -252,6 +252,18 @@ export function CalibrationPanel({ equipmentId }: { equipmentId: string }) {
                   <Button type="button" variant="secondary" size="sm" className="mt-1 border-danger-300 text-danger-700" onClick={() => setDispositionRecordId(record.id)}>
                     QA disposition
                   </Button>
+                )}
+                {/* DEV-8: a failed / out-of-tolerance calibration offers "Raise deviation", pre-filled
+                    with this equipment and linked to the calibration record. */}
+                {record.result === 'fail' && (
+                  <ButtonLink
+                    to={`/quality/deviations/new?equipmentId=${equipmentId}&calibrationRecordId=${record.id}&linkLabel=${encodeURIComponent(equipmentLabel ?? 'Equipment')}`}
+                    variant="secondary"
+                    size="sm"
+                    className="ml-2 mt-1"
+                  >
+                    Raise deviation
+                  </ButtonLink>
                 )}
               </li>
             ))}

@@ -21,6 +21,10 @@ export interface TenantSettings {
   notificationEmailMode: NotificationEmailMode;
   // TRN-5: grace period (days from assignment) before a pending training becomes overdue.
   trainingGracePeriodDays: number;
+  // DEV-3 / DEV-7: default investigation due date (days after triage) per classification.
+  deviationDueDaysCritical: number;
+  deviationDueDaysMajor: number;
+  deviationDueDaysMinor: number;
   // EQP-4: whether overdue calibration blocks usage logging (with a warning) or just warns.
   blockUsageWhenCalibrationOverdue: boolean;
   // EQP-7: the Role a breakdown-triggered maintenance task is assigned to; null until configured.

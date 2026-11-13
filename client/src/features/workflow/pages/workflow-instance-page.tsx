@@ -2,7 +2,7 @@ import { WorkflowAction } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Button } from '../../../components/ui/button';
+import { Button, ButtonLink } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { Textarea } from '../../../components/ui/form-controls';
 import { FormField } from '../../../components/ui/form-field';
@@ -13,6 +13,12 @@ import { useToast } from '../../../components/ui/toast';
 import { WorkflowStepper } from '../../../components/ui/workflow-stepper';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { actOnWorkflowStep, fetchWorkflowInstance } from '../../../lib/workflow-api';
+
+// DEV-6 / CAPA-3: approvers open the record they are signing off before they sign.
+const RECORD_ROUTES: Record<string, (entityId: string) => string> = {
+  Deviation: (entityId) => `/quality/deviations/${entityId}`,
+  Capa: (entityId) => `/quality/capa/${entityId}`,
+};
 
 export function WorkflowInstancePage() {
   const { id } = useParams<{ id: string }>();
@@ -61,7 +67,16 @@ export function WorkflowInstancePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={`${instance.entityType} — ${instance.entityId}`} />
+      <PageHeader
+        title={`${instance.entityType} — ${instance.entityId}`}
+        actions={
+          RECORD_ROUTES[instance.entityType] && (
+            <ButtonLink to={RECORD_ROUTES[instance.entityType](instance.entityId)} variant="secondary">
+              Open record
+            </ButtonLink>
+          )
+        }
+      />
 
       <WorkflowStepper instance={instance} />
 

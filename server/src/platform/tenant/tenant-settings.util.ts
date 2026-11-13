@@ -1,5 +1,6 @@
 import {
   DEFAULT_TENANT_TIMEZONE,
+  DeviationClassification,
   DEFAULT_WHATSAPP_TEMPLATE_NAMES,
   NotificationChannel,
   NotificationEmailMode,
@@ -63,6 +64,18 @@ export function resolveNotificationEmailMode(tenant: TenantDocument | null): Not
 // TRN-5: default matches the platform default (7 days) when no tenant document exists.
 export function resolveTrainingGracePeriodDays(tenant: TenantDocument | null): number {
   return tenant?.settings.trainingGracePeriodDays ?? 7;
+}
+
+// DEV-3 / DEV-7: default investigation due-date offset (days after triage) per classification.
+export function resolveDeviationDueDays(tenant: TenantDocument | null, classification: DeviationClassification): number {
+  switch (classification) {
+    case DeviationClassification.CRITICAL:
+      return tenant?.settings.deviationDueDaysCritical ?? 15;
+    case DeviationClassification.MAJOR:
+      return tenant?.settings.deviationDueDaysMajor ?? 30;
+    default:
+      return tenant?.settings.deviationDueDaysMinor ?? 45;
+  }
 }
 
 // EQP-4: defaults to the safer, blocking behavior when no tenant document exists.
