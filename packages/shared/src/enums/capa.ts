@@ -26,6 +26,14 @@ export enum CapaActionType {
   PREVENTIVE = 'preventive',
 }
 
+// CAPA-6 / CAPA-7: besides general actions, an action can be a retraining (creates TRN assignments)
+// or a document revision (links a DOC revision, via CHG where change control applies).
+export enum CapaActionKind {
+  GENERAL = 'general',
+  RETRAINING = 'retraining',
+  DOCUMENT_REVISION = 'document_revision',
+}
+
 export enum CapaActionStatus {
   OPEN = 'open',
   COMPLETED = 'completed',

@@ -309,4 +309,43 @@ describe('PLT-4 WorkflowService', () => {
     const qaHeadTasksBefore = await workflowService.myPendingTasks(tenant, qaHead.actor);
     expect(qaHeadTasksBefore.some((task) => task.id === submitted.after.id)).toBe(false);
   });
+
+  it('CHG-3: a template variant key picks the steps (e.g. by risk) while the instance, signatures and audit stay on the record type; a resubmission follows the new variant', async () => {
+    const tenant = tenantId();
+    const qa = await seedActor(tenant, 'QA Head');
+    const site = await seedActor(tenant, 'Site Head');
+    const step = (name: string, roleId: string, rejectToStepIndex: number | null = null) => ({
+      name,
+      roleId,
+      signatureMeaning: SignatureMeaning.APPROVED_BY,
+      rejectToStepIndex,
+    });
+    await workflowService.createTemplate({ tenantId: tenant, entityType: 'ChangeRequest:minor', name: 'Minor change', steps: [step('QA', qa.actor.roleId)] });
+    await workflowService.createTemplate({
+      tenantId: tenant,
+      entityType: 'ChangeRequest:major',
+      name: 'Major change',
+      steps: [step('QA', qa.actor.roleId), step('Site head', site.actor.roleId, 0)],
+    });
+
+    const minor = await workflowService.submit(tenant, 'ChangeRequest', 'cr-1', author, { templateEntityType: 'ChangeRequest:minor' });
+    expect(minor.after.entityType).toBe('ChangeRequest');
+    expect(minor.after.totalSteps).toBe(1);
+
+    // Rejected, reclassified as major and resubmitted: the same instance now has two steps.
+    await workflowService.actOnStep(tenant, minor.after.id, qa.actor, { action: WorkflowAction.REJECT, comment: 'This is a major change.' });
+    const major = await workflowService.submit(tenant, 'ChangeRequest', 'cr-1', author, { templateEntityType: 'ChangeRequest:major' });
+    expect(major.after.id).toBe(minor.after.id);
+    expect(major.after.totalSteps).toBe(2);
+
+    const token = await signingTokenFor(tenant, qa.actor, qa.password);
+    const first = await workflowService.actOnStep(tenant, major.after.id, qa.actor, { action: WorkflowAction.APPROVE, signingToken: token, entitySnapshot: {} });
+    expect(first.after.status).toBe(WorkflowInstanceStatus.IN_PROGRESS);
+    expect(await esignService.findForEntity(tenant, 'ChangeRequest', 'cr-1')).toHaveLength(1);
+
+    // No variant configured → a clear error, nothing submitted.
+    await expect(workflowService.submit(tenant, 'ChangeRequest', 'cr-2', author, { templateEntityType: 'ChangeRequest:unknown' })).rejects.toThrow(
+      'No active workflow template configured for entityType "ChangeRequest:unknown".',
+    );
+  });
 });

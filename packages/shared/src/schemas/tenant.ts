@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { isValidTimeZone } from '../datetime';
 import { changeReasonSchema } from './change-reason';
+import { DEFAULT_CHANGE_IMPACT_FUNCTIONS } from '../enums/change-control';
 import { CredentialType } from '../enums/credential-type';
+import { DocumentType } from '../enums/document';
 import { ALL_PERMISSION_KEYS, type PermissionKey } from '../enums/permission';
 import { NotificationChannel } from '../enums/notification-channel';
 import { NotificationEmailMode } from '../enums/notification-email-mode';
@@ -25,6 +27,15 @@ const tenantSettingsSchema = z.object({
   deviationDueDaysCritical: z.coerce.number().int().min(1).max(365).default(15),
   deviationDueDaysMajor: z.coerce.number().int().min(1).max(365).default(30),
   deviationDueDaysMinor: z.coerce.number().int().min(1).max(365).default(45),
+  // CHG-6: none by default — every document type only links to change requests until designated.
+  changeControlDocTypes: z.array(z.nativeEnum(DocumentType)).default([]),
+  // CHG-2: tenant-configurable list of impacted functions (unique, non-blank).
+  changeImpactFunctions: z
+    .array(z.string().trim().min(1).max(100))
+    .min(1, 'At least one impacted function is required.')
+    .max(30)
+    .refine((list) => new Set(list.map((name) => name.toLowerCase())).size === list.length, 'Impacted functions must be unique.')
+    .default([...DEFAULT_CHANGE_IMPACT_FUNCTIONS]),
   // EQP-4: default true — a GxP system should default to the safer, blocking behavior.
   blockUsageWhenCalibrationOverdue: z.coerce.boolean().default(true),
   // EQP-7: null until the tenant designates a maintenance Role.
@@ -77,6 +88,8 @@ export const updateOwnTenantSettingsRequestSchema = z.object({
       deviationDueDaysCritical: true,
       deviationDueDaysMajor: true,
       deviationDueDaysMinor: true,
+      changeControlDocTypes: true,
+      changeImpactFunctions: true,
       blockUsageWhenCalibrationOverdue: true,
       maintenanceRoleId: true,
       requireMaintenanceVerification: true,

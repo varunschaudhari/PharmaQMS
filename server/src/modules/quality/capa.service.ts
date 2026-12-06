@@ -1,9 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectModel } from '@nestjs/mongoose';
 import {
   AuditAction,
   CLOSED_CAPA_STATUSES,
+  CapaActionKind,
   CapaActionStatus,
+  DocumentVersionState,
+  RETRAINING_REQUESTED_EVENT,
+  type RetrainingRequestedEvent,
   CapaStatus,
   DeviationStatus,
   EffectivenessOutcome,
@@ -45,7 +50,11 @@ import {
   type QualityActor,
   type UploadedQualityFile,
 } from './quality-support';
+import { ChangeRequestService } from './change-request.service';
+import { DocumentDirectoryService } from './mirrors/document-directory.service';
+import { RecordDirectoryService } from './mirrors/record-directory.service';
 import { Capa, CapaAction, CapaDocument } from './schemas/capa.schema';
+import { Role, RoleDocument } from '../../platform/auth/schemas/role.schema';
 import { Deviation, DeviationDocument } from './schemas/deviation.schema';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -73,6 +82,11 @@ export class CapaService {
     private readonly workflowService: WorkflowService,
     private readonly auditService: AuditService,
     @Inject(FILE_STORAGE) private readonly fileStorage: FileStorage,
+    @InjectModel(Role.name) private readonly roleModel: Model<RoleDocument>,
+    private readonly documentDirectory: DocumentDirectoryService,
+    private readonly recordDirectory: RecordDirectoryService,
+    private readonly changeRequestService: ChangeRequestService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   // CAPA-1 (and DEV-5 "raise a CAPA" from a deviation).
@@ -190,6 +204,60 @@ export class CapaService {
     const capa = await this.findOrThrow(tenantId, capaId);
     if (capa.status !== CapaStatus.PENDING_PLAN_APPROVAL) return;
     await this.transition(tenantId, actor, capa, outcome === 'approved' ? CapaStatus.IN_PROGRESS : CapaStatus.DRAFT, comment);
+    if (outcome === 'approved') await this.requestRetraining(tenantId, actor, capa);
+  }
+
+  // CAPA-6: once the plan is approved, each retraining action asks Training to assign its version
+  // to the chosen users plus everyone currently holding the chosen roles.
+  private async requestRetraining(tenantId: string, actor: QualityActor, capa: CapaDocument): Promise<void> {
+    for (const action of capa.actions) {
+      if (action.kind !== CapaActionKind.RETRAINING || !action.retrainingVersionId || !action.documentId) continue;
+      const byRole = action.retrainingRoleIds.length
+        ? await this.userModel.find({ tenantId, isActive: true, roleId: { $in: action.retrainingRoleIds } }, { _id: 1 })
+        : [];
+      const targets = [...new Set([...action.retrainingUserIds, ...byRole.map((user) => user._id.toString())])];
+      action.retrainingTargetUserIds = targets;
+      action.retrainingRequestedAt = new Date();
+      await capa.save();
+      const event: RetrainingRequestedEvent = {
+        tenantId,
+        documentId: action.documentId,
+        docNumber: action.docNumber ?? '',
+        title: action.documentTitle ?? '',
+        versionId: action.retrainingVersionId,
+        versionLabel: action.retrainingVersionLabel ?? '',
+        userIds: targets,
+        reason: `Retraining required by ${capa.capaNumber}.`,
+      };
+      this.eventEmitter.emit(RETRAINING_REQUESTED_EVENT, event);
+      await this.audit(tenantId, actor, capa, AuditAction.CAPA_RETRAINING_REQUESTED, null, {
+        actionId: action._id.toString(),
+        docNumber: action.docNumber,
+        versionLabel: action.retrainingVersionLabel,
+        users: targets.length,
+      });
+    }
+  }
+
+  // CAPA-7: the owner (or a CAPA editor) links the revision that implements a document-revision
+  // action. Where the document type is under change control, the revision itself must reference
+  // an approved change request before Documents lets it go for approval (CHG-6).
+  async linkActionRevision(tenantId: string, capaId: string, actionId: string, actor: QualityActor, versionId: string, canEditAny: boolean): Promise<CapaData> {
+    const capa = await this.findOrThrow(tenantId, capaId);
+    const action = this.openActionOrThrow(capa, actionId);
+    if (action.kind !== CapaActionKind.DOCUMENT_REVISION) throw badRequest('Only a document-revision action links a revision.');
+    if (!canEditAny && action.ownerUserId !== actor.userId) throw forbidden('Only the action owner can link the revision.');
+    const version = await this.documentDirectory.findVersion(tenantId, versionId);
+    if (!version || version.documentId !== action.documentId) throw badRequest(`Choose a version of ${action.docNumber ?? 'the document'}.`);
+    if ([DocumentVersionState.CANCELLED, DocumentVersionState.OBSOLETE].includes(version.state)) throw badRequest('A cancelled or obsolete version cannot be linked.');
+    const before = { revisionVersionId: action.revisionVersionId };
+    action.revisionVersionId = versionId;
+    await capa.save();
+    await this.audit(tenantId, actor, capa, AuditAction.CAPA_ACTION_REVISION_LINKED, before, {
+      actionId,
+      revision: `${version.docNumber} v${version.versionLabel}`,
+    });
+    return this.toData(tenantId, capa);
   }
 
   // CAPA-2: evidence is uploaded by the action owner before they e-sign the completion.
@@ -233,7 +301,7 @@ export class CapaService {
     const capa = await this.findOrThrow(tenantId, capaId);
     const action = this.openActionOrThrow(capa, actionId);
     if (action.ownerUserId !== signer.userId) throw forbidden('Only the action owner can sign its completion.');
-    if (!action.evidenceFileKey) throw badRequest('Attach completion evidence before signing the action as completed.');
+    await this.assertActionReadyToComplete(tenantId, action);
 
     await this.esignService.createSignature({
       tenantId,
@@ -246,8 +314,11 @@ export class CapaService {
         capaNumber: capa.capaNumber,
         actionId,
         type: action.type,
+        kind: action.kind,
         description: action.description,
         evidenceFileName: action.evidenceFileName,
+        revisionVersionId: action.revisionVersionId,
+        retrainedUsers: action.retrainingTargetUserIds.length,
         completionNote: dto.completionNote,
       },
       reason: null,
@@ -266,6 +337,28 @@ export class CapaService {
       await this.transition(tenantId, actor, capa, CapaStatus.PENDING_EFFECTIVENESS_CHECK, null);
     }
     return this.toData(tenantId, capa);
+  }
+
+  // CAPA-2 / CAPA-6 / CAPA-7: what must be true before the owner can sign an action as completed.
+  private async assertActionReadyToComplete(tenantId: string, action: CapaActionDoc): Promise<void> {
+    if (action.kind === CapaActionKind.RETRAINING) {
+      // CAPA-6: the training records are the evidence — everyone targeted must have retrained.
+      if (!action.retrainingVersionId || !action.retrainingRequestedAt) throw badRequest('Retraining has not been requested yet.');
+      const trained = await this.recordDirectory.usersTrainedSince(tenantId, action.retrainingVersionId, action.retrainingTargetUserIds, action.retrainingRequestedAt);
+      const remaining = action.retrainingTargetUserIds.length - trained.size;
+      if (remaining > 0) throw badRequest(`Retraining is not complete: ${remaining} of ${action.retrainingTargetUserIds.length} people have still to train.`);
+      return;
+    }
+    if (action.kind === CapaActionKind.DOCUMENT_REVISION) {
+      // CAPA-7: the linked revision must have become Effective.
+      const version = action.revisionVersionId ? await this.documentDirectory.findVersion(tenantId, action.revisionVersionId) : null;
+      if (!version) throw badRequest('Link the document revision before completing this action.');
+      if (![DocumentVersionState.EFFECTIVE, DocumentVersionState.SUPERSEDED].includes(version.state)) {
+        throw badRequest(`${version.docNumber} v${version.versionLabel} is not Effective yet (${version.state.replace(/_/g, ' ')}).`);
+      }
+      return;
+    }
+    if (!action.evidenceFileKey) throw badRequest('Attach completion evidence before signing the action as completed.');
   }
 
   // CAPA-4 / Iron Rule 4: QA's e-signed effectiveness verdict ("Verified by"). Not effective
@@ -500,9 +593,15 @@ export class CapaService {
 
   private async buildAction(tenantId: string, input: AddCapaActionRequest): Promise<Omit<CapaActionDoc, '_id'> & { _id: Types.ObjectId }> {
     const ownerName = await activeUserName(this.userModel, tenantId, input.ownerUserId, 'action owner');
+    const target = await this.resolveActionTarget(tenantId, input);
     return {
       _id: new Types.ObjectId(),
       type: input.type,
+      kind: input.kind,
+      ...target,
+      retrainingTargetUserIds: [],
+      retrainingRequestedAt: null,
+      revisionVersionId: null,
       description: input.description,
       ownerUserId: input.ownerUserId,
       ownerName,
@@ -515,6 +614,46 @@ export class CapaService {
       completedAt: null,
       completedByName: null,
     };
+  }
+
+  // CAPA-6 / CAPA-7: validate and label what a retraining / document-revision action points at.
+  private async resolveActionTarget(tenantId: string, input: AddCapaActionRequest): Promise<{
+    documentId: string | null;
+    docNumber: string | null;
+    documentTitle: string | null;
+    retrainingVersionId: string | null;
+    retrainingVersionLabel: string | null;
+    retrainingUserIds: string[];
+    retrainingRoleIds: string[];
+  }> {
+    const none = { documentId: null, docNumber: null, documentTitle: null, retrainingVersionId: null, retrainingVersionLabel: null, retrainingUserIds: [], retrainingRoleIds: [] };
+    if (input.kind === CapaActionKind.RETRAINING) {
+      const version = input.documentVersionId ? await this.documentDirectory.findVersion(tenantId, input.documentVersionId) : null;
+      if (!version) throw badRequest('The document version to retrain on was not found.');
+      if (version.state !== DocumentVersionState.EFFECTIVE) throw badRequest('Retraining is on the current (Effective) version of a document.');
+      const userIds = [...new Set(input.userIds)];
+      for (const userId of userIds) await activeUserName(this.userModel, tenantId, userId, 'person to retrain');
+      const roleIds = [...new Set(input.roleIds)];
+      if (roleIds.some((roleId) => !Types.ObjectId.isValid(roleId)) || (await this.roleModel.countDocuments({ tenantId, _id: { $in: roleIds } })) !== roleIds.length) {
+        throw badRequest('A role to retrain was not found.');
+      }
+      return {
+        documentId: version.documentId,
+        docNumber: version.docNumber,
+        documentTitle: version.title,
+        retrainingVersionId: version.versionId,
+        retrainingVersionLabel: version.versionLabel,
+        retrainingUserIds: userIds,
+        retrainingRoleIds: roleIds,
+      };
+    }
+    if (input.kind === CapaActionKind.DOCUMENT_REVISION) {
+      const versions = input.documentId ? await this.documentDirectory.findForDocument(tenantId, input.documentId) : [];
+      const latest = versions[versions.length - 1];
+      if (!latest) throw badRequest('The document to revise was not found.');
+      return { ...none, documentId: latest.documentId, docNumber: latest.docNumber, documentTitle: latest.title };
+    }
+    return none;
   }
 
   private async draftOrThrow(tenantId: string, capaId: string): Promise<CapaDocument> {
@@ -621,7 +760,22 @@ export class CapaService {
     const deviationIds = [...new Set(docs.flatMap((doc) => doc.deviationIds))].filter((id) => Types.ObjectId.isValid(id));
     const deviations = deviationIds.length ? await this.deviationModel.find({ tenantId, _id: { $in: deviationIds } }, { deviationNumber: 1 }) : [];
     const numberById = new Map(deviations.map((deviation) => [deviation._id.toString(), deviation.deviationNumber]));
-    return docs.map((doc) => toCapaData(doc, numberById));
+
+    // CAPA-6 / CAPA-7 progress, from the local mirrors.
+    const actions = docs.flatMap((doc) => doc.actions);
+    const revisionIds = actions.map((action) => action.revisionVersionId).filter((value): value is string => Boolean(value));
+    const revisions = new Map((await this.documentDirectory.findVersions(tenantId, revisionIds)).map((version) => [version.versionId, version]));
+    const changeNumbers = await this.changeRequestService.numbersByIds(
+      tenantId,
+      [...revisions.values()].map((version) => version.changeRequestId).filter((value): value is string => Boolean(value)),
+    );
+    const trainedByAction = new Map<string, number>();
+    for (const action of actions) {
+      if (action.kind !== CapaActionKind.RETRAINING || !action.retrainingVersionId || !action.retrainingRequestedAt) continue;
+      const trained = await this.recordDirectory.usersTrainedSince(tenantId, action.retrainingVersionId, action.retrainingTargetUserIds, action.retrainingRequestedAt);
+      trainedByAction.set(action._id.toString(), trained.size);
+    }
+    return docs.map((doc) => toCapaData(doc, numberById, { revisions, changeNumbers, trainedByAction }));
   }
 
   private async toData(tenantId: string, doc: CapaDocument): Promise<CapaData> {
@@ -653,7 +807,13 @@ export function isCapaOverdue(doc: CapaDocument, now: Date = new Date()): boolea
   return doc.status === CapaStatus.PENDING_EFFECTIVENESS_CHECK && isPastDue(doc.effectivenessCheckDate, now);
 }
 
-function toCapaData(doc: CapaDocument, deviationNumberById: Map<string, string>): CapaData {
+interface ActionProgress {
+  revisions: Map<string, { versionLabel: string; state: string; changeRequestId: string | null }>;
+  changeNumbers: Map<string, string>;
+  trainedByAction: Map<string, number>;
+}
+
+function toCapaData(doc: CapaDocument, deviationNumberById: Map<string, string>, progress: ActionProgress): CapaData {
   const now = new Date();
   return {
     id: doc._id.toString(),
@@ -672,6 +832,7 @@ function toCapaData(doc: CapaDocument, deviationNumberById: Map<string, string>)
     actions: doc.actions.map((action) => ({
       id: action._id.toString(),
       type: action.type,
+      kind: action.kind ?? CapaActionKind.GENERAL,
       description: action.description,
       ownerUserId: action.ownerUserId,
       ownerName: action.ownerName,
@@ -683,6 +844,36 @@ function toCapaData(doc: CapaDocument, deviationNumberById: Map<string, string>)
       completedAt: action.completedAt ? action.completedAt.toISOString() : null,
       completedByName: action.completedByName,
       isOverdue: doc.status === CapaStatus.IN_PROGRESS && action.status === CapaActionStatus.OPEN && isPastDue(action.dueDate, now),
+      retraining:
+        action.kind === CapaActionKind.RETRAINING && action.retrainingVersionId
+          ? {
+              versionId: action.retrainingVersionId,
+              versionLabel: action.retrainingVersionLabel ?? '',
+              docNumber: action.docNumber ?? '',
+              title: action.documentTitle ?? '',
+              userIds: [...action.retrainingUserIds],
+              roleIds: [...action.retrainingRoleIds],
+              requestedAt: action.retrainingRequestedAt ? action.retrainingRequestedAt.toISOString() : null,
+              total: action.retrainingTargetUserIds.length,
+              trained: progress.trainedByAction.get(action._id.toString()) ?? 0,
+            }
+          : null,
+      revision:
+        action.kind === CapaActionKind.DOCUMENT_REVISION && action.documentId
+          ? (() => {
+              const version = action.revisionVersionId ? progress.revisions.get(action.revisionVersionId) : undefined;
+              return {
+                documentId: action.documentId,
+                docNumber: action.docNumber ?? '',
+                title: action.documentTitle ?? '',
+                versionId: action.revisionVersionId,
+                versionLabel: version?.versionLabel ?? null,
+                state: version?.state ?? null,
+                changeRequestId: version?.changeRequestId ?? null,
+                changeNumber: version?.changeRequestId ? progress.changeNumbers.get(version.changeRequestId) ?? null : null,
+              };
+            })()
+          : null,
     })),
     effectivenessCriteria: doc.effectivenessCriteria,
     effectivenessCheckDate: doc.effectivenessCheckDate ? doc.effectivenessCheckDate.toISOString() : null,

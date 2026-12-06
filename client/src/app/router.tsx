@@ -52,6 +52,9 @@ const DeviationsListPage = lazy(() => import('../features/deviations/pages/devia
 const CapaCreatePage = lazy(() => import('../features/capa/pages/capa-create-page').then((m) => ({ default: m.CapaCreatePage })));
 const CapaDetailPage = lazy(() => import('../features/capa/pages/capa-detail-page').then((m) => ({ default: m.CapaDetailPage })));
 const CapaListPage = lazy(() => import('../features/capa/pages/capa-list-page').then((m) => ({ default: m.CapaListPage })));
+const ChangeRequestCreatePage = lazy(() => import('../features/change-control/pages/change-request-create-page').then((m) => ({ default: m.ChangeRequestCreatePage })));
+const ChangeRequestDetailPage = lazy(() => import('../features/change-control/pages/change-request-detail-page').then((m) => ({ default: m.ChangeRequestDetailPage })));
+const ChangeRequestsListPage = lazy(() => import('../features/change-control/pages/change-requests-list-page').then((m) => ({ default: m.ChangeRequestsListPage })));
 const ReportDeviationPage = lazy(() => import('../mobile/pages/report-deviation-page').then((m) => ({ default: m.ReportDeviationPage })));
 const RoomCleaningDuePage = lazy(() => import('../features/rooms/pages/room-cleaning-due-page').then((m) => ({ default: m.RoomCleaningDuePage })));
 const RoomCreatePage = lazy(() => import('../features/rooms/pages/room-create-page').then((m) => ({ default: m.RoomCreatePage })));
@@ -566,6 +569,36 @@ export function AppRouter() {
             <ProtectedRoute>
               <DesktopShell>
                 <CapaDetailPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quality/change-control"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <ChangeRequestsListPage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quality/change-control/new"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <ChangeRequestCreatePage />
+              </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quality/change-control/:id"
+          element={
+            <ProtectedRoute>
+              <DesktopShell>
+                <ChangeRequestDetailPage />
               </DesktopShell>
             </ProtectedRoute>
           }

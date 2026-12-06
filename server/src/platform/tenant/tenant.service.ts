@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { ALL_PERMISSION_KEYS, ErrorCode, type CreateTenantRequest, type TenantData } from '@pharmaqms/shared';
+import { ALL_PERMISSION_KEYS, DEFAULT_CHANGE_IMPACT_FUNCTIONS, ErrorCode, type CreateTenantRequest, type DocumentType, type TenantData } from '@pharmaqms/shared';
 import { Model } from 'mongoose';
 import { AppException } from '../../common/exceptions/app.exception';
 import { AuthService } from '../auth/auth.service';
@@ -19,6 +19,8 @@ export interface UpdateTenantSettingsInput {
   deviationDueDaysCritical?: number;
   deviationDueDaysMajor?: number;
   deviationDueDaysMinor?: number;
+  changeControlDocTypes?: DocumentType[];
+  changeImpactFunctions?: string[];
   blockUsageWhenCalibrationOverdue?: boolean;
   maintenanceRoleId?: string | null;
   requireMaintenanceVerification?: boolean;
@@ -102,6 +104,8 @@ export class TenantService {
       deviationDueDaysCritical: tenant.settings.deviationDueDaysCritical,
       deviationDueDaysMajor: tenant.settings.deviationDueDaysMajor,
       deviationDueDaysMinor: tenant.settings.deviationDueDaysMinor,
+      changeControlDocTypes: [...(tenant.settings.changeControlDocTypes ?? [])],
+      changeImpactFunctions: [...(tenant.settings.changeImpactFunctions ?? [])],
       blockUsageWhenCalibrationOverdue: tenant.settings.blockUsageWhenCalibrationOverdue,
       maintenanceRoleId: tenant.settings.maintenanceRoleId,
       requireMaintenanceVerification: tenant.settings.requireMaintenanceVerification,
@@ -133,6 +137,8 @@ function toTenantData(doc: {
     deviationDueDaysCritical?: number;
     deviationDueDaysMajor?: number;
     deviationDueDaysMinor?: number;
+    changeControlDocTypes?: DocumentType[];
+    changeImpactFunctions?: string[];
     blockUsageWhenCalibrationOverdue: boolean;
     maintenanceRoleId: string | null;
     requireMaintenanceVerification: boolean;
@@ -160,6 +166,8 @@ function toTenantData(doc: {
       deviationDueDaysCritical: doc.settings.deviationDueDaysCritical ?? 15,
       deviationDueDaysMajor: doc.settings.deviationDueDaysMajor ?? 30,
       deviationDueDaysMinor: doc.settings.deviationDueDaysMinor ?? 45,
+      changeControlDocTypes: [...(doc.settings.changeControlDocTypes ?? [])],
+      changeImpactFunctions: doc.settings.changeImpactFunctions?.length ? [...doc.settings.changeImpactFunctions] : [...DEFAULT_CHANGE_IMPACT_FUNCTIONS],
       blockUsageWhenCalibrationOverdue: doc.settings.blockUsageWhenCalibrationOverdue,
       maintenanceRoleId: doc.settings.maintenanceRoleId,
       requireMaintenanceVerification: doc.settings.requireMaintenanceVerification,

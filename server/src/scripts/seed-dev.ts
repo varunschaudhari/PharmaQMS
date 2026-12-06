@@ -14,7 +14,9 @@ import {
   DocumentType,
   MaterialLotStatus,
   PermissionAction,
+  ChangeRisk,
   PermissionModule,
+  changeRequestWorkflowTemplateKey,
   RoomClassification,
   RoomCleaningFrequency,
   SignatureMeaning,
@@ -41,6 +43,7 @@ import { MATERIAL_LOT_NUMBERING_TYPE } from '../modules/materials/material-lot-e
 import {
   CAPA_ENTITY_TYPE,
   CAPA_NUMBERING_TYPE,
+  CHANGE_REQUEST_NUMBERING_TYPE,
   DEVIATION_ENTITY_TYPE,
   DEVIATION_NUMBERING_TYPE,
 } from '../modules/quality/quality-entity-types';
@@ -69,7 +72,7 @@ const DEMO_TENANT_ID = '000000000000000000000001';
 const DEMO_PASSWORD = 'Demo123!';
 
 const { VIEW, CREATE, EDIT, REVIEW, APPROVE, ADMIN } = PermissionAction;
-const { DOCUMENTS, TRAINING, EQUIPMENT, ROOMS, MATERIALS, DEVIATIONS, CAPA, ADMIN: ADMIN_MODULE } = PermissionModule;
+const { DOCUMENTS, TRAINING, EQUIPMENT, ROOMS, MATERIALS, DEVIATIONS, CAPA, CHANGE_CONTROL, ADMIN: ADMIN_MODULE } = PermissionModule;
 
 function perms(module: PermissionModule, actions: PermissionAction[]): PermissionKey[] {
   return actions.map((action): PermissionKey => `${module}:${action}`);
@@ -88,6 +91,7 @@ const ROLE_DEFINITIONS: Array<{ name: string; permissions: PermissionKey[] }> = 
       ...perms(MATERIALS, EVERY_ACTION),
       ...perms(DEVIATIONS, EVERY_ACTION),
       ...perms(CAPA, EVERY_ACTION),
+      ...perms(CHANGE_CONTROL, EVERY_ACTION),
       ...perms(ADMIN_MODULE, EVERY_ACTION),
     ],
   },
@@ -101,6 +105,7 @@ const ROLE_DEFINITIONS: Array<{ name: string; permissions: PermissionKey[] }> = 
       ...perms(MATERIALS, EVERY_ACTION),
       ...perms(DEVIATIONS, EVERY_ACTION),
       ...perms(CAPA, EVERY_ACTION),
+      ...perms(CHANGE_CONTROL, EVERY_ACTION),
       ...perms(ADMIN_MODULE, [VIEW]),
     ],
   },
@@ -115,6 +120,8 @@ const ROLE_DEFINITIONS: Array<{ name: string; permissions: PermissionKey[] }> = 
       // DEV-4 / CAPA-2: department heads investigate and own CAPAs; QA triages and approves.
       ...perms(DEVIATIONS, [VIEW, EDIT]),
       ...perms(CAPA, [VIEW, CREATE, EDIT]),
+      // CHG-1 / CHG-2 / CHG-4: department heads raise changes, assess impact and own tasks.
+      ...perms(CHANGE_CONTROL, [VIEW, CREATE, EDIT]),
     ],
   },
   {
@@ -129,6 +136,8 @@ const ROLE_DEFINITIONS: Array<{ name: string; permissions: PermissionKey[] }> = 
       ...perms(MATERIALS, [VIEW, CREATE, APPROVE]),
       ...perms(DEVIATIONS, [VIEW, CREATE, EDIT]),
       ...perms(CAPA, [VIEW, CREATE, EDIT]),
+      // CHG-2: QA coordinates impact assessment (assessors, risk, submission for approval).
+      ...perms(CHANGE_CONTROL, [VIEW, CREATE, EDIT, REVIEW]),
     ],
   },
   {
@@ -166,6 +175,8 @@ const NUMBERING_SCHEMES = [
   // DEV-1 / CAPA-1: department is optional on a deviation, so no department token; yearly series.
   { entityType: DEVIATION_NUMBERING_TYPE, prefix: 'DEV', useDepartmentToken: false, paddingWidth: 4, yearlyReset: true },
   { entityType: CAPA_NUMBERING_TYPE, prefix: 'CAPA', useDepartmentToken: false, paddingWidth: 4, yearlyReset: true },
+  // CHG-1
+  { entityType: CHANGE_REQUEST_NUMBERING_TYPE, prefix: 'CC', useDepartmentToken: false, paddingWidth: 4, yearlyReset: true },
 ];
 
 const USERS: Array<{ email: string; fullName: string; role: string; department: string | null }> = [
@@ -370,6 +381,13 @@ async function seed(): Promise<void> {
         steps: [{ name: 'QA Head Closure', roleId: qaHeadRoleId, signatureMeaning: SignatureMeaning.APPROVED_BY, rejectToStepIndex: null }],
       },
       { entityType: CAPA_ENTITY_TYPE, name: 'CAPA Plan Approval', steps: approvalSteps },
+      // CHG-3: approval steps depend on risk — minor: QA Head; major: department review, then QA Head.
+      {
+        entityType: changeRequestWorkflowTemplateKey(ChangeRisk.MINOR),
+        name: 'Change Control — Minor',
+        steps: [{ name: 'QA Head Approval', roleId: qaHeadRoleId, signatureMeaning: SignatureMeaning.APPROVED_BY, rejectToStepIndex: null }],
+      },
+      { entityType: changeRequestWorkflowTemplateKey(ChangeRisk.MAJOR), name: 'Change Control — Major', steps: approvalSteps },
     ];
     for (const template of qualityTemplates) {
       if (existingTemplates.has(template.entityType)) continue;

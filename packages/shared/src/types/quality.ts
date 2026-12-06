@@ -1,4 +1,5 @@
 import type {
+  CapaActionKind,
   CapaActionStatus,
   CapaActionType,
   CapaSource,
@@ -101,9 +102,36 @@ export interface DeviationTrendData {
   byMonth: Array<{ month: string; count: number }>;
 }
 
+// CAPA-6: retraining progress — everyone targeted must have completed training on the version
+// on or after the request (made when the plan was approved).
+export interface CapaRetrainingData {
+  versionId: string;
+  versionLabel: string;
+  docNumber: string;
+  title: string;
+  userIds: string[];
+  roleIds: string[];
+  requestedAt: string | null;
+  total: number;
+  trained: number;
+}
+
+// CAPA-7: the revision linked to a document-revision action, and the change request it references.
+export interface CapaRevisionData {
+  documentId: string;
+  docNumber: string;
+  title: string;
+  versionId: string | null;
+  versionLabel: string | null;
+  state: string | null;
+  changeRequestId: string | null;
+  changeNumber: string | null;
+}
+
 export interface CapaActionData {
   id: string;
   type: CapaActionType;
+  kind: CapaActionKind;
   description: string;
   ownerUserId: string;
   ownerName: string;
@@ -116,6 +144,8 @@ export interface CapaActionData {
   completedAt: string | null;
   completedByName: string | null;
   isOverdue: boolean;
+  retraining: CapaRetrainingData | null;
+  revision: CapaRevisionData | null;
 }
 
 // CAPA (SPEC.md §7.6).
@@ -166,6 +196,8 @@ export interface CapaMetricsData {
 export interface QualityLookupsData {
   departments: Array<{ id: string; name: string; code: string }>;
   users: Array<{ id: string; fullName: string }>;
+  // CAPA-6: roles whose holders can be retrained (same audience as users).
+  roles: Array<{ id: string; name: string }>;
 }
 
 // DEV-1 / CHG-1 / CAPA-6 / CAPA-7: a document version as the Quality module knows it, from its

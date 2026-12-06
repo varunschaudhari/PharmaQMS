@@ -17,6 +17,7 @@ import {
   createCapaRequestSchema,
   exportCapasQuerySchema,
   extendCapaDueDateRequestSchema,
+  linkCapaActionRevisionRequestSchema,
   listCapasQuerySchema,
   recordCapaEffectivenessRequestSchema,
   updateCapaActionRequestSchema,
@@ -27,6 +28,7 @@ import {
   type CreateCapaRequest,
   type ExportCapasQuery,
   type ExtendCapaDueDateRequest,
+  type LinkCapaActionRevisionRequest,
   type ListCapasQuery,
   type RecordCapaEffectivenessRequest,
   type UpdateCapaActionRequest,
@@ -177,6 +179,19 @@ export class CapaController {
     res.setHeader('Content-Type', file.contentType);
     res.setHeader('Content-Disposition', contentDisposition('inline', file.fileName));
     res.send(file.buffer);
+  }
+
+  // CAPA-7: link the revision that implements a document-revision action (owner or CAPA editor).
+  @Post(':id/actions/:actionId/revision')
+  async linkRevision(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('actionId') actionId: string,
+    @Body(new ZodValidationPipe(linkCapaActionRevisionRequestSchema)) dto: LinkCapaActionRevisionRequest,
+  ) {
+    const canEditAny = user.permissions.includes(`${PermissionModule.CAPA}:${PermissionAction.EDIT}`);
+    return { data: await this.capaService.linkActionRevision(tenantId, id, actionId, actorOf(user), dto.versionId, canEditAny) };
   }
 
   // CAPA-2 / Iron Rule 4: completion IS an e-signature by the action owner.

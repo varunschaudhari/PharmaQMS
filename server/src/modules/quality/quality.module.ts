@@ -20,12 +20,20 @@ import { DeviationsController } from './deviations.controller';
 import { QualityLookupController } from './quality-lookup.controller';
 import { QualityReportService } from './quality-report.service';
 import { QualityWorkflowListener } from './quality-workflow.listener';
+import { ChangeRequestService } from './change-request.service';
+import { ChangeRequestsController } from './change-requests.controller';
+import { ChangeTaskScanner } from './change-task.scanner';
 import { DocumentDirectoryService } from './mirrors/document-directory.service';
+import { QualificationMirror, QualificationMirrorSchema } from './mirrors/qualification-mirror.schema';
+import { RecordDirectoryService } from './mirrors/record-directory.service';
+import { TrainingAssignmentMirror, TrainingAssignmentMirrorSchema } from './mirrors/training-assignment-mirror.schema';
+import { ChangeRequest, ChangeRequestSchema } from './schemas/change-request.schema';
+import { Role, RoleSchema } from '../../platform/auth/schemas/role.schema';
 import { DocumentVersionMirror, DocumentVersionMirrorSchema } from './mirrors/document-version-mirror.schema';
 import { Capa, CapaSchema } from './schemas/capa.schema';
 import { Deviation, DeviationSchema } from './schemas/deviation.schema';
 
-// Quality module — DEV (SPEC.md §7.5) and CAPA (§7.6). One business module because DEV-5 links
+// Quality module — DEV (SPEC.md §7.5), CAPA (§7.6) and CHG (§7.7). One business module because DEV-5 links
 // deviations and CAPAs directly. Depends only on platform services; links to equipment, rooms
 // and lots are resolved through the PLT-7 QR registry, never by reading another module.
 @Module({
@@ -37,6 +45,11 @@ import { Deviation, DeviationSchema } from './schemas/deviation.schema';
       { name: Tenant.name, schema: TenantSchema },
       { name: User.name, schema: UserSchema },
       { name: DocumentVersionMirror.name, schema: DocumentVersionMirrorSchema },
+      { name: ChangeRequest.name, schema: ChangeRequestSchema },
+      { name: TrainingAssignmentMirror.name, schema: TrainingAssignmentMirrorSchema },
+      { name: QualificationMirror.name, schema: QualificationMirrorSchema },
+      // CAPA-6: retraining by role.
+      { name: Role.name, schema: RoleSchema },
     ]),
     AuditModule,
     EsignModule,
@@ -46,9 +59,9 @@ import { Deviation, DeviationSchema } from './schemas/deviation.schema';
     StorageModule,
     PdfModule,
   ],
-  controllers: [DeviationsController, CapaController, QualityLookupController],
-  providers: [DocumentDirectoryService, DeviationService, CapaService, QualityReportService, QualityWorkflowListener, DeviationOverdueScanner, CapaOverdueScanner],
-  exports: [DeviationService, CapaService, DocumentDirectoryService],
+  controllers: [DeviationsController, CapaController, ChangeRequestsController, QualityLookupController],
+  providers: [DocumentDirectoryService, RecordDirectoryService, ChangeRequestService, ChangeTaskScanner, DeviationService, CapaService, QualityReportService, QualityWorkflowListener, DeviationOverdueScanner, CapaOverdueScanner],
+  exports: [DeviationService, CapaService, ChangeRequestService, DocumentDirectoryService, RecordDirectoryService],
 })
 export class QualityModule implements OnModuleInit {
   constructor(
@@ -56,11 +69,13 @@ export class QualityModule implements OnModuleInit {
     private readonly scannerRegistry: DueDateScannerRegistry,
     private readonly deviationScanner: DeviationOverdueScanner,
     private readonly capaScanner: CapaOverdueScanner,
+    private readonly changeTaskScanner: ChangeTaskScanner,
   ) {}
 
   // DEV-7 / CAPA-5: register the overdue scanners into the PLT-6 daily-scan framework.
   onModuleInit(): void {
     this.scannerRegistry.register(this.deviationScanner);
     this.scannerRegistry.register(this.capaScanner);
+    this.scannerRegistry.register(this.changeTaskScanner);
   }
 }

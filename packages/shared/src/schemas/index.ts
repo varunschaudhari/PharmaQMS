@@ -15,3 +15,4 @@ export * from './material-lot';
 export * from './change-reason';
 export * from './date-input';
 export * from './quality';
+export * from './change-control';

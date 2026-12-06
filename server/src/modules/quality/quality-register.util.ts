@@ -1,5 +1,8 @@
 import {
   CAPA_STATUS_LABELS,
+  CHANGE_REQUEST_STATUS_LABELS,
+  type ChangeRequestAgeingData,
+  type ChangeRequestData,
   DEVIATION_STATUS_LABELS,
   formatDateInZone,
   formatDateTimeInZone,
@@ -205,4 +208,54 @@ export function describeFilters(query: Record<string, unknown>): string {
     .filter(([key, value]) => key !== 'format' && value !== undefined && value !== null && value !== '')
     .map(([key, value]) => `${key}: ${String(value)}`);
   return parts.length ? parts.join(', ') : 'all records';
+}
+
+export function changeRegisterCsv(items: ChangeRequestData[], timeZone: string): string {
+  return toCsv(
+    ['changeNumber', 'title', 'changeType', 'duration', 'status', 'risk', 'initiator', 'raisedOn', 'proposedImplementation', 'approvedOn', 'tasksCompleted', 'tasksTotal', 'linkedRecords', 'documentRevisions', 'closedOn'],
+    items.map((item) => [
+      item.changeNumber,
+      item.title,
+      item.changeType,
+      item.duration,
+      CHANGE_REQUEST_STATUS_LABELS[item.status],
+      item.riskClassification ?? '',
+      item.initiatorName,
+      formatDateInZone(item.createdAt, timeZone),
+      calendarDate(item.proposedImplementationDate),
+      item.approvedAt ? formatDateInZone(item.approvedAt, timeZone) : '',
+      item.tasks.filter((task) => task.status === 'completed').length,
+      item.tasks.length,
+      item.links.map((link) => link.entityCode).join('; '),
+      item.documentRevisions.map((revision) => `${revision.docNumber} v${revision.versionLabel}`).join('; '),
+      item.closedAt ? formatDateInZone(item.closedAt, timeZone) : '',
+    ]),
+  );
+}
+
+export function changeRegisterHtml(items: ChangeRequestData[], ageing: ChangeRequestAgeingData, filterSummary: string, timeZone: string, now: Date = new Date()): string {
+  const ageDays = (iso: string) => Math.floor((now.getTime() - new Date(iso).getTime()) / (24 * 60 * 60 * 1000));
+  const rows = items
+    .map(
+      (item) =>
+        `<tr><td>${escapeHtml(item.changeNumber)}</td><td>${escapeHtml(item.title)}</td><td>${escapeHtml(label(item.changeType))}</td>` +
+        `<td>${escapeHtml(CHANGE_REQUEST_STATUS_LABELS[item.status])}</td><td>${escapeHtml(label(item.riskClassification))}</td>` +
+        `<td>${escapeHtml(item.initiatorName)}</td><td>${formatDateInZone(item.createdAt, timeZone)}</td>` +
+        `<td>${item.closedAt ? '—' : ageDays(item.createdAt)}</td>` +
+        `<td>${item.tasks.filter((task) => task.status === 'completed').length}/${item.tasks.length}</td></tr>`,
+    )
+    .join('');
+  const table = items.length
+    ? `<table><thead><tr><th>No.</th><th>Title</th><th>Type</th><th>Status</th><th>Risk</th><th>Initiator</th><th>Raised</th><th>Age (days)</th><th>Tasks</th></tr></thead><tbody>${rows}</tbody></table>`
+    : '<p class="empty">No change requests match these filters.</p>';
+  const body = `
+    <div class="stats">
+      <div class="stat"><b>${ageing.total}</b>change requests</div>
+      <div class="stat"><b>${ageing.open}</b>open</div>
+      <div class="stat"><b>${ageing.closed}</b>closed</div>
+    </div>
+    ${countTable('Open requests by age (days)', ageing.ageing.map(({ bucket, count }) => [bucket, count] as [string, number]))}
+    ${countTable('By status', Object.entries(ageing.byStatus))}
+    <h2>Register</h2>${table}`;
+  return document('Change Control Register & Ageing Report', `CHG-9 (SPEC.md §7.7) — ${filterSummary}`, body, timeZone);
 }

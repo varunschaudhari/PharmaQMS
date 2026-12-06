@@ -47,6 +47,13 @@ export class DocumentVersion {
 
   @Prop({ type: String, required: true })
   createdByUserId!: string;
+
+  // CHG-6: the change request this revision implements, and its number (for display).
+  @Prop({ type: String, default: null })
+  changeRequestId!: string | null;
+
+  @Prop({ type: String, default: null })
+  changeRequestNumber!: string | null;
 }
 
 export const DocumentVersionSchema = SchemaFactory.createForClass(DocumentVersion);

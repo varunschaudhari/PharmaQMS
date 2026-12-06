@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { CapaActionStatus, CapaActionType, CapaSource, CapaStatus, EffectivenessOutcome } from '@pharmaqms/shared';
+import { CapaActionKind, CapaActionStatus, CapaActionType, CapaSource, CapaStatus, EffectivenessOutcome } from '@pharmaqms/shared';
 import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
 export type CapaDocument = HydratedDocument<Capa>;
@@ -10,6 +10,44 @@ export class CapaAction {
 
   @Prop({ type: String, enum: Object.values(CapaActionType), required: true })
   type!: CapaActionType;
+
+  // CAPA-6 / CAPA-7
+  @Prop({ type: String, enum: Object.values(CapaActionKind), required: true, default: CapaActionKind.GENERAL })
+  kind!: CapaActionKind;
+
+  // CAPA-6 / CAPA-7: the document concerned (number / title captured from the document mirror).
+  @Prop({ type: String, default: null })
+  documentId!: string | null;
+
+  @Prop({ type: String, default: null })
+  docNumber!: string | null;
+
+  @Prop({ type: String, default: null })
+  documentTitle!: string | null;
+
+  // CAPA-6: the version to retrain on, who was chosen (users / roles), who was assigned when the
+  // plan was approved, and when.
+  @Prop({ type: String, default: null })
+  retrainingVersionId!: string | null;
+
+  @Prop({ type: String, default: null })
+  retrainingVersionLabel!: string | null;
+
+  @Prop({ type: [String], default: [] })
+  retrainingUserIds!: string[];
+
+  @Prop({ type: [String], default: [] })
+  retrainingRoleIds!: string[];
+
+  @Prop({ type: [String], default: [] })
+  retrainingTargetUserIds!: string[];
+
+  @Prop({ type: Date, default: null })
+  retrainingRequestedAt!: Date | null;
+
+  // CAPA-7: the revision (a version of documentId) that implements this action.
+  @Prop({ type: String, default: null })
+  revisionVersionId!: string | null;
 
   @Prop({ type: String, required: true })
   description!: string;

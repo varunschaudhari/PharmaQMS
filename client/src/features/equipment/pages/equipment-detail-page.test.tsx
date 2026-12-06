@@ -32,6 +32,8 @@ const {
   fetchPmPlan: vi.fn(),
   fetchPmTasksForEquipment: vi.fn(),
 }));
+// CHG-8: the change-in-progress banner (none open in these tests).
+vi.mock('../../../lib/quality-api', () => ({ fetchOpenChangeRequestsFor: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../../lib/equipment-api', () => ({
   fetchEquipment,
   transitionEquipmentStatus,

@@ -1,11 +1,11 @@
-import { CredentialType, NotificationEmailMode, type TenantSettings, type UpdateOwnTenantSettingsRequest } from '@pharmaqms/shared';
+import { CredentialType, DocumentType, NotificationEmailMode, type TenantSettings, type UpdateOwnTenantSettingsRequest } from '@pharmaqms/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Card, CardHeader } from '../../../components/ui/card';
 import { ChangeReasonDialog } from '../../../components/ui/change-reason-dialog';
 import { HistoryTab } from '../../../components/ui/history-tab';
-import { Input, Select } from '../../../components/ui/form-controls';
+import { Input, Select, Textarea } from '../../../components/ui/form-controls';
 import { FormField } from '../../../components/ui/form-field';
 import { PageHeader } from '../../../components/ui/page-header';
 import { fetchOwnTenantSettings, fetchRoles, updateOwnTenantSettings } from '../../../lib/admin-api';
@@ -24,6 +24,8 @@ const EDITABLE_KEYS: Array<keyof EditableSettings> = [
   'deviationDueDaysCritical',
   'deviationDueDaysMajor',
   'deviationDueDaysMinor',
+  'changeControlDocTypes',
+  'changeImpactFunctions',
   'blockUsageWhenCalibrationOverdue',
   'maintenanceRoleId',
   'requireMaintenanceVerification',
@@ -48,6 +50,8 @@ export function SettingsPage() {
   const [form, setForm] = useState<EditableSettings | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // CHG-2: the raw textarea text, so a just-typed empty line is not swallowed while editing.
+  const [impactText, setImpactText] = useState<string | null>(null);
 
   useEffect(() => {
     if (settings) setForm(pickEditable(settings));
@@ -57,7 +61,7 @@ export function SettingsPage() {
   if (!settings || !form) return <p className="text-sm text-danger-600">{extractErrorMessage(error) ?? 'Settings could not be loaded.'}</p>;
 
   const original = pickEditable(settings);
-  const changed = EDITABLE_KEYS.filter((key) => form[key] !== original[key]);
+  const changed = EDITABLE_KEYS.filter((key) => JSON.stringify(form[key]) !== JSON.stringify(original[key]));
   const set = <K extends keyof EditableSettings>(key: K, value: EditableSettings[K]) => setForm({ ...form, [key]: value });
   const number = (key: keyof EditableSettings) => (event: { target: { value: string } }) =>
     set(key, (event.target.value === '' ? '' : Number(event.target.value)) as never);
@@ -127,6 +131,44 @@ export function SettingsPage() {
             </FormField>
           </Section>
 
+          <Section title="Change control" description="Document types listed here cannot have a new version submitted until it references an approved change request.">
+            <fieldset className="space-y-1">
+              <legend className="text-sm font-medium text-neutral-700">Document types under change control</legend>
+              {Object.values(DocumentType).map((docType) => (
+                <label key={docType} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.changeControlDocTypes.includes(docType)}
+                    onChange={(e) =>
+                      set(
+                        'changeControlDocTypes',
+                        e.target.checked ? [...form.changeControlDocTypes, docType] : form.changeControlDocTypes.filter((value) => value !== docType),
+                      )
+                    }
+                  />
+                  {docType.toUpperCase()}
+                </label>
+              ))}
+            </fieldset>
+            <FormField label="Impacted functions (one per line)" htmlFor="set-impact-functions" hint="Every change request is assessed by one person per function.">
+              <Textarea
+                id="set-impact-functions"
+                rows={6}
+                value={impactText ?? form.changeImpactFunctions.join('\n')}
+                onChange={(e) => {
+                  setImpactText(e.target.value);
+                  set(
+                    'changeImpactFunctions',
+                    e.target.value
+                      .split('\n')
+                      .map((line) => line.trim())
+                      .filter(Boolean),
+                  );
+                }}
+              />
+            </FormField>
+          </Section>
+
           <Section title="Equipment">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={form.blockUsageWhenCalibrationOverdue} onChange={(e) => set('blockUsageWhenCalibrationOverdue', e.target.checked)} />
@@ -158,7 +200,14 @@ export function SettingsPage() {
               Save changes
             </Button>
             {changed.length > 0 && (
-              <Button type="button" variant="ghost" onClick={() => setForm(original)}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setForm(original);
+                  setImpactText(null);
+                }}
+              >
                 Discard
               </Button>
             )}
@@ -181,6 +230,7 @@ export function SettingsPage() {
             queryClient.setQueryData(['tenant-settings'], next);
             void queryClient.invalidateQueries({ queryKey: ['audit-history', 'Tenant'] });
             setConfirming(false);
+            setImpactText(null);
             setMessage('Settings saved.');
           }}
           onCancel={() => setConfirming(false)}

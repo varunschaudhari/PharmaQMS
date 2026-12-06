@@ -98,13 +98,17 @@ export class WorkflowService {
 
   // PLT-4: finds-or-creates the instance for this entity and moves it DRAFT -> IN_PROGRESS at
   // step 0. Re-submitting after a rejection reuses the same instance (one instance per entity).
+  // CHG-3: `options.templateEntityType` picks the template by a variant key (e.g.
+  // "ChangeRequest:major") while the instance — and so its signatures, audit trail and events —
+  // stays keyed to the record's own entity type. Without it, behaviour is unchanged.
   async submit(
     tenantId: string,
     entityType: string,
     entityId: string,
     actor: WorkflowActor,
+    options: { templateEntityType?: string } = {},
   ): Promise<{ before: Record<string, unknown> | null; after: WorkflowInstanceData }> {
-    const template = await this.findTemplateForEntityTypeOrThrow(tenantId, entityType);
+    const template = await this.findTemplateForEntityTypeOrThrow(tenantId, options.templateEntityType ?? entityType);
     if (template.steps.length === 0) {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,
@@ -130,6 +134,12 @@ export class WorkflowService {
     }
 
     assertWorkflowActionAllowed(instance.status, WorkflowAction.SUBMIT);
+
+    // CHG-3: a resubmission may route through a different template variant (e.g. risk was
+    // reclassified after a rejection) — the instance must then follow that template's steps.
+    if (options.templateEntityType && instance.templateId.toString() !== template._id.toString()) {
+      instance.templateId = template._id;
+    }
 
     const fromStatus = instance.status;
     const fromStepIndex = instance.currentStepIndex;

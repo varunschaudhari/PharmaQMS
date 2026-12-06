@@ -1,3 +1,4 @@
+import type { DocumentType } from '../enums/document';
 import type { CredentialType } from '../enums/credential-type';
 import type { NotificationChannel } from '../enums/notification-channel';
 import type { NotificationEmailMode } from '../enums/notification-email-mode';
@@ -25,6 +26,10 @@ export interface TenantSettings {
   deviationDueDaysCritical: number;
   deviationDueDaysMajor: number;
   deviationDueDaysMinor: number;
+  // CHG-6: document types whose new versions can't be submitted without an approved change request.
+  changeControlDocTypes: DocumentType[];
+  // CHG-2: the functions that assess every change's impact.
+  changeImpactFunctions: string[];
   // EQP-4: whether overdue calibration blocks usage logging (with a warning) or just warns.
   blockUsageWhenCalibrationOverdue: boolean;
   // EQP-7: the Role a breakdown-triggered maintenance task is assigned to; null until configured.

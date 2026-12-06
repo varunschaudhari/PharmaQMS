@@ -94,4 +94,21 @@ export enum AuditAction {
   CAPA_ACTION_COMPLETED = 'capa_action_completed',
   CAPA_EFFECTIVENESS_RECORDED = 'capa_effectiveness_recorded',
   CAPA_DUE_DATE_EXTENDED = 'capa_due_date_extended',
+  // CAPA-6 / CAPA-7.
+  CAPA_RETRAINING_REQUESTED = 'capa_retraining_requested',
+  CAPA_ACTION_REVISION_LINKED = 'capa_action_revision_linked',
+  // CHG (SPEC.md §7.7).
+  CHANGE_LINK_ADDED = 'change_link_added',
+  CHANGE_LINK_UPDATED = 'change_link_updated',
+  CHANGE_LINK_REMOVED = 'change_link_removed',
+  CHANGE_ASSESSORS_ASSIGNED = 'change_assessors_assigned',
+  CHANGE_IMPACT_ASSESSED = 'change_impact_assessed',
+  CHANGE_RISK_CLASSIFIED = 'change_risk_classified',
+  CHANGE_TASK_ADDED = 'change_task_added',
+  CHANGE_TASK_UPDATED = 'change_task_updated',
+  CHANGE_TASK_REMOVED = 'change_task_removed',
+  CHANGE_TASK_COMPLETED = 'change_task_completed',
+  CHANGE_CLOSURE_VERIFIED = 'change_closure_verified',
+  // CHG-6: a document version references a change request.
+  DOCUMENT_CHANGE_REQUEST_LINKED = 'document_change_request_linked',
 }

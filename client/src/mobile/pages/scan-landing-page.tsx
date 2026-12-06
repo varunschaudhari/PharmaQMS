@@ -4,6 +4,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../features/auth/context/auth-context';
 import { extractErrorMessage } from '../../lib/api-error';
 import { checkDocVersion, resolveQrCode } from '../../lib/qr-api';
+import { ChangeInProgressBanner } from '../../features/change-control/components/change-in-progress-banner';
 import { EquipmentStatusCard } from '../components/equipment-status-card';
 import { MaterialLotStatusCard } from '../components/material-lot-status-card';
 import { RoomStatusCard } from '../components/room-status-card';
@@ -123,6 +124,10 @@ function ResolvedEntity({ code }: { code: string }) {
   if (data.entityType === 'Equipment') {
     return (
       <>
+        {/* CHG-8: shop-floor users see that the equipment is under change (no link — they may lack access). */}
+        <div className="mb-3">
+          <ChangeInProgressBanner entityType="Equipment" entityId={data.entityId} linkToRequests={false} />
+        </div>
         <EquipmentStatusCard equipmentId={data.entityId} />
         <ReportDeviationLink code={code} />
       </>

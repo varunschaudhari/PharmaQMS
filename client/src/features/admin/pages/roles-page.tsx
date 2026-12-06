@@ -19,6 +19,7 @@ const MODULE_LABELS: Record<PermissionModule, string> = {
   [PermissionModule.MATERIALS]: 'Materials',
   [PermissionModule.DEVIATIONS]: 'Deviations',
   [PermissionModule.CAPA]: 'CAPA',
+  [PermissionModule.CHANGE_CONTROL]: 'Change control',
   [PermissionModule.ADMIN]: 'Administration',
 };
 

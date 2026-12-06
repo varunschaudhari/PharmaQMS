@@ -1,10 +1,12 @@
 import {
+  DEFAULT_CHANGE_IMPACT_FUNCTIONS,
   DEFAULT_TENANT_TIMEZONE,
   DeviationClassification,
   DEFAULT_WHATSAPP_TEMPLATE_NAMES,
   NotificationChannel,
   NotificationEmailMode,
   type CredentialType,
+  type DocumentType,
   type SessionPolicyClaims,
   type WhatsAppTemplateKey,
 } from '@pharmaqms/shared';
@@ -113,4 +115,15 @@ export function resolveTrainingAssessmentPassMarkPercentage(tenant: TenantDocume
 // TRN-6: default matches the platform default (3 attempts) when no tenant document exists.
 export function resolveTrainingAssessmentMaxAttempts(tenant: TenantDocument | null): number {
   return tenant?.settings.trainingAssessmentMaxAttempts ?? 3;
+}
+
+// CHG-6: document types that need an approved change request before a new version is submitted.
+export function resolveChangeControlDocTypes(tenant: TenantDocument | null): DocumentType[] {
+  return [...(tenant?.settings.changeControlDocTypes ?? [])];
+}
+
+// CHG-2: the impacted functions every change request is assessed against.
+export function resolveChangeImpactFunctions(tenant: TenantDocument | null): string[] {
+  const configured = tenant?.settings.changeImpactFunctions ?? [];
+  return configured.length ? [...configured] : [...DEFAULT_CHANGE_IMPACT_FUNCTIONS];
 }

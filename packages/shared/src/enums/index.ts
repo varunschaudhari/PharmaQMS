@@ -21,3 +21,4 @@ export * from './calibration-agency';
 export * from './spare-part';
 export * from './deviation';
 export * from './capa';
+export * from './change-control';

@@ -1,4 +1,5 @@
 import type {
+  DocumentChangeRequestOptionData,
   DocumentData,
   DocumentType,
   DocumentVersionData,
@@ -137,4 +138,16 @@ export async function downloadVersionFile(id: string, version: DocumentVersionDa
   anchor.download = version.fileName;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+// CHG-6: approved change requests a new document version may reference.
+export async function fetchLinkableChangeRequests(): Promise<DocumentChangeRequestOptionData[]> {
+  const response = await apiClient.get('/documents/change-requests');
+  return response.data.data;
+}
+
+// CHG-6: a draft version references (or stops referencing) a change request.
+export async function linkVersionChangeRequest(documentId: string, versionId: string, changeRequestId: string | null): Promise<DocumentVersionData> {
+  const response = await apiClient.post(`/documents/${documentId}/versions/${versionId}/change-request`, { changeRequestId });
+  return response.data.data;
 }

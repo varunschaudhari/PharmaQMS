@@ -1,3 +1,5 @@
+import { ChangeRequestDirectoryService } from './change-request-directory.service';
+import { ChangeRequestMirror, ChangeRequestMirrorSchema } from './schemas/change-request-mirror.schema';
 import { Module, OnModuleInit } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PdfModule } from '../../common/pdf/pdf.module';
@@ -30,6 +32,8 @@ import { DocumentVersion, DocumentVersionSchema } from './schemas/document-versi
       { name: Department.name, schema: DepartmentSchema },
       // Iron Rule 6: controlled copies print dates in the tenant's timezone.
       { name: Tenant.name, schema: TenantSchema },
+      // CHG-6: local mirror of change requests (from the Quality module events).
+      { name: ChangeRequestMirror.name, schema: ChangeRequestMirrorSchema },
     ]),
     NumberingModule,
     AuditModule,
@@ -42,7 +46,7 @@ import { DocumentVersion, DocumentVersionSchema } from './schemas/document-versi
     PdfModule,
   ],
   controllers: [DocumentsController, DocCheckController],
-  providers: [DocumentsService, DocumentWorkflowListener, DocumentReviewScanner, ControlledCopyService],
+  providers: [ChangeRequestDirectoryService, DocumentsService, DocumentWorkflowListener, DocumentReviewScanner, ControlledCopyService],
   exports: [DocumentsService, ControlledCopyService],
 })
 export class DocumentsModule implements OnModuleInit {

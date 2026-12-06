@@ -1,5 +1,6 @@
 import {
   CapaStatus,
+  ChangeRequestStatus,
   CalibrationAgencyStatus,
   CalibrationStatus,
   DeviationClassification,
@@ -164,4 +165,17 @@ export const CAPA_STATUS_TONE: Record<CapaStatus, ToneEntry> = {
   [CapaStatus.CLOSED_EFFECTIVE]: { tone: 'success', label: 'Closed — effective' },
   [CapaStatus.CLOSED_NOT_EFFECTIVE]: { tone: 'danger', label: 'Closed — not effective' },
   [CapaStatus.CANCELLED]: { tone: 'neutral', label: 'Cancelled' },
+};
+
+// CHG (SPEC.md §7.7).
+export const CHANGE_REQUEST_STATUS_TONE: Record<ChangeRequestStatus, ToneEntry> = {
+  [ChangeRequestStatus.DRAFT]: { tone: 'neutral', label: 'Draft' },
+  [ChangeRequestStatus.IMPACT_ASSESSMENT]: { tone: 'info', label: 'Impact assessment' },
+  [ChangeRequestStatus.PENDING_APPROVAL]: { tone: 'info', label: 'Pending approval' },
+  [ChangeRequestStatus.APPROVED]: { tone: 'success', label: 'Approved' },
+  [ChangeRequestStatus.IMPLEMENTATION]: { tone: 'warning', label: 'Implementation' },
+  [ChangeRequestStatus.PENDING_CLOSURE_VERIFICATION]: { tone: 'warning', label: 'Pending closure verification' },
+  [ChangeRequestStatus.CLOSED]: { tone: 'success', label: 'Closed' },
+  [ChangeRequestStatus.REJECTED]: { tone: 'danger', label: 'Rejected' },
+  [ChangeRequestStatus.CANCELLED]: { tone: 'neutral', label: 'Cancelled' },
 };

@@ -22,6 +22,9 @@ import { NumberingCounter, NumberingCounterSchema } from '../../../platform/numb
 import { NumberingScheme, NumberingSchemeSchema } from '../../../platform/numbering/schemas/numbering-scheme.schema';
 import { Department, DepartmentDocument, DepartmentSchema } from '../../../platform/tenant/schemas/department.schema';
 import { DocumentsService, type UploadedDocumentFile } from '../documents.service';
+import { ChangeRequestDirectoryService } from '../change-request-directory.service';
+import { ChangeRequestMirror, ChangeRequestMirrorSchema } from '../schemas/change-request-mirror.schema';
+import { Tenant, TenantSchema } from '../../../platform/tenant/schemas/tenant.schema';
 import { DocumentEntity, DocumentEntitySchema } from '../schemas/document.schema';
 import { DocumentVersion, DocumentVersionDocument, DocumentVersionSchema } from '../schemas/document-version.schema';
 
@@ -64,10 +67,14 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
           { name: NumberingScheme.name, schema: NumberingSchemeSchema },
           { name: NumberingCounter.name, schema: NumberingCounterSchema },
           { name: AuditEvent.name, schema: AuditEventSchema },
+          // CHG-6: the submission gate reads tenant settings and the change-request mirror.
+          { name: Tenant.name, schema: TenantSchema },
+          { name: ChangeRequestMirror.name, schema: ChangeRequestMirrorSchema },
         ]),
       ],
       providers: [
         DocumentsService,
+        ChangeRequestDirectoryService,
         NumberingService,
         AuditService,
         { provide: FILE_STORAGE, useValue: storage },

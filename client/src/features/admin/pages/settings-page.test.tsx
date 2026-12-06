@@ -24,6 +24,8 @@ const SETTINGS = {
   deviationDueDaysCritical: 15,
   deviationDueDaysMajor: 30,
   deviationDueDaysMinor: 45,
+  changeControlDocTypes: [],
+  changeImpactFunctions: ['Quality Assurance', 'Production'],
   blockUsageWhenCalibrationOverdue: true,
   maintenanceRoleId: null,
   requireMaintenanceVerification: true,
@@ -85,5 +87,26 @@ describe('PLT-8 DEV-3 SettingsPage', () => {
     await screen.findByLabelText('Major');
     expect(screen.queryByText(/token/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/WhatsApp/i)).not.toBeInTheDocument();
+  });
+
+  it('CHG-6 / CHG-2: an admin puts SOPs under change control and edits the impacted functions', async () => {
+    const user = userEvent.setup();
+    api.updateOwnTenantSettings.mockResolvedValue(SETTINGS);
+    renderPage(['admin:view', 'admin:edit']);
+
+    await user.click(await screen.findByRole('checkbox', { name: 'SOP' }));
+    const functions = screen.getByLabelText(/Impacted functions/);
+    expect(functions).toHaveValue('Quality Assurance\nProduction');
+    await user.type(functions, '{enter}Engineering');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.type(screen.getByRole('textbox', { name: /reason/i }), 'Put SOPs under change control.');
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() =>
+      expect(api.updateOwnTenantSettings).toHaveBeenCalledWith({
+        settings: { changeControlDocTypes: ['sop'], changeImpactFunctions: ['Quality Assurance', 'Production', 'Engineering'] },
+        reason: 'Put SOPs under change control.',
+      }),
+    );
   });
 });

@@ -23,8 +23,8 @@ import { grantModulesToAdminRoles } from '../platform/tenant/module-grant.util';
 import { Tenant, TenantDocument } from '../platform/tenant/schemas/tenant.schema';
 
 // Permission modules introduced by Phase 2.
-const PHASE2_PERMISSION_MODULES: PermissionModule[] = [PermissionModule.DEVIATIONS, PermissionModule.CAPA];
-const GRANT_REASON = 'Phase 2 release: new permission modules (Deviations, CAPA) granted to roles that administer roles (admin:edit).';
+const PHASE2_PERMISSION_MODULES: PermissionModule[] = [PermissionModule.DEVIATIONS, PermissionModule.CAPA, PermissionModule.CHANGE_CONTROL];
+const GRANT_REASON = 'Phase 2 release: new permission modules (Deviations, CAPA, Change Control) granted to roles that administer roles (admin:edit).';
 
 async function migrate(): Promise<void> {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });

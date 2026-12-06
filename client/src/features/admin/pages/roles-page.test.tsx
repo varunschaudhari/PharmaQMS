@@ -95,7 +95,7 @@ describe('PLT-1 PLT-8 RolesPage — permission matrix (SPEC §5.3)', () => {
     ]);
     renderPage();
     const notice = await screen.findByRole('status');
-    expect(notice).toHaveTextContent('No role other than administrators has access to CAPA.');
+    expect(notice).toHaveTextContent('No role other than administrators has access to CAPA, Change control.');
   });
 
   it('PLT-1: no notice once every module is granted to some non-admin role', async () => {
@@ -103,7 +103,7 @@ describe('PLT-1 PLT-8 RolesPage — permission matrix (SPEC §5.3)', () => {
       {
         id: 'role-qa',
         name: 'QA Head',
-        permissions: ['documents:view', 'training:view', 'equipment:view', 'rooms:view', 'materials:view', 'deviations:view', 'capa:view'],
+        permissions: ['documents:view', 'training:view', 'equipment:view', 'rooms:view', 'materials:view', 'deviations:view', 'capa:view', 'change_control:view'],
         userCount: 1,
       },
     ]);

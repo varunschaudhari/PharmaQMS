@@ -1,3 +1,4 @@
+import { ChangeRequestStatus } from './enums/change-control';
 import { CapaStatus } from './enums/capa';
 import { DeviationStatus } from './enums/deviation';
 
@@ -33,5 +34,26 @@ export const CAPA_STATUS_TRANSITIONS: Record<CapaStatus, readonly CapaStatus[]> 
 export function assertCapaStatusTransition(from: CapaStatus, to: CapaStatus): void {
   if (!CAPA_STATUS_TRANSITIONS[from].includes(to)) {
     throw new Error(`Invalid CAPA status transition: ${from} -> ${to}`);
+  }
+}
+
+// CHG (SPEC.md §7.7): Draft → Impact Assessment → Pending Approval → Approved → Implementation →
+// Pending Closure Verification → Closed. Rejection (CHG-3) returns the request to its initiator,
+// who may revise it back to Draft; QA can return a closure submission to Implementation.
+export const CHANGE_REQUEST_STATUS_TRANSITIONS: Readonly<Record<ChangeRequestStatus, readonly ChangeRequestStatus[]>> = {
+  [ChangeRequestStatus.DRAFT]: [ChangeRequestStatus.IMPACT_ASSESSMENT, ChangeRequestStatus.CANCELLED],
+  [ChangeRequestStatus.IMPACT_ASSESSMENT]: [ChangeRequestStatus.PENDING_APPROVAL],
+  [ChangeRequestStatus.PENDING_APPROVAL]: [ChangeRequestStatus.APPROVED, ChangeRequestStatus.REJECTED],
+  [ChangeRequestStatus.APPROVED]: [ChangeRequestStatus.IMPLEMENTATION],
+  [ChangeRequestStatus.IMPLEMENTATION]: [ChangeRequestStatus.PENDING_CLOSURE_VERIFICATION],
+  [ChangeRequestStatus.PENDING_CLOSURE_VERIFICATION]: [ChangeRequestStatus.CLOSED, ChangeRequestStatus.IMPLEMENTATION],
+  [ChangeRequestStatus.REJECTED]: [ChangeRequestStatus.DRAFT],
+  [ChangeRequestStatus.CLOSED]: [],
+  [ChangeRequestStatus.CANCELLED]: [],
+};
+
+export function assertChangeRequestStatusTransition(from: ChangeRequestStatus, to: ChangeRequestStatus): void {
+  if (!CHANGE_REQUEST_STATUS_TRANSITIONS[from].includes(to)) {
+    throw new Error(`Invalid change request status transition: ${from} → ${to}.`);
   }
 }

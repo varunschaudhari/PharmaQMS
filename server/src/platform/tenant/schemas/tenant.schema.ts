@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { CredentialType, NotificationChannel, NotificationEmailMode } from '@pharmaqms/shared';
+import { CredentialType, NotificationChannel, NotificationEmailMode, DEFAULT_CHANGE_IMPACT_FUNCTIONS, DocumentType } from '@pharmaqms/shared';
 import { HydratedDocument } from 'mongoose';
 
 export type TenantDocument = HydratedDocument<Tenant>;
@@ -58,6 +58,14 @@ export class TenantSettings {
 
   @Prop({ type: Number, required: true, default: 45 })
   deviationDueDaysMinor!: number;
+
+  // CHG-6: document types whose new versions need an approved change request before submission.
+  @Prop({ type: [String], enum: Object.values(DocumentType), default: [] })
+  changeControlDocTypes!: DocumentType[];
+
+  // CHG-2: the functions that assess every change's impact (tenant-configurable).
+  @Prop({ type: [String], default: () => [...DEFAULT_CHANGE_IMPACT_FUNCTIONS] })
+  changeImpactFunctions!: string[];
 
   // EQP-4: whether overdue calibration blocks usage logging (with a warning) or just warns.
   @Prop({ type: Boolean, required: true, default: true })

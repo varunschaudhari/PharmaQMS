@@ -15,3 +15,4 @@ export * from './room';
 export * from './material-lot';
 export * from './quality';
 export * from './integration-events';
+export * from './change-control';

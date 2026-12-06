@@ -18,6 +18,7 @@ import {
   PermissionModule,
   createDocumentRequestSchema,
   createDocumentVersionRequestSchema,
+  linkDocumentChangeRequestRequestSchema,
   listDocumentsQuerySchema,
   obsoleteDocumentRequestSchema,
   reaffirmDocumentRequestSchema,
@@ -26,6 +27,7 @@ import {
   type AuthenticatedUser,
   type CreateDocumentRequest,
   type CreateDocumentVersionRequest,
+  type LinkDocumentChangeRequestRequest,
   type ListDocumentsQuery,
   type ObsoleteDocumentRequest,
   type ReaffirmDocumentRequest,
@@ -43,6 +45,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { SignatureGuard } from '../../common/guards/signature.guard';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import { ChangeRequestDirectoryService } from './change-request-directory.service';
 import { ControlledCopyService } from './controlled-copy.service';
 import { DOCUMENT_ENTITY_TYPE, DocumentsService } from './documents.service';
 import { contentDisposition } from '../../common/http/content-disposition';
@@ -54,6 +57,7 @@ export class DocumentsController {
   constructor(
     private readonly documentsService: DocumentsService,
     private readonly controlledCopyService: ControlledCopyService,
+    private readonly changeRequestDirectory: ChangeRequestDirectoryService,
   ) {}
 
   @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.CREATE)
@@ -183,6 +187,23 @@ export class DocumentsController {
     return { data };
   }
 
+  // CHG-6: a draft version references (or stops referencing) an approved change request.
+  @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.EDIT)
+  @Post(':id/versions/:versionId/change-request')
+  async linkChangeRequest(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('versionId') versionId: string,
+    @Body(new ZodValidationPipe(linkDocumentChangeRequestRequestSchema)) dto: LinkDocumentChangeRequestRequest,
+  ) {
+    const data = await this.documentsService.linkChangeRequest(tenantId, id, versionId, dto.changeRequestId, {
+      userId: user.userId,
+      fullName: user.fullName,
+    });
+    return { data };
+  }
+
   // DOC-7: e-signed obsolescence — SignatureGuard verifies + consumes the PLT-3 signing token
   // (a live session alone is never sufficient, Iron Rule 4).
   @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.APPROVE)
@@ -215,6 +236,13 @@ export class DocumentsController {
 
   // DOC-6: QA dashboard widget — declared before ':id' so the literal route wins.
   @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.VIEW)
+  // CHG-6: approved change requests a new version may reference.
+  @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.EDIT)
+  @Get('change-requests')
+  async listLinkableChangeRequests(@CurrentTenant() tenantId: string) {
+    return { data: await this.changeRequestDirectory.listLinkable(tenantId) };
+  }
+
   @Get('review-due')
   async reviewDue(@CurrentTenant() tenantId: string) {
     const data = await this.documentsService.listReviewDue(tenantId);

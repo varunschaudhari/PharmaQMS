@@ -18,6 +18,9 @@ export interface DocumentVersionData {
   effectiveDate: string | null;
   createdByUserId: string;
   createdAt: string;
+  // CHG-6: the change request this revision implements.
+  changeRequestId: string | null;
+  changeRequestNumber: string | null;
 }
 
 export interface DocumentData {

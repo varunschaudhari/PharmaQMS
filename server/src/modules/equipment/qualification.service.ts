@@ -1,6 +1,9 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectModel } from '@nestjs/mongoose';
 import {
+  QUALIFICATION_RECORDED_EVENT,
+  type QualificationRecordedEvent,
   AuditAction,
   ErrorCode,
   QualificationResult,
@@ -50,6 +53,9 @@ export class QualificationService {
     private readonly equipmentService: EquipmentService,
     private readonly auditService: AuditService,
     @Inject(FILE_STORAGE) private readonly fileStorage: FileStorage,
+    // CHG-8: publishes each record for the Quality module's requalification check (optional so
+    // unit tests that don't care about events need not provide it; the app always does).
+    @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
 
   async recordQualification(
@@ -106,6 +112,16 @@ export class QualificationService {
       before: null,
       after: { qualificationType: record.qualificationType, result: record.result, performedDate: record.performedDate },
     });
+
+    const event: QualificationRecordedEvent = {
+      tenantId,
+      recordId: record._id.toString(),
+      equipmentId,
+      qualificationType: record.qualificationType,
+      performedDate: record.performedDate.toISOString(),
+      result: record.result,
+    };
+    this.eventEmitter?.emit(QUALIFICATION_RECORDED_EVENT, event);
 
     return toQualificationRecordData(record);
   }

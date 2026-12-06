@@ -1,0 +1,474 @@
+import { HttpStatus, INestApplication } from '@nestjs/common';
+import { getModelToken } from '@nestjs/mongoose';
+import { Test, TestingModule } from '@nestjs/testing';
+import { AuditAction, SignatureMeaning, WorkflowAction } from '@pharmaqms/shared';
+import bcrypt from 'bcryptjs';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose, { Model } from 'mongoose';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import request from 'supertest';
+import { AppModule } from '../../../app.module';
+import { AllExceptionsFilter } from '../../../common/filters/all-exceptions.filter';
+import { AuditEvent, AuditEventDocument } from '../../../platform/audit/schemas/audit-event.schema';
+import { Role, RoleDocument } from '../../../platform/auth/schemas/role.schema';
+import { User, UserDocument } from '../../../platform/auth/schemas/user.schema';
+import { NumberingScheme, NumberingSchemeDocument } from '../../../platform/numbering/schemas/numbering-scheme.schema';
+import { QrService } from '../../../platform/qr/qr.service';
+import { Department, DepartmentDocument } from '../../../platform/tenant/schemas/department.schema';
+import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
+import { RecordDirectoryService } from '../mirrors/record-directory.service';
+
+const PASSWORD = 'Correct1!';
+
+describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
+  let app: INestApplication;
+  let mongod: MongoMemoryServer;
+  let storageDir: string;
+  let auditModel: Model<AuditEventDocument>;
+  let recordDirectory: RecordDirectoryService;
+  let tenantId: string;
+  let departmentId: string;
+  let equipmentId: string;
+  let assessorId: string;
+  let ownerId: string;
+  let initiatorToken: string;
+  let qaToken: string;
+  let siteToken: string;
+  let assessorToken: string;
+  let ownerToken: string;
+  let otherTenantToken: string;
+
+  const server = () => app.getHttpServer();
+  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const cr = (path = '') => `/api/v1/quality/change-requests${path}`;
+
+  async function login(tenant: string, email: string): Promise<string> {
+    const response = await request(server()).post('/api/v1/auth/login').send({ tenantId: tenant, email, password: PASSWORD });
+    return response.body.data.tokens.accessToken as string;
+  }
+
+  async function challenge(token: string): Promise<string> {
+    const response = await request(server()).post('/api/v1/esign/challenge').set(auth(token)).send({ credential: PASSWORD });
+    return response.body.data.signingToken as string;
+  }
+
+  async function poll<T>(read: () => Promise<T>, done: (value: T) => boolean, what: string): Promise<T> {
+    let last: T = await read();
+    for (let attempt = 0; attempt < 40 && !done(last); attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      last = await read();
+    }
+    if (!done(last)) throw new Error(`Timed out waiting for ${what}`);
+    return last;
+  }
+
+  async function act(token: string, entityId: string, body: Record<string, unknown>): Promise<void> {
+    const tasks = await poll(
+      async () => (await request(server()).get('/api/v1/workflow/my-pending-tasks').set(auth(token))).body.data as Array<{ id: string; entityId: string }>,
+      (list) => list.some((task) => task.entityId === entityId),
+      `a workflow task for ${entityId}`,
+    );
+    const instanceId = tasks.find((task) => task.entityId === entityId)!.id;
+    const response = await request(server()).post(`/api/v1/workflow/instances/${instanceId}/act`).set(auth(token)).send(body);
+    expect(response.status).toBe(HttpStatus.CREATED);
+  }
+
+  async function approve(token: string, entityId: string): Promise<void> {
+    await act(token, entityId, { action: WorkflowAction.APPROVE, signingToken: await challenge(token), entitySnapshot: { entityId } });
+  }
+
+  async function getChange(id: string, token = qaToken) {
+    return (await request(server()).get(cr(`/${id}`)).set(auth(token))).body.data;
+  }
+
+  async function waitForStatus(id: string, status: string) {
+    return poll(() => getChange(id), (change) => change?.status === status, `${id} to reach ${status}`);
+  }
+
+  async function signAllAssessments(id: string): Promise<void> {
+    const change = await getChange(id);
+    for (const row of change.impactAssessments as Array<{ id: string }>) {
+      const response = await request(server())
+        .post(cr(`/${id}/assessments/${row.id}`))
+        .set(auth(assessorToken))
+        .send({ signingToken: await challenge(assessorToken), impact: true, notes: 'Procedure and HMI training affected.' });
+      expect(response.status).toBe(HttpStatus.CREATED);
+    }
+  }
+
+  async function assignAssessor(id: string): Promise<void> {
+    const change = await getChange(id);
+    const response = await request(server())
+      .post(cr(`/${id}/assessors`))
+      .set(auth(qaToken))
+      .send({ assignments: (change.impactAssessments as Array<{ id: string }>).map((row) => ({ assessmentId: row.id, assessorUserId: assessorId })) });
+    expect(response.status).toBe(HttpStatus.CREATED);
+  }
+
+  beforeAll(async () => {
+    mongod = await MongoMemoryServer.create();
+    process.env.MONGODB_URI = mongod.getUri();
+    storageDir = mkdtempSync(join(tmpdir(), 'pharmaqms-chg-e2e-'));
+    process.env.FILE_STORAGE_DIR = storageDir;
+
+    const moduleFixture: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalFilters(new AllExceptionsFilter());
+    await app.init();
+
+    auditModel = moduleFixture.get(getModelToken(AuditEvent.name));
+    recordDirectory = moduleFixture.get(RecordDirectoryService);
+    const roleModel = moduleFixture.get<Model<RoleDocument>>(getModelToken(Role.name));
+    const userModel = moduleFixture.get<Model<UserDocument>>(getModelToken(User.name));
+    const departmentModel = moduleFixture.get<Model<DepartmentDocument>>(getModelToken(Department.name));
+    const schemeModel = moduleFixture.get<Model<NumberingSchemeDocument>>(getModelToken(NumberingScheme.name));
+    const tenantModel = moduleFixture.get<Model<TenantDocument>>(getModelToken(Tenant.name));
+    const qrService = moduleFixture.get(QrService);
+    const passwordHash = await bcrypt.hash(PASSWORD, 10);
+
+    // CHG-6: SOPs are under change control; CHG-2: two impacted functions.
+    const tenant = await tenantModel.create({
+      name: 'Change Pharma',
+      slug: 'change-pharma',
+      settings: { changeControlDocTypes: ['sop'], changeImpactFunctions: ['Quality Assurance', 'Production'] },
+    });
+    tenantId = tenant._id.toString();
+
+    const initiatorRole = await roleModel.create({
+      tenantId,
+      name: 'Dept Head',
+      permissions: ['change_control:view', 'change_control:create', 'change_control:edit', 'documents:view', 'documents:create', 'documents:edit'],
+    });
+    const qaRole = await roleModel.create({
+      tenantId,
+      name: 'QA Head',
+      permissions: ['change_control:view', 'change_control:review', 'change_control:approve', 'admin:create', 'documents:view', 'documents:approve'],
+    });
+    const siteRole = await roleModel.create({ tenantId, name: 'Site Head', permissions: ['change_control:view'] });
+    const plainRole = await roleModel.create({ tenantId, name: 'Operator', permissions: [] });
+    await userModel.create({ tenantId, email: 'initiator@example.com', fullName: 'Indu Initiator', passwordHash, roleId: initiatorRole._id });
+    await userModel.create({ tenantId, email: 'qa@example.com', fullName: 'Quinn Qahead', passwordHash, roleId: qaRole._id });
+    await userModel.create({ tenantId, email: 'site@example.com', fullName: 'Sita Sitehead', passwordHash, roleId: siteRole._id });
+    assessorId = (await userModel.create({ tenantId, email: 'assessor@example.com', fullName: 'Asha Assessor', passwordHash, roleId: plainRole._id }))._id.toString();
+    ownerId = (await userModel.create({ tenantId, email: 'owner@example.com', fullName: 'Oren Owner', passwordHash, roleId: plainRole._id }))._id.toString();
+
+    departmentId = (await departmentModel.create({ tenantId, name: 'Quality Assurance', code: 'QA' }))._id.toString();
+    await schemeModel.create({ tenantId, entityType: 'CHANGE_REQUEST', prefix: 'CC', useDepartmentToken: false, paddingWidth: 4, yearlyReset: false });
+    await schemeModel.create({ tenantId, entityType: 'SOP', prefix: 'SOP', useDepartmentToken: true, paddingWidth: 3, yearlyReset: false });
+
+    equipmentId = new mongoose.Types.ObjectId().toString();
+    await qrService.getOrCreateForEntity(tenantId, { entityType: 'Equipment', entityId: equipmentId, entityCode: 'EQP-0009', entityName: 'Fluid bed dryer' });
+
+    const other = await tenantModel.create({ name: 'Other Pharma', slug: 'other-pharma-chg' });
+    const otherRole = await roleModel.create({ tenantId: other._id, name: 'QA Head', permissions: ['change_control:view', 'change_control:edit', 'change_control:review'] });
+    await userModel.create({ tenantId: other._id, email: 'other@example.com', fullName: 'Other QA', passwordHash, roleId: otherRole._id });
+
+    initiatorToken = await login(tenantId, 'initiator@example.com');
+    qaToken = await login(tenantId, 'qa@example.com');
+    siteToken = await login(tenantId, 'site@example.com');
+    assessorToken = await login(tenantId, 'assessor@example.com');
+    ownerToken = await login(tenantId, 'owner@example.com');
+    otherTenantToken = await login(other._id.toString(), 'other@example.com');
+
+    // CHG-3: minor → QA Head; major → QA Head then Site Head. DOC-3: a one-step SOP approval.
+    const step = (name: string, roleId: unknown, rejectToStepIndex: number | null = null) => ({
+      name,
+      roleId: String(roleId),
+      signatureMeaning: SignatureMeaning.APPROVED_BY,
+      rejectToStepIndex,
+    });
+    for (const template of [
+      { entityType: 'ChangeRequest:minor', name: 'Minor change', steps: [step('QA Head', qaRole._id)] },
+      { entityType: 'ChangeRequest:major', name: 'Major change', steps: [step('QA Head', qaRole._id), step('Site Head', siteRole._id, 0)] },
+      { entityType: 'DocumentVersion', name: 'SOP approval', steps: [step('QA Head', qaRole._id)] },
+    ]) {
+      await request(server()).post('/api/v1/workflow/templates').set(auth(qaToken)).send(template).expect(HttpStatus.CREATED);
+    }
+  }, 120000);
+
+  afterAll(async () => {
+    await app.close();
+    await mongod.stop();
+    rmSync(storageDir, { recursive: true, force: true });
+  });
+
+  let changeId: string;
+
+  it('CHG-1: an initiator raises a numbered change request linking equipment that will need requalification', async () => {
+    const response = await request(server())
+      .post(cr())
+      .set(auth(initiatorToken))
+      .send({
+        title: 'Replace dryer inlet filter housing',
+        description: 'Swap the cracked housing for the new model and update SOP for filter change.',
+        justification: 'Cracked housing found during PM; supplier discontinued the old model.',
+        changeType: 'equipment',
+        duration: 'permanent',
+        proposedImplementationDate: '2027-01-15',
+        links: [{ entityType: 'Equipment', entityId: equipmentId, requalificationRequired: true }],
+      });
+    expect(response.status).toBe(HttpStatus.CREATED);
+    changeId = response.body.data.id;
+    expect(response.body.data).toMatchObject({ changeNumber: 'CC-0001', status: 'draft', initiatorName: 'Indu Initiator' });
+    expect(response.body.data.links).toEqual([
+      expect.objectContaining({ entityType: 'Equipment', entityCode: 'EQP-0009', requalificationRequired: true, requalifiedOn: null }),
+    ]);
+    expect(await auditModel.countDocuments({ tenantId, entityType: 'ChangeRequest', entityId: changeId, action: AuditAction.CREATE })).toBe(1);
+  });
+
+  it('CHG-1: unknown links and missing justification are rejected; raising needs change_control:create', async () => {
+    const base = { title: 'X', description: 'Y', changeType: 'process', duration: 'temporary', proposedImplementationDate: '2027-01-15' };
+    expect((await request(server()).post(cr()).set(auth(initiatorToken)).send(base)).status).toBe(HttpStatus.BAD_REQUEST);
+    const unknownLink = await request(server())
+      .post(cr())
+      .set(auth(initiatorToken))
+      .send({ ...base, justification: 'Z', links: [{ entityType: 'Equipment', entityId: new mongoose.Types.ObjectId().toString() }] });
+    expect(unknownLink.status).toBe(HttpStatus.BAD_REQUEST);
+    expect((await request(server()).post(cr()).set(auth(ownerToken)).send({ ...base, justification: 'Z' })).status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it('CHG-4: an invalid transition (starting implementation of a draft) is rejected', async () => {
+    expect((await request(server()).post(cr(`/${changeId}/start-implementation`)).set(auth(initiatorToken))).status).toBe(HttpStatus.BAD_REQUEST);
+  });
+
+  it('CHG-4: implementation tasks can be planned before approval', async () => {
+    const response = await request(server())
+      .post(cr(`/${changeId}/tasks`))
+      .set(auth(initiatorToken))
+      .send({ description: 'Install new housing and leak-test', ownerUserId: ownerId, dueDate: '2027-01-20' });
+    expect(response.status).toBe(HttpStatus.CREATED);
+    expect(response.body.data.tasks).toHaveLength(1);
+  });
+
+  it('CHG-2: submission creates one assessment per configured function; only reviewers assign assessors', async () => {
+    const submitted = await request(server()).post(cr(`/${changeId}/submit-assessment`)).set(auth(initiatorToken));
+    expect(submitted.status).toBe(HttpStatus.CREATED);
+    expect(submitted.body.data.status).toBe('impact_assessment');
+    expect(submitted.body.data.impactAssessments.map((row: { function: string }) => row.function)).toEqual(['Quality Assurance', 'Production']);
+
+    const denied = await request(server())
+      .post(cr(`/${changeId}/assessors`))
+      .set(auth(initiatorToken))
+      .send({ assignments: [{ assessmentId: submitted.body.data.impactAssessments[0].id, assessorUserId: assessorId }] });
+    expect(denied.status).toBe(HttpStatus.FORBIDDEN);
+    await assignAssessor(changeId);
+  });
+
+  it('CHG-2 / Iron Rule 4: only the assigned assessor signs a function ("Reviewed by")', async () => {
+    const change = await getChange(changeId);
+    const rowId = change.impactAssessments[0].id;
+    const intruder = await request(server())
+      .post(cr(`/${changeId}/assessments/${rowId}`))
+      .set(auth(ownerToken))
+      .send({ signingToken: await challenge(ownerToken), impact: false, notes: 'No impact.' });
+    expect(intruder.status).toBe(HttpStatus.FORBIDDEN);
+    const unsigned = await request(server()).post(cr(`/${changeId}/assessments/${rowId}`)).set(auth(assessorToken)).send({ impact: true, notes: 'x' });
+    expect(unsigned.status).toBe(HttpStatus.UNAUTHORIZED);
+
+    await signAllAssessments(changeId);
+    const signatures = await request(server()).get(`/api/v1/esign/ChangeRequest/${changeId}/signatures`).set(auth(qaToken));
+    expect(signatures.body.data.filter((s: { meaning: string }) => s.meaning === SignatureMeaning.REVIEWED_BY)).toHaveLength(2);
+  });
+
+  it('CHG-3: approval needs a risk classification; a minor change goes to the minor template and a rejection returns it with the comment', async () => {
+    expect((await request(server()).post(cr(`/${changeId}/submit-approval`)).set(auth(qaToken))).status).toBe(HttpStatus.BAD_REQUEST);
+    await request(server()).post(cr(`/${changeId}/risk`)).set(auth(qaToken)).send({ risk: 'minor', rationale: 'Like-for-like.' }).expect(HttpStatus.CREATED);
+    const submitted = await request(server()).post(cr(`/${changeId}/submit-approval`)).set(auth(qaToken));
+    expect(submitted.status).toBe(HttpStatus.CREATED);
+    expect(submitted.body.data.status).toBe('pending_approval');
+
+    await act(qaToken, changeId, { action: WorkflowAction.REJECT, comment: 'Not like-for-like: the new housing changes airflow — classify as major.' });
+    const rejected = await waitForStatus(changeId, 'rejected');
+    expect(rejected.rejectionComment).toContain('classify as major');
+  });
+
+  it('CHG-3: after revision and reassessment, a major change follows the two-step major template to Approved', async () => {
+    await request(server()).post(cr(`/${changeId}/revise`)).set(auth(initiatorToken)).expect(HttpStatus.CREATED);
+    const resubmitted = await request(server()).post(cr(`/${changeId}/submit-assessment`)).set(auth(initiatorToken));
+    expect(resubmitted.body.data.impactAssessments.every((row: { assessedAt: string | null }) => row.assessedAt === null)).toBe(true);
+    await assignAssessor(changeId);
+    await signAllAssessments(changeId);
+    await request(server()).post(cr(`/${changeId}/risk`)).set(auth(qaToken)).send({ risk: 'major', rationale: 'Airflow change.' }).expect(HttpStatus.CREATED);
+    await request(server()).post(cr(`/${changeId}/submit-approval`)).set(auth(qaToken)).expect(HttpStatus.CREATED);
+
+    await approve(qaToken, changeId);
+    expect((await getChange(changeId)).status).toBe('pending_approval'); // still needs the Site Head
+    await approve(siteToken, changeId);
+    const approved = await waitForStatus(changeId, 'approved');
+    expect(approved.approvedAt).not.toBeNull();
+  });
+
+  let documentId: string;
+  let versionId: string;
+
+  it('CHG-6: a new SOP version cannot be submitted until it references an approved change request', async () => {
+    const created = await request(server())
+      .post('/api/v1/documents')
+      .set(auth(initiatorToken))
+      .field('title', 'Changing the dryer inlet filter')
+      .field('docType', 'sop')
+      .field('departmentId', departmentId)
+      .field('reviewFrequencyMonths', '12')
+      .attach('file', Buffer.from('%PDF-1.7 filter SOP'), { filename: 'sop.pdf', contentType: 'application/pdf' });
+    expect(created.status).toBe(HttpStatus.CREATED);
+    documentId = created.body.data.id;
+    versionId = created.body.data.latestVersion.id;
+
+    const blocked = await request(server()).post(`/api/v1/documents/${documentId}/versions/${versionId}/submit`).set(auth(initiatorToken));
+    expect(blocked.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(blocked.body.error.message).toContain('change control');
+
+    // Documents learns about the approved change request from the Quality module's event.
+    const options = await poll(
+      async () => (await request(server()).get('/api/v1/documents/change-requests').set(auth(initiatorToken))).body.data as Array<{ changeRequestId: string }>,
+      (list) => list.some((option) => option.changeRequestId === changeId),
+      'the approved change request in the Documents mirror',
+    );
+    expect(options[0]).toMatchObject({ changeNumber: 'CC-0001', status: 'approved' });
+
+    const linked = await request(server())
+      .post(`/api/v1/documents/${documentId}/versions/${versionId}/change-request`)
+      .set(auth(initiatorToken))
+      .send({ changeRequestId: changeId });
+    expect(linked.status).toBe(HttpStatus.CREATED);
+    expect(linked.body.data.changeRequestNumber).toBe('CC-0001');
+
+    await request(server()).post(`/api/v1/documents/${documentId}/versions/${versionId}/submit`).set(auth(initiatorToken)).expect(HttpStatus.CREATED);
+  });
+
+  it('CHG-4: the task owner completes the task (evidence first); the change then goes for closure verification', async () => {
+    await request(server()).post(cr(`/${changeId}/start-implementation`)).set(auth(initiatorToken)).expect(HttpStatus.CREATED);
+    const change = await getChange(changeId);
+    const taskId = change.tasks[0].id;
+
+    const noEvidence = await request(server()).post(cr(`/${changeId}/tasks/${taskId}/complete`)).set(auth(ownerToken)).send({ completionNote: 'Done.' });
+    expect(noEvidence.status).toBe(HttpStatus.BAD_REQUEST);
+    const notOwner = await request(server()).post(cr(`/${changeId}/tasks/${taskId}/complete`)).set(auth(initiatorToken)).send({ completionNote: 'Done.' });
+    expect(notOwner.status).toBe(HttpStatus.FORBIDDEN);
+
+    await request(server())
+      .post(cr(`/${changeId}/tasks/${taskId}/evidence`))
+      .set(auth(ownerToken))
+      .attach('file', Buffer.from('%PDF-1.7 leak test'), { filename: 'leak-test.pdf', contentType: 'application/pdf' })
+      .expect(HttpStatus.CREATED);
+    const done = await request(server()).post(cr(`/${changeId}/tasks/${taskId}/complete`)).set(auth(ownerToken)).send({ completionNote: 'Installed; leak test passed.' });
+    expect(done.body.data.tasks[0].status).toBe('completed');
+
+    await request(server()).post(cr(`/${changeId}/submit-closure`)).set(auth(initiatorToken)).expect(HttpStatus.CREATED);
+  });
+
+  it('CHG-5 / CHG-8: closure is refused while the linked SOP revision is not Effective and requalification is missing', async () => {
+    const refused = await request(server()).post(cr(`/${changeId}/verify-closure`)).set(auth(qaToken)).send({ signingToken: await challenge(qaToken) });
+    expect(refused.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(refused.body.error.message).toContain('SOP-QA-001 v1.0');
+    expect(refused.body.error.message).toContain('EQP-0009');
+  });
+
+  it('CHG-5 / CHG-7 / CHG-8: once the SOP is Effective and the dryer requalified, QA closes the change with an e-signature', async () => {
+    await approve(qaToken, versionId);
+    const withRevision = await poll(
+      () => getChange(changeId),
+      (change) => change.documentRevisions?.[0]?.state === 'effective',
+      'the SOP revision to become Effective in the Quality mirror',
+    );
+    expect(withRevision.documentRevisions[0]).toMatchObject({ docNumber: 'SOP-QA-001', versionLabel: '1.0' });
+
+    // CHG-7: training completion of the linked version (from Training's events).
+    await recordDirectory.applyAssignment({
+      tenantId,
+      assignmentId: new mongoose.Types.ObjectId().toString(),
+      userId: ownerId,
+      documentId,
+      versionId,
+      status: 'completed',
+      assignedAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+    });
+    expect((await getChange(changeId)).documentRevisions[0].training).toEqual({ assigned: 1, completed: 1 });
+
+    // CHG-8: a passing requalification performed after approval (from Equipment's event).
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    await recordDirectory.applyQualification({
+      tenantId,
+      recordId: new mongoose.Types.ObjectId().toString(),
+      equipmentId,
+      qualificationType: 'oq',
+      performedDate: `${tomorrow}T00:00:00.000Z`,
+      result: 'pass',
+    });
+
+    const denied = await request(server()).post(cr(`/${changeId}/verify-closure`)).set(auth(initiatorToken)).send({ signingToken: await challenge(initiatorToken) });
+    expect(denied.status).toBe(HttpStatus.FORBIDDEN);
+
+    const closed = await request(server())
+      .post(cr(`/${changeId}/verify-closure`))
+      .set(auth(qaToken))
+      .send({ signingToken: await challenge(qaToken), comment: 'Implementation verified.' });
+    expect(closed.status).toBe(HttpStatus.CREATED);
+    expect(closed.body.data.status).toBe('closed');
+    expect(closed.body.data.links[0].requalifiedOn).not.toBeNull();
+    const signatures = await request(server()).get(`/api/v1/esign/ChangeRequest/${changeId}/signatures`).set(auth(qaToken));
+    expect(signatures.body.data.map((s: { meaning: string }) => s.meaning)).toContain(SignatureMeaning.VERIFIED_BY);
+  });
+
+  it('CHG-8: the equipment shows "change in progress" only while a change is open', async () => {
+    const other = await request(server())
+      .post(cr())
+      .set(auth(initiatorToken))
+      .send({
+        title: 'Dryer control software update',
+        description: 'Firmware 4.2',
+        justification: 'Vendor security fix',
+        changeType: 'computerized_system',
+        duration: 'permanent',
+        proposedImplementationDate: '2027-02-01',
+        links: [{ entityType: 'Equipment', entityId: equipmentId }],
+      });
+    const openFor = `${cr('/open-for')}?entityType=Equipment&entityId=${equipmentId}`;
+    // A draft is not yet "in progress"; the closed one no longer is.
+    expect((await request(server()).get(openFor).set(auth(ownerToken))).body.data).toEqual([]);
+    await request(server()).post(cr(`/${other.body.data.id}/submit-assessment`)).set(auth(initiatorToken)).expect(HttpStatus.CREATED);
+    const open = await request(server()).get(openFor).set(auth(ownerToken));
+    expect(open.body.data).toEqual([expect.objectContaining({ changeNumber: 'CC-0002', status: 'impact_assessment' })]);
+  });
+
+  it('CHG-9: the register lists, ages and exports change requests', async () => {
+    const list = await request(server()).get(cr('?changeType=equipment')).set(auth(qaToken));
+    expect(list.body.meta.total).toBe(1);
+    const ageing = await request(server()).get(cr('/ageing')).set(auth(qaToken));
+    expect(ageing.body.data).toMatchObject({ total: 2, open: 1, closed: 1 });
+    const csv = await request(server()).get(cr('/export?format=csv')).set(auth(qaToken));
+    expect(csv.headers['content-type']).toContain('text/csv');
+    expect(csv.text).toContain('CC-0001');
+    expect(csv.text).toContain('SOP-QA-001 v1.0');
+    expect((await request(server()).get(cr()).set(auth(ownerToken))).status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it('PLT-8 tenant isolation: another tenant cannot read, list or change these change requests', async () => {
+    expect((await request(server()).get(cr(`/${changeId}`)).set(auth(otherTenantToken))).status).toBe(HttpStatus.NOT_FOUND);
+    expect((await request(server()).get(cr()).set(auth(otherTenantToken))).body.meta.total).toBe(0);
+    expect((await request(server()).post(cr(`/${changeId}/risk`)).set(auth(otherTenantToken)).send({ risk: 'minor', rationale: 'x' })).status).toBe(HttpStatus.NOT_FOUND);
+  });
+
+  it('PLT-2: the change history records every step, including both approval rounds', async () => {
+    const history = await request(server()).get(`/api/v1/audit/ChangeRequest/${changeId}/history?limit=100`).set(auth(qaToken));
+    const actions = (history.body.data as Array<{ action: string }>).map((event) => event.action);
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        AuditAction.CREATE,
+        AuditAction.CHANGE_TASK_ADDED,
+        AuditAction.CHANGE_ASSESSORS_ASSIGNED,
+        AuditAction.CHANGE_IMPACT_ASSESSED,
+        AuditAction.CHANGE_RISK_CLASSIFIED,
+        AuditAction.CHANGE_TASK_COMPLETED,
+        AuditAction.CHANGE_CLOSURE_VERIFIED,
+        AuditAction.STATUS_CHANGE,
+      ]),
+    );
+    const documentHistory = await auditModel.find({ tenantId, entityType: 'Document', entityId: documentId, action: AuditAction.DOCUMENT_CHANGE_REQUEST_LINKED });
+    expect(documentHistory).toHaveLength(1);
+  });
+});

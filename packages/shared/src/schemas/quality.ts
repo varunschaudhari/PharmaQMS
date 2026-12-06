@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CapaActionType, CapaSource, CapaStatus, EffectivenessOutcome } from '../enums/capa';
+import { CapaActionKind, CapaActionType, CapaSource, CapaStatus, EffectivenessOutcome } from '../enums/capa';
 import {
   DeviationClassification,
   DeviationStatus,
@@ -107,11 +107,31 @@ export type ExportDeviationsQuery = z.infer<typeof exportDeviationsQuerySchema>;
 
 // --------------------------------------------------------------------------- CAPA (SPEC §7.6)
 
-const capaActionInputSchema = z.object({
+const capaActionBaseSchema = z.object({
   type: z.nativeEnum(CapaActionType),
+  // CAPA-6 / CAPA-7: what the action does besides its description.
+  kind: z.nativeEnum(CapaActionKind).default(CapaActionKind.GENERAL),
   description: text('description'),
   ownerUserId: id,
   dueDate: dateInputSchema('dueDate'),
+  // CAPA-6: retraining — the current document version, and who must retrain (users and/or roles).
+  documentVersionId: id.optional(),
+  userIds: z.array(id).max(500).default([]),
+  roleIds: z.array(id).max(50).default([]),
+  // CAPA-7: document revision — the document to be revised.
+  documentId: id.optional(),
+});
+
+const capaActionInputSchema = capaActionBaseSchema.superRefine((value, ctx) => {
+  if (value.kind === CapaActionKind.RETRAINING) {
+    if (!value.documentVersionId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['documentVersionId'], message: 'Choose the document version to retrain on.' });
+    if (value.userIds.length === 0 && value.roleIds.length === 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['userIds'], message: 'Choose at least one user or role to retrain.' });
+    }
+  }
+  if (value.kind === CapaActionKind.DOCUMENT_REVISION && !value.documentId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['documentId'], message: 'Choose the document to revise.' });
+  }
 });
 
 // CAPA-1: when raised from a deviation, `deviationIds` links it and `requiredForClosure` marks it
@@ -146,7 +166,8 @@ export type UpdateCapaDraftRequest = z.infer<typeof updateCapaDraftRequestSchema
 export const addCapaActionRequestSchema = capaActionInputSchema;
 export type AddCapaActionRequest = z.infer<typeof addCapaActionRequestSchema>;
 
-export const updateCapaActionRequestSchema = capaActionInputSchema.partial();
+// The action's kind and targets are fixed once added (remove and re-add to change them).
+export const updateCapaActionRequestSchema = capaActionBaseSchema.pick({ type: true, description: true, ownerUserId: true, dueDate: true }).partial();
 export type UpdateCapaActionRequest = z.infer<typeof updateCapaActionRequestSchema>;
 
 export const cancelCapaRequestSchema = z.object({ reason: changeReasonSchema });
@@ -198,3 +219,7 @@ export const exportCapasQuerySchema = listCapasQuerySchema.omit({ page: true, li
   format: z.enum(['csv', 'pdf']).default('csv'),
 });
 export type ExportCapasQuery = z.infer<typeof exportCapasQuerySchema>;
+
+// CAPA-7: the action owner links the revision (a version of the action's document).
+export const linkCapaActionRevisionRequestSchema = z.object({ versionId: id });
+export type LinkCapaActionRevisionRequest = z.infer<typeof linkCapaActionRevisionRequestSchema>;

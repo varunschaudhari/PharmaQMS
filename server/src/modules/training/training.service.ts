@@ -1,6 +1,11 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { InjectModel } from '@nestjs/mongoose';
 import {
+  RETRAINING_REQUESTED_EVENT,
+  TRAINING_ASSIGNMENT_CHANGED_EVENT,
+  type RetrainingRequestedEvent,
+  type TrainingAssignmentChangedEvent,
   AuditAction,
   ErrorCode,
   SignatureMeaning,
@@ -48,7 +53,91 @@ export class TrainingService {
     private readonly esignService: EsignService,
     private readonly pdfRenderService: PdfRenderService,
     private readonly trainingAssessmentService: TrainingAssessmentService,
+    // CHG-7 / CAPA-6: publishes assignment changes for the Quality module (optional so unit tests
+    // that don't care about events need not provide it; the app always does).
+    @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
+
+  // CAPA-6: a CAPA retraining action asks for these people to (re)train on this version. A user
+  // with an open assignment for the document keeps it (it already targets the current version);
+  // everyone else gets a new pending assignment — even if they trained on this version before,
+  // which is the point of retraining.
+  @OnEvent(RETRAINING_REQUESTED_EVENT)
+  async handleRetrainingRequested(event: RetrainingRequestedEvent): Promise<void> {
+    for (const userId of event.userIds) {
+      const user = await this.userModel.findOne({ _id: userId, tenantId: event.tenantId, isActive: true });
+      if (!user) continue;
+      const pending = await this.assignmentModel.findOne({
+        tenantId: event.tenantId,
+        userId,
+        documentId: event.documentId,
+        status: TrainingAssignmentStatus.PENDING,
+      });
+      if (pending) {
+        if (pending.versionId !== event.versionId) {
+          const before = { versionId: pending.versionId, versionLabel: pending.versionLabel };
+          pending.versionId = event.versionId;
+          pending.versionLabel = event.versionLabel;
+          pending.assignedAt = new Date();
+          await pending.save();
+          await this.auditService.record({
+            tenantId: event.tenantId,
+            actor: null,
+            entityType: TRAINING_ASSIGNMENT_ENTITY_TYPE,
+            entityId: pending._id.toString(),
+            action: AuditAction.TRAINING_ASSIGNED,
+            before,
+            after: { versionId: event.versionId, versionLabel: event.versionLabel },
+            reason: event.reason,
+          });
+          this.emitAssignmentChanged(pending);
+        }
+        continue;
+      }
+      let created: TrainingAssignmentDocument;
+      try {
+        created = await this.assignmentModel.create({
+          tenantId: event.tenantId,
+          userId,
+          documentId: event.documentId,
+          docNumber: event.docNumber,
+          documentTitle: event.title,
+          versionId: event.versionId,
+          versionLabel: event.versionLabel,
+          status: TrainingAssignmentStatus.PENDING,
+          assignedAt: new Date(),
+        });
+      } catch (error) {
+        if (isDuplicateKeyError(error)) continue;
+        throw error;
+      }
+      await this.auditService.record({
+        tenantId: event.tenantId,
+        actor: null,
+        entityType: TRAINING_ASSIGNMENT_ENTITY_TYPE,
+        entityId: created._id.toString(),
+        action: AuditAction.TRAINING_ASSIGNED,
+        before: null,
+        after: { userId, docNumber: event.docNumber, versionLabel: event.versionLabel },
+        reason: event.reason,
+      });
+      this.emitAssignmentChanged(created);
+    }
+  }
+
+  private emitAssignmentChanged(assignment: TrainingAssignmentDocument): void {
+    const event: TrainingAssignmentChangedEvent = {
+      tenantId: assignment.tenantId.toString(),
+      assignmentId: assignment._id.toString(),
+      userId: assignment.userId,
+      documentId: assignment.documentId,
+      versionId: assignment.versionId,
+      status: assignment.status,
+      assignedAt: assignment.assignedAt.toISOString(),
+      completedAt: assignment.completedAt ? assignment.completedAt.toISOString() : null,
+    };
+    this.eventEmitter?.emit(TRAINING_ASSIGNMENT_CHANGED_EVENT, event);
+  }
 
   // DOC-9/TRN-3: mirror the latest snapshot, then (re)assign for every currently-mapped user.
   async upsertTrainingTarget(event: DocumentTrainingTargetChangedEvent): Promise<void> {
@@ -171,6 +260,7 @@ export class TrainingService {
     assignment.status = TrainingAssignmentStatus.COMPLETED;
     assignment.completedAt = new Date();
     await assignment.save();
+    this.emitAssignmentChanged(assignment);
 
     await this.auditService.record({
       tenantId,
@@ -325,6 +415,7 @@ export class TrainingService {
       existingPending.versionLabel = target.effectiveVersionLabel ?? existingPending.versionLabel;
       existingPending.assignedAt = new Date();
       await existingPending.save();
+      this.emitAssignmentChanged(existingPending);
       await this.auditService.record({
         tenantId,
         actor: null, // system-generated (new Effective version, not a human action)
@@ -378,6 +469,7 @@ export class TrainingService {
       before: null,
       after: { userId, docNumber: target.docNumber, versionLabel: target.effectiveVersionLabel },
     });
+    this.emitAssignmentChanged(created);
   }
 
   private buildUserMatchQuery(

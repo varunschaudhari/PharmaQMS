@@ -193,6 +193,14 @@ Decisions taken at approval:
 - CHG-6 blocks submission of a new document version without an approved change request, for the document types a tenant designates; other types only link.
 - Build order: DEV-1…9 and CAPA-1…5 + CAPA-8 first. CAPA-6 and CAPA-7 are built with Change Control, because CAPA-7 is defined through CHG and CAPA-6 shares CHG-7's hand-off to Training.
 
+Decisions taken when Change Control was built (2026-12-06):
+- CHG-2: impacted functions are a tenant-configured list (default Quality Assurance, Quality Control, Production, Engineering, Regulatory Affairs, Validation, IT). When a request enters Impact Assessment, QA (change-control review permission) assigns one assessor per function; only that assessor can e-sign it. A revised request is reassessed from scratch.
+- CHG-3: approval steps by risk are two PLT-4 templates, `ChangeRequest:minor` and `ChangeRequest:major`. A rejection moves the request to Rejected with the mandatory comment; the initiator revises it back to Draft.
+- CHG-5: closure is refused until every task is complete, every linked document revision has been Effective, and every required requalification exists.
+- CHG-8: "change in progress" is informational on the equipment page and QR scan view; it never blocks use. Per linked equipment the request can require requalification: a passing EQP-8 record performed on or after the approval day (tenant calendar).
+- CAPA-6: when all assigned retraining is complete, the action owner still e-signs completion (CAPA-2); the training records are the evidence. Retraining is requested when the plan is approved, for the chosen users plus everyone then holding the chosen roles; a person counts as trained once they complete training on that version after the request.
+- CAPA-7: the owner links a version of the action's document; completion waits until that revision is Effective. Where the document type is under change control, the revision itself must reference an approved change request (CHG-6).
+
 All three modules use the PLT services: audit trail and History tab, e-signatures with a signature
 manifest on PDFs, PLT-4 approval steps, PLT-5 numbering, PLT-6 due/overdue notifications, the
 mandatory §5.1 reason for changes, and tenant-timezone display.
@@ -224,8 +232,8 @@ mandatory §5.1 reason for changes, and tenant-timezone display.
 | CAPA-3 | P0 | Plan approval: the action plan is approved through PLT-4 before work starts. |
 | CAPA-4 | P0 | Effectiveness check: criteria and a scheduled date set before plan approval. When due, QA records "effective" or "not effective" with justification (e-signed). Not effective raises a new linked CAPA. |
 | CAPA-5 | P0 | Overdue tracking for CAPAs, actions and effectiveness checks (scanner, notifications, dashboard). Due-date extensions need a mandatory reason and QA approval permission. |
-| CAPA-6 | P1 | Training linkage: a "retraining" action creates TRN assignments for the chosen document version and users or roles, and completes when they're all trained. *(Built with Change Control.)* |
-| CAPA-7 | P1 | Document linkage: a "document revision" action links to a DOC revision, via CHG when change control applies (CHG-6). *(Built with Change Control.)* |
+| CAPA-6 | P1 | Training linkage: a "retraining" action creates TRN assignments for the chosen document version and users or roles, and completes when they're all trained. |
+| CAPA-7 | P1 | Document linkage: a "document revision" action links to a DOC revision, via CHG when change control applies (CHG-6). |
 | CAPA-8 | P1 | CAPA register and metrics (on-time closure %, effectiveness rate, ageing), with CSV and PDF export. |
 
 ### 7.7 Module: Change Control (CHG)

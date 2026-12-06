@@ -19,4 +19,5 @@ export const WORKFLOW_SUBMIT_ENTITY_TYPE_PERMISSION: Readonly<Record<string, Per
   // the generic endpoint must not become a permission-free back door to the same effect.
   Deviation: 'deviations:edit',
   Capa: 'capa:edit',
+  ChangeRequest: 'change_control:edit',
 };

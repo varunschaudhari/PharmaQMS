@@ -15,6 +15,7 @@ import {
   transitionEquipmentStatus,
 } from '../../../lib/equipment-api';
 import { EQUIPMENT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
+import { ChangeInProgressBanner } from '../../change-control/components/change-in-progress-banner';
 import { CalibrationPanel } from '../components/calibration-panel';
 import { EquipmentUtilizationPanel } from '../components/equipment-utilization-panel';
 import { LogbookPanel } from '../components/logbook-panel';
@@ -82,6 +83,9 @@ export function EquipmentDetailPage() {
           )
         }
       />
+
+      {/* CHG-8 */}
+      <ChangeInProgressBanner entityType="Equipment" entityId={equipment.id} />
 
       <div className="flex justify-end">
         <Button type="button" variant="secondary" onClick={() => void downloadEquipmentHistoryReport(equipment.id)}>

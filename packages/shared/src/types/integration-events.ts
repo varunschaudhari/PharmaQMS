@@ -22,3 +22,58 @@ export interface DocumentVersionChangedEvent {
   effectiveDate: string | null;
   createdAt: string;
 }
+
+// CHG-6: Quality publishes each change request's identity and status; Documents mirrors it to
+// decide whether a new document version may reference it and be submitted.
+export const CHANGE_REQUEST_CHANGED_EVENT = 'change-request.changed';
+
+export interface ChangeRequestChangedEvent {
+  tenantId: string;
+  changeRequestId: string;
+  changeNumber: string;
+  title: string;
+  status: string;
+}
+
+// CHG-7 / CAPA-6: Training publishes every assignment it creates, retargets or completes; Quality
+// mirrors them to show training completion for linked versions and retraining actions.
+export const TRAINING_ASSIGNMENT_CHANGED_EVENT = 'training.assignment-changed';
+
+export interface TrainingAssignmentChangedEvent {
+  tenantId: string;
+  assignmentId: string;
+  userId: string;
+  documentId: string;
+  versionId: string;
+  status: string;
+  assignedAt: string;
+  completedAt: string | null;
+}
+
+// CAPA-6: a retraining action asks Training to (re)assign a document version to these users.
+export const RETRAINING_REQUESTED_EVENT = 'quality.retraining-requested';
+
+export interface RetrainingRequestedEvent {
+  tenantId: string;
+  documentId: string;
+  docNumber: string;
+  title: string;
+  versionId: string;
+  versionLabel: string;
+  userIds: string[];
+  // Shown on the TRN assignment's audit event, e.g. "Retraining required by CAPA-2026-0003".
+  reason: string;
+}
+
+// CHG-8: Equipment publishes each qualification record (EQP-8) so a change's closure can require a
+// requalification performed after the change was approved.
+export const QUALIFICATION_RECORDED_EVENT = 'equipment.qualification-recorded';
+
+export interface QualificationRecordedEvent {
+  tenantId: string;
+  recordId: string;
+  equipmentId: string;
+  qualificationType: string;
+  performedDate: string;
+  result: string;
+}

@@ -14,6 +14,8 @@ const { resolveQrCode, checkDocVersion } = vi.hoisted(() => ({
 const { fetchEquipmentStatusCard } = vi.hoisted(() => ({ fetchEquipmentStatusCard: vi.fn() }));
 const { fetchTrainingSessionScanView } = vi.hoisted(() => ({ fetchTrainingSessionScanView: vi.fn() }));
 
+// CHG-8: the change-in-progress banner (none open in these tests).
+vi.mock('../../lib/quality-api', () => ({ fetchOpenChangeRequestsFor: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../lib/qr-api', () => ({
   resolveQrCode,
   checkDocVersion,

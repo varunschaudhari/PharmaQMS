@@ -14,10 +14,11 @@ import { WorkflowStepper } from '../../../components/ui/workflow-stepper';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { actOnWorkflowStep, fetchWorkflowInstance } from '../../../lib/workflow-api';
 
-// DEV-6 / CAPA-3: approvers open the record they are signing off before they sign.
+// DEV-6 / CAPA-3 / CHG-3: approvers open the record they are signing off before they sign.
 const RECORD_ROUTES: Record<string, (entityId: string) => string> = {
   Deviation: (entityId) => `/quality/deviations/${entityId}`,
   Capa: (entityId) => `/quality/capa/${entityId}`,
+  ChangeRequest: (entityId) => `/quality/change-control/${entityId}`,
 };
 
 export function WorkflowInstancePage() {

@@ -2,6 +2,8 @@ import { DocumentVersionState, SignatureMeaning } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '../../auth/context/auth-context';
+import { ChangeRequestLinkCard } from '../components/change-request-link-card';
 import { Button, ButtonLink } from '../../../components/ui/button';
 import { Card, CardHeader } from '../../../components/ui/card';
 import { Textarea } from '../../../components/ui/form-controls';
@@ -31,6 +33,7 @@ import { formatDate } from '../../../lib/tenant-time';
 // DOC-1/DOC-2/DOC-3/DOC-7: document detail — metadata, version history, workflow stepper,
 // signature manifest, mandatory HistoryTab, e-signed obsolescence.
 export function DocumentDetailPage() {
+  const { user } = useAuth();
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -160,6 +163,10 @@ export function DocumentDetailPage() {
 
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
+      {latest?.state === DocumentVersionState.DRAFT && (user?.permissions.includes('documents:edit') ?? false) && (
+        <ChangeRequestLinkCard documentId={document.id} version={latest} onChanged={invalidate} />
+      )}
+
       {workflow && latestInFlight && (
         <Card>
           <CardHeader
@@ -194,7 +201,14 @@ export function DocumentDetailPage() {
                 <Tr key={version.id}>
                   <Td className="font-medium">{version.versionLabel}</Td>
                   <Td>{version.state.replace('_', ' ')}</Td>
-                  <Td>{version.changeSummary ?? 'Initial issue'}</Td>
+                  <Td>
+                    {version.changeSummary ?? 'Initial issue'}
+                    {version.changeRequestId && (
+                      <Link to={`/quality/change-control/${version.changeRequestId}`} className="ml-2 text-xs text-brand-700 hover:underline">
+                        via {version.changeRequestNumber}
+                      </Link>
+                    )}
+                  </Td>
                   <Td>{version.effectiveDate ? formatDate(version.effectiveDate) : '—'}</Td>
                   <Td>
                     <button type="button" onClick={() => void downloadVersionFile(document.id, version)} className="text-neutral-600 underline">

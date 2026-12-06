@@ -14,6 +14,8 @@ export enum PermissionModule {
   // DEV / CAPA (SPEC.md §7.5–7.6, Phase 2).
   DEVIATIONS = 'deviations',
   CAPA = 'capa',
+  // CHG (SPEC.md §7.7).
+  CHANGE_CONTROL = 'change_control',
 }
 
 export enum PermissionAction {

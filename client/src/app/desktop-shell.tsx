@@ -98,6 +98,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/quality/deviations', label: 'Deviations' },
       { to: '/quality/capa', label: 'CAPA' },
+      { to: '/quality/change-control', label: 'Change control' },
     ],
   },
   {

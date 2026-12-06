@@ -1,4 +1,5 @@
 import {
+  CapaActionKind,
   CapaActionStatus,
   CapaActionType,
   CapaStatus,
@@ -6,6 +7,7 @@ import {
   SignatureMeaning,
   type CapaActionData,
   type CapaData,
+  type QualityDocumentVersionData,
   type QualityLookupsData,
 } from '@pharmaqms/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,7 +33,9 @@ import {
   downloadCapaEvidence,
   extendCapaDueDate,
   fetchCapa,
+  fetchDocumentVersionsOf,
   fetchQualityLookups,
+  linkCapaActionRevision,
   recordCapaEffectiveness,
   removeCapaAction,
   submitCapaPlan,
@@ -41,6 +45,7 @@ import {
 import { CAPA_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { formatDate, formatDateTime } from '../../../lib/tenant-time';
 import { useAuth } from '../../auth/context/auth-context';
+import { DocumentVersionPicker } from '../../deviations/components/document-version-picker';
 import { ExtendDueDateDialog } from '../../deviations/components/extend-due-date-dialog';
 
 const calendarDate = (iso: string | null): string => (iso ? iso.slice(0, 10) : '—');
@@ -127,7 +132,7 @@ export function CapaDetailPage() {
 
       <PlanCard capa={capa} editable={isDraft && canEdit} lookups={lookups} onSaved={refresh} />
 
-      <ActionsCard capa={capa} editable={isDraft && canEdit} lookups={lookups} userId={user?.userId} onChanged={refresh} />
+      <ActionsCard capa={capa} editable={isDraft && canEdit} canEditAny={canEdit} lookups={lookups} userId={user?.userId} onChanged={refresh} />
 
       {capa.effectivenessOutcome && (
         <Card>
@@ -300,12 +305,14 @@ function PlanCard({ capa, editable, lookups, onSaved }: { capa: CapaData; editab
 function ActionsCard({
   capa,
   editable,
+  canEditAny,
   lookups,
   userId,
   onChanged,
 }: {
   capa: CapaData;
   editable: boolean;
+  canEditAny: boolean;
   lookups?: QualityLookupsData;
   userId?: string;
   onChanged: (next: CapaData) => void;
@@ -314,6 +321,11 @@ function ActionsCard({
   const [description, setDescription] = useState('');
   const [ownerUserId, setOwnerUserId] = useState('');
   const [dueDate, setDueDate] = useState('');
+  // CAPA-6 / CAPA-7
+  const [kind, setKind] = useState<CapaActionKind>(CapaActionKind.GENERAL);
+  const [version, setVersion] = useState<QualityDocumentVersionData | null>(null);
+  const [userIds, setUserIds] = useState<string[]>([]);
+  const [roleIds, setRoleIds] = useState<string[]>([]);
   const [completing, setCompleting] = useState<{ action: CapaActionData; step: 'note' | 'sign' } | null>(null);
   const [completionNote, setCompletionNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -331,9 +343,18 @@ function ActionsCard({
 
   async function add(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (await run(() => addCapaAction(capa.id, { type, description, ownerUserId, dueDate }))) {
+    const target =
+      kind === CapaActionKind.RETRAINING
+        ? { documentVersionId: version?.versionId, userIds, roleIds }
+        : kind === CapaActionKind.DOCUMENT_REVISION
+          ? { documentId: version?.documentId, userIds: [], roleIds: [] }
+          : { userIds: [], roleIds: [] };
+    if (await run(() => addCapaAction(capa.id, { type, kind, description, ownerUserId, dueDate, ...target }))) {
       setDescription('');
       setDueDate('');
+      setVersion(null);
+      setUserIds([]);
+      setRoleIds([]);
     }
   }
 
@@ -377,6 +398,14 @@ function ActionsCard({
                   <Td className="capitalize">{action.type}</Td>
                   <Td>
                     {action.description}
+                    <ActionTarget action={action} />
+                    {action.kind === CapaActionKind.DOCUMENT_REVISION && working && open && (mine || canEditAny) && action.revision && (
+                      <RevisionLinker
+                        documentId={action.revision.documentId}
+                        current={action.revision.versionId}
+                        onLink={(versionId) => void run(() => linkCapaActionRevision(capa.id, action.id, versionId))}
+                      />
+                    )}
                     {action.completionNote && <p className="mt-1 text-xs text-neutral-500">Completion: {action.completionNote}</p>}
                   </Td>
                   <Td>{action.ownerName}</Td>
@@ -396,7 +425,7 @@ function ActionsCard({
                     ) : (
                       '—'
                     )}
-                    {working && open && mine && (
+                    {working && open && mine && action.kind === CapaActionKind.GENERAL && (
                       <label className="ml-2 cursor-pointer text-xs font-medium text-brand-700 hover:underline">
                         {action.evidenceFileName ? 'Replace' : 'Attach evidence'}
                         <input
@@ -420,8 +449,8 @@ function ActionsCard({
                         type="button"
                         variant="primary"
                         size="sm"
-                        disabled={!action.evidenceFileName}
-                        title={action.evidenceFileName ? undefined : 'Attach evidence first'}
+                        disabled={!readyToComplete(action)}
+                        title={readyToComplete(action) ? undefined : completionHint(action)}
                         onClick={() => {
                           setCompletionNote('');
                           setCompleting({ action, step: 'note' });
@@ -440,6 +469,54 @@ function ActionsCard({
 
       {editable && (
         <form onSubmit={(event) => void add(event)} className="mt-4 grid grid-cols-1 gap-3 border-t border-neutral-100 pt-3 sm:grid-cols-5">
+          <Select
+            aria-label="Action kind"
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value as CapaActionKind);
+              setVersion(null);
+            }}
+            className="sm:col-span-5 sm:w-64"
+          >
+            <option value={CapaActionKind.GENERAL}>General action</option>
+            <option value={CapaActionKind.RETRAINING}>Retraining</option>
+            <option value={CapaActionKind.DOCUMENT_REVISION}>Document revision</option>
+          </Select>
+          {kind !== CapaActionKind.GENERAL && (
+            <div className="sm:col-span-5">
+              <DocumentVersionPicker id="capa-action-document" value={version} onChange={setVersion} />
+            </div>
+          )}
+          {kind === CapaActionKind.RETRAINING && (
+            <>
+              <Select
+                aria-label="People to retrain"
+                multiple
+                value={userIds}
+                onChange={(e) => setUserIds(Array.from(e.target.selectedOptions, (option) => option.value))}
+                className="h-28 sm:col-span-3"
+              >
+                {(lookups?.users ?? []).map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.fullName}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label="Roles to retrain"
+                multiple
+                value={roleIds}
+                onChange={(e) => setRoleIds(Array.from(e.target.selectedOptions, (option) => option.value))}
+                className="h-28 sm:col-span-2"
+              >
+                {(lookups?.roles ?? []).map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
+              </Select>
+            </>
+          )}
           <Select aria-label="Action type" value={type} onChange={(e) => setType(e.target.value as CapaActionType)}>
             <option value={CapaActionType.CORRECTIVE}>Corrective</option>
             <option value={CapaActionType.PREVENTIVE}>Preventive</option>
@@ -575,5 +652,63 @@ function EffectivenessDialog({
         placeholder="Justification (required — recorded on the e-signature)"
       />
     </TwoStepSignDialog>
+  );
+}
+
+// CAPA-6 / CAPA-7: what a retraining or document-revision action points at, and its progress.
+function ActionTarget({ action }: { action: CapaActionData }) {
+  if (action.retraining) {
+    const { retraining } = action;
+    return (
+      <p className="mt-1 text-xs text-neutral-600">
+        Retraining on {retraining.docNumber} v{retraining.versionLabel}
+        {retraining.requestedAt ? ` — trained ${retraining.trained} of ${retraining.total}` : ' — assigned when the plan is approved'}
+      </p>
+    );
+  }
+  if (action.revision) {
+    const { revision } = action;
+    return (
+      <p className="mt-1 text-xs text-neutral-600">
+        Revise {revision.docNumber} — {revision.title}
+        {revision.versionId ? ` · revision v${revision.versionLabel} (${(revision.state ?? '').replace(/_/g, ' ')})` : ' · no revision linked yet'}
+        {revision.changeNumber ? ` · via ${revision.changeNumber}` : ''}
+      </p>
+    );
+  }
+  return null;
+}
+
+function readyToComplete(action: CapaActionData): boolean {
+  if (action.retraining) return action.retraining.total > 0 && action.retraining.trained >= action.retraining.total;
+  if (action.revision) return action.revision.state === 'effective' || action.revision.state === 'superseded';
+  return Boolean(action.evidenceFileName);
+}
+
+function completionHint(action: CapaActionData): string {
+  if (action.retraining) return 'Everyone must complete retraining first';
+  if (action.revision) return 'The linked revision must be Effective first';
+  return 'Attach evidence first';
+}
+
+// CAPA-7: link the version of the action's document that implements it.
+function RevisionLinker({ documentId, current, onLink }: { documentId: string; current: string | null; onLink: (versionId: string) => void }) {
+  const [versionId, setVersionId] = useState(current ?? '');
+  const { data: versions = [] } = useQuery({ queryKey: ['document-versions-of', documentId], queryFn: () => fetchDocumentVersionsOf(documentId) });
+  const linkable = versions.filter((version) => version.state !== 'cancelled' && version.state !== 'obsolete');
+  return (
+    <div className="mt-1 flex items-center gap-2">
+      <Select aria-label="Revision" value={versionId} onChange={(e) => setVersionId(e.target.value)} className="w-56">
+        <option value="">Choose the revision…</option>
+        {linkable.map((version) => (
+          <option key={version.versionId} value={version.versionId}>
+            v{version.versionLabel} ({version.state.replace(/_/g, ' ')})
+          </option>
+        ))}
+      </Select>
+      <Button type="button" variant="secondary" size="sm" disabled={!versionId || versionId === current} onClick={() => onLink(versionId)}>
+        Link revision
+      </Button>
+    </div>
   );
 }

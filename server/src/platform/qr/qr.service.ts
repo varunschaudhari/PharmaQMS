@@ -73,6 +73,18 @@ export class QrService {
   // PLT-7: read-only lookup of an entity's QR identity (code + display code/name), tenant-scoped.
   // Lets a business module confirm that a QR-identified entity (equipment, room, material lot)
   // exists in this tenant and show its code, without depending on that entity's own module.
+  // CHG-1: find labelled entities of one type (equipment, rooms, lots) by code or name — the QR
+  // registry already holds every such record's display code and name.
+  async searchEntities(tenantId: string, entityType: string, search: string | undefined, limit = 20): Promise<QrCodeData[]> {
+    const filter: Record<string, unknown> = { tenantId, entityType, isActive: true };
+    if (search) {
+      const pattern = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = [{ entityCode: { $regex: pattern, $options: 'i' } }, { entityName: { $regex: pattern, $options: 'i' } }];
+    }
+    const docs = await this.qrCodeModel.find(filter).sort({ entityCode: 1 }).limit(limit);
+    return docs.map((doc) => this.toData(doc));
+  }
+
   async findForEntity(tenantId: string, entityType: string, entityId: string): Promise<QrCodeData | null> {
     const doc = await this.qrCodeModel.findOne({ tenantId, entityType, entityId });
     return doc ? this.toData(doc) : null;

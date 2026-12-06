@@ -1,4 +1,14 @@
 import type {
+  AddChangeLinkRequest,
+  AddChangeTaskRequest,
+  ChangeLinkEntityType,
+  ChangeRequestAgeingData,
+  ChangeRequestData,
+  ClassifyChangeRiskRequest,
+  CreateChangeRequestRequest,
+  OpenChangeRequestSummaryData,
+  QualityEntityOptionData,
+  UpdateChangeRequestDraftRequest,
   AddCapaActionRequest,
   CapaData,
   CapaMetricsData,
@@ -63,6 +73,16 @@ export async function fetchQualityLookups(): Promise<QualityLookupsData> {
 // DEV-1 / CHG-1 / CAPA-6: current (Effective) document versions, for people with documents:view.
 export async function searchDocumentVersions(search: string): Promise<QualityDocumentVersionData[]> {
   return (await apiClient.get('/quality/lookups/document-versions', { params: search ? { search } : {} })).data.data;
+}
+
+// CAPA-7: every version of one document.
+export async function fetchDocumentVersionsOf(documentId: string): Promise<QualityDocumentVersionData[]> {
+  return (await apiClient.get('/quality/lookups/document-versions', { params: { documentId } })).data.data;
+}
+
+// CHG-1: equipment / rooms / lots to link, from the QR registry.
+export async function searchQualityEntities(entityType: 'Equipment' | 'Room' | 'MaterialLot', search: string): Promise<QualityEntityOptionData[]> {
+  return (await apiClient.get('/quality/lookups/entities', { params: { entityType, ...(search ? { search } : {}) } })).data.data;
 }
 
 // ----------------------------------------------------------------------------------- deviations
@@ -199,4 +219,131 @@ export async function recordCapaEffectiveness(id: string, signingToken: string, 
 
 export async function extendCapaDueDate(id: string, payload: ExtendCapaDueDateRequest): Promise<CapaData> {
   return (await apiClient.post(`/quality/capas/${id}/due-date`, payload)).data.data;
+}
+
+// CAPA-7: link the revision that implements a document-revision action.
+export async function linkCapaActionRevision(id: string, actionId: string, versionId: string): Promise<CapaData> {
+  return (await apiClient.post(`/quality/capas/${id}/actions/${actionId}/revision`, { versionId })).data.data;
+}
+
+// ------------------------------------------------------------------------------- change control
+
+export interface ChangeFilters {
+  status?: string;
+  changeType?: string;
+  risk?: string;
+  search?: string;
+}
+
+const cr = (path = '') => `/quality/change-requests${path}`;
+
+export async function fetchChangeRequests(filters: ChangeFilters, page = 1, limit = 50): Promise<{ data: ChangeRequestData[]; meta: PaginationMeta }> {
+  return (await apiClient.get(cr(), { params: { ...params(filters), page, limit } })).data;
+}
+
+export async function fetchAssignedChangeRequests(): Promise<ChangeRequestData[]> {
+  return (await apiClient.get(cr('/assigned'))).data.data;
+}
+
+export async function fetchChangeAgeing(filters: ChangeFilters): Promise<ChangeRequestAgeingData> {
+  return (await apiClient.get(cr('/ageing'), { params: params(filters) })).data.data;
+}
+
+export async function exportChangeRequests(filters: ChangeFilters, format: 'csv' | 'pdf'): Promise<void> {
+  await download(cr('/export'), { ...params(filters), format }, `change-control-register.${format}`);
+}
+
+// CHG-8: open change requests touching a record (the "change in progress" banner).
+export async function fetchOpenChangeRequestsFor(entityType: ChangeLinkEntityType, entityId: string): Promise<OpenChangeRequestSummaryData[]> {
+  return (await apiClient.get(cr('/open-for'), { params: { entityType, entityId } })).data.data;
+}
+
+export async function fetchChangeRequest(id: string): Promise<ChangeRequestData> {
+  return (await apiClient.get(cr(`/${id}`))).data.data;
+}
+
+export async function createChangeRequest(payload: Partial<CreateChangeRequestRequest>): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(), payload)).data.data;
+}
+
+export async function updateChangeRequestDraft(id: string, payload: UpdateChangeRequestDraftRequest): Promise<ChangeRequestData> {
+  return (await apiClient.patch(cr(`/${id}`), payload)).data.data;
+}
+
+export async function addChangeLink(id: string, payload: Partial<AddChangeLinkRequest>): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/links`), payload)).data.data;
+}
+
+export async function setChangeLinkRequalification(id: string, entityType: string, entityId: string, requalificationRequired: boolean): Promise<ChangeRequestData> {
+  return (await apiClient.patch(cr(`/${id}/links/${entityType}/${entityId}`), { requalificationRequired })).data.data;
+}
+
+export async function removeChangeLink(id: string, entityType: string, entityId: string): Promise<ChangeRequestData> {
+  return (await apiClient.delete(cr(`/${id}/links/${entityType}/${entityId}`))).data.data;
+}
+
+export async function cancelChangeRequest(id: string, reason: string): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/cancel`), { reason })).data.data;
+}
+
+export async function submitChangeForAssessment(id: string): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/submit-assessment`))).data.data;
+}
+
+export async function assignChangeAssessors(id: string, assignments: Array<{ assessmentId: string; assessorUserId: string }>): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/assessors`), { assignments })).data.data;
+}
+
+export async function recordChangeImpact(id: string, assessmentId: string, signingToken: string, impact: boolean, notes: string): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/assessments/${assessmentId}`), { signingToken, impact, notes })).data.data;
+}
+
+export async function classifyChangeRisk(id: string, payload: ClassifyChangeRiskRequest): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/risk`), payload)).data.data;
+}
+
+export async function submitChangeForApproval(id: string): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/submit-approval`))).data.data;
+}
+
+export async function reviseChangeRequest(id: string): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/revise`))).data.data;
+}
+
+export async function addChangeTask(id: string, payload: AddChangeTaskRequest): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/tasks`), payload)).data.data;
+}
+
+export async function removeChangeTask(id: string, taskId: string): Promise<ChangeRequestData> {
+  return (await apiClient.delete(cr(`/${id}/tasks/${taskId}`))).data.data;
+}
+
+export async function startChangeImplementation(id: string): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/start-implementation`))).data.data;
+}
+
+export async function uploadChangeTaskEvidence(id: string, taskId: string, file: File): Promise<ChangeRequestData> {
+  const form = new FormData();
+  form.append('file', file);
+  return (await apiClient.post(cr(`/${id}/tasks/${taskId}/evidence`), form)).data.data;
+}
+
+export async function downloadChangeTaskEvidence(id: string, taskId: string, fileName: string): Promise<void> {
+  await download(cr(`/${id}/tasks/${taskId}/evidence`), {}, fileName);
+}
+
+export async function completeChangeTask(id: string, taskId: string, completionNote: string): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/tasks/${taskId}/complete`), { completionNote })).data.data;
+}
+
+export async function submitChangeForClosure(id: string): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/submit-closure`))).data.data;
+}
+
+export async function verifyChangeClosure(id: string, signingToken: string, comment: string): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/verify-closure`), { signingToken, ...(comment ? { comment } : {}) })).data.data;
+}
+
+export async function returnChangeToImplementation(id: string, reason: string): Promise<ChangeRequestData> {
+  return (await apiClient.post(cr(`/${id}/return-to-implementation`), { reason })).data.data;
 }

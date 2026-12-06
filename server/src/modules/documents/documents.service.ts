@@ -30,7 +30,10 @@ import { EsignService } from '../../platform/esign/esign.service';
 import { NumberingService } from '../../platform/numbering/numbering.service';
 import { Department, DepartmentDocument } from '../../platform/tenant/schemas/department.schema';
 import { WorkflowService } from '../../platform/workflow/workflow.service';
+import { ChangeRequestDirectoryService } from './change-request-directory.service';
 import { DOCUMENT_ENTITY_TYPE, DOCUMENT_VERSION_ENTITY_TYPE } from './document-entity-types';
+import { Tenant, TenantDocument } from '../../platform/tenant/schemas/tenant.schema';
+import { resolveChangeControlDocTypes } from '../../platform/tenant/tenant-settings.util';
 import { DocumentEntity, DocumentEntityDocument } from './schemas/document.schema';
 import { DocumentVersion, DocumentVersionDocument } from './schemas/document-version.schema';
 
@@ -74,6 +77,8 @@ export class DocumentsService {
     private readonly workflowService: WorkflowService,
     private readonly esignService: EsignService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly changeRequestDirectory: ChangeRequestDirectoryService,
+    @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
   ) {}
 
   // DOC-1: create the document with metadata + its 1.0 draft version from the uploaded file.
@@ -300,6 +305,8 @@ export class DocumentsService {
         HttpStatus.BAD_REQUEST,
       );
     }
+
+    await this.assertChangeControlSatisfied(tenantId, version);
 
     // Validates an active DocumentVersion template exists and moves the instance to step 0
     // (emits the step-changed event that notifies the first reviewers — PLT-6).
@@ -618,6 +625,71 @@ export class DocumentsService {
     return version;
   }
 
+  // CHG-6: a draft version references (or stops referencing) a change request. Only an approved
+  // change request (approved / being implemented) can be referenced. Audited on the document.
+  async linkChangeRequest(
+    tenantId: string,
+    documentId: string,
+    versionId: string,
+    changeRequestId: string | null,
+    actor: DocumentActor,
+  ): Promise<DocumentVersionData> {
+    const version = await this.findVersionOrThrow(tenantId, versionId);
+    if (version.documentId.toString() !== documentId) {
+      throw new AppException(ErrorCode.NOT_FOUND, 'Document version not found.', HttpStatus.NOT_FOUND);
+    }
+    if (version.state !== DocumentVersionState.DRAFT) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, 'Only a draft version can change its change request.', HttpStatus.BAD_REQUEST);
+    }
+    let changeNumber: string | null = null;
+    if (changeRequestId) {
+      const changeRequest = await this.changeRequestDirectory.find(tenantId, changeRequestId);
+      if (!changeRequest) {
+        throw new AppException(ErrorCode.VALIDATION_ERROR, 'Change request not found.', HttpStatus.BAD_REQUEST);
+      }
+      if (!this.changeRequestDirectory.isLinkable(changeRequest)) {
+        throw new AppException(
+          ErrorCode.VALIDATION_ERROR,
+          `${changeRequest.changeNumber} is not approved — a revision can only reference an approved change request.`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      changeNumber = changeRequest.changeNumber;
+    }
+    const before = { version: formatVersionLabel(version.majorVersion, version.minorVersion), changeRequest: version.changeRequestNumber };
+    version.changeRequestId = changeRequestId;
+    version.changeRequestNumber = changeNumber;
+    await version.save();
+    await this.auditService.record({
+      tenantId,
+      actor,
+      entityType: DOCUMENT_ENTITY_TYPE,
+      entityId: documentId,
+      action: AuditAction.DOCUMENT_CHANGE_REQUEST_LINKED,
+      before,
+      after: { version: before.version, changeRequest: changeNumber },
+    });
+    await this.emitVersionChangedById(tenantId, version);
+    return toVersionData(version);
+  }
+
+  // CHG-6: for the document types a tenant designates, a new version cannot go for approval until
+  // it references a change request that is (still) approved.
+  private async assertChangeControlSatisfied(tenantId: string, version: DocumentVersionDocument): Promise<void> {
+    const document = await this.documentModel.findOne({ _id: version.documentId, tenantId });
+    if (!document) return;
+    const designated = resolveChangeControlDocTypes(await this.tenantModel.findById(tenantId));
+    if (!designated.includes(document.docType)) return;
+    const changeRequest = version.changeRequestId ? await this.changeRequestDirectory.find(tenantId, version.changeRequestId) : null;
+    if (!this.changeRequestDirectory.isLinkable(changeRequest)) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        `${document.docType.toUpperCase()} revisions are under change control: link this version to an approved change request before submitting it.`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
   // DEV-1 / CHG-1 / CHG-5 / CHG-6: publish a version's identity and state for modules that keep a
   // local mirror (Quality). Called at every point a version is created or changes state.
   private emitVersionChanged(tenantId: string, document: DocumentEntityDocument, version: DocumentVersionDocument): void {
@@ -717,6 +789,8 @@ function toVersionData(version: DocumentVersionDocument): DocumentVersionData {
     effectiveDate: version.effectiveDate ? version.effectiveDate.toISOString() : null,
     createdByUserId: version.createdByUserId,
     createdAt: (version as unknown as { createdAt: Date }).createdAt.toISOString(),
+    changeRequestId: version.changeRequestId ?? null,
+    changeRequestNumber: version.changeRequestNumber ?? null,
   };
 }
 
@@ -734,7 +808,7 @@ function toVersionChangedEvent(tenantId: string, document: DocumentEntityDocumen
     versionId: version._id.toString(),
     versionLabel: formatVersionLabel(version.majorVersion, version.minorVersion),
     state: version.state,
-    changeRequestId: null,
+    changeRequestId: version.changeRequestId ?? null,
     effectiveDate: version.effectiveDate ? version.effectiveDate.toISOString() : null,
     createdAt: ((version as unknown as { createdAt?: Date }).createdAt ?? new Date()).toISOString(),
   };
