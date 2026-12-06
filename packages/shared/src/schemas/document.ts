@@ -38,6 +38,13 @@ export const obsoleteDocumentRequestSchema = z.object({
 });
 export type ObsoleteDocumentRequest = z.infer<typeof obsoleteDocumentRequestSchema>;
 
+// Iron Rule 3: a never-submitted draft version is cancelled, never deleted. The optional reason
+// lands in the audit event, so it is validated at the edge like every other body (Iron Rule 7).
+export const cancelDocumentVersionRequestSchema = z.object({
+  reason: z.string().trim().max(1000).optional(),
+});
+export type CancelDocumentVersionRequest = z.infer<typeof cancelDocumentVersionRequestSchema>;
+
 // DOC-6: periodic-review reaffirmation is e-signed; the note lands in the audit trail.
 export const reaffirmDocumentRequestSchema = z.object({
   signingToken: z.string().min(1, 'A signing token is required.'),

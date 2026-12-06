@@ -21,6 +21,8 @@ import {
   linkDocumentChangeRequestRequestSchema,
   listDocumentsQuerySchema,
   obsoleteDocumentRequestSchema,
+  cancelDocumentVersionRequestSchema,
+  type CancelDocumentVersionRequest,
   reaffirmDocumentRequestSchema,
   updateDocumentDistributionRequestSchema,
   updateDocumentRequestSchema,
@@ -139,13 +141,13 @@ export class DocumentsController {
     @CurrentTenant() tenantId: string,
     @CurrentUser() user: AuthenticatedUser,
     @Param('versionId') versionId: string,
-    @Body() body: { reason?: string },
+    @Body(new ZodValidationPipe(cancelDocumentVersionRequestSchema)) dto: CancelDocumentVersionRequest,
   ) {
     const version = await this.documentsService.cancelDraft(
       tenantId,
       versionId,
       { userId: user.userId, fullName: user.fullName },
-      body?.reason ?? null,
+      dto.reason || null,
     );
     return { data: version };
   }

@@ -1,7 +1,7 @@
 import { HttpStatus, INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ALL_PERMISSION_KEYS } from '@pharmaqms/shared';
+import { ALL_PERMISSION_KEYS, AuditAction, DocumentVersionState } from '@pharmaqms/shared';
 import bcrypt from 'bcryptjs';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
@@ -203,5 +203,47 @@ describe('DOC-1 DOC-2 DOC-8 Documents HTTP surface', () => {
       .post(`/api/v1/documents/${documentId}/versions/${versionId}/submit`)
       .set('Authorization', `Bearer ${outsiderToken}`);
     expect(submitAttempt.status).toBe(HttpStatus.NOT_FOUND);
+  });
+
+  it('Iron Rule 3 / Iron Rule 7: cancelling a never-submitted draft validates the reason at the edge and audits the cancellation with it', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/api/v1/documents')
+      .set('Authorization', `Bearer ${authorToken}`)
+      .field('title', 'Draft raised in error')
+      .field('docType', 'sop')
+      .field('departmentId', departmentId)
+      .field('reviewFrequencyMonths', '12')
+      .attach('file', Buffer.from('%PDF-1.7 draft'), { filename: 'draft.pdf', contentType: 'application/pdf' });
+    const draftDocumentId = created.body.data.id as string;
+    const draftVersionId = created.body.data.latestVersion.id as string;
+    const cancel = (body: object) =>
+      request(app.getHttpServer())
+        .post(`/api/v1/documents/${draftDocumentId}/versions/${draftVersionId}/cancel`)
+        .set('Authorization', `Bearer ${authorToken}`)
+        .send(body);
+
+    for (const bad of [{ reason: { $ne: null } }, { reason: 42 }, { reason: 'x'.repeat(1001) }]) {
+      const response = await cancel(bad);
+      expect(response.status).toBe(HttpStatus.BAD_REQUEST);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    }
+    // A rejected request changes nothing (previously a malformed reason cancelled the draft and
+    // then failed while writing the audit event, leaving an unaudited state change).
+    const untouched = await request(app.getHttpServer())
+      .get(`/api/v1/documents/versions/${draftVersionId}`)
+      .set('Authorization', `Bearer ${authorToken}`);
+    expect(untouched.body.data.state).toBe(DocumentVersionState.DRAFT);
+
+    const cancelled = await cancel({ reason: '  Raised in error  ' });
+    expect(cancelled.status).toBe(HttpStatus.CREATED);
+    expect(cancelled.body.data.state).toBe(DocumentVersionState.CANCELLED);
+
+    const history = await request(app.getHttpServer())
+      .get(`/api/v1/audit/Document/${draftDocumentId}/history`)
+      .set('Authorization', `Bearer ${authorToken}`);
+    const event = (history.body.data as Array<{ action: string; changes: Array<{ field: string; newValue: unknown }>; reason: string | null }>).find(
+      (e) => e.action === AuditAction.STATUS_CHANGE && e.changes.some((c) => c.field === 'state' && c.newValue === DocumentVersionState.CANCELLED),
+    );
+    expect(event?.reason).toBe('Raised in error');
   });
 });
