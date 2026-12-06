@@ -70,6 +70,9 @@ re-authentication (signature or unlock) and session unlock is audited against th
    `jti` is consumed atomically, so a replay fails.
 3. Every signing endpoint requires that token, through `SignatureGuard` or, for workflow
    approvals, the equivalent in-process check.
+4. There is no general endpoint for creating a signature. Each signature is created by the
+   business action it belongs to (for example a workflow approval or a calibration verification),
+   which checks that action's permission and records its audit event.
 
 **Lockout applies to signing.** A wrong password or PIN at the signature prompt counts toward the same
 consecutive-failure lockout as login and is audited (`credential_reauth_failed`). A locked account

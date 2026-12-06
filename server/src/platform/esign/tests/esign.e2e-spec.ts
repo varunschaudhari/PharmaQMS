@@ -1,7 +1,7 @@
 import { HttpStatus, INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
-import { AuditAction } from '@pharmaqms/shared';
+import { AuditAction, SignatureMeaning } from '@pharmaqms/shared';
 import bcrypt from 'bcryptjs';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
@@ -12,6 +12,7 @@ import { AuditEvent, AuditEventDocument } from '../../audit/schemas/audit-event.
 import { loadAuthConfig } from '../../auth/config/auth.config';
 import { Role, RoleDocument } from '../../auth/schemas/role.schema';
 import { User, UserDocument } from '../../auth/schemas/user.schema';
+import { EsignService } from '../esign.service';
 
 describe('PLT-3 E-Signature HTTP surface', () => {
   let app: INestApplication;
@@ -85,88 +86,59 @@ describe('PLT-3 E-Signature HTTP surface', () => {
     expect(response.status).toBe(HttpStatus.UNAUTHORIZED);
   });
 
-  it('PLT-3: creating a signature without a signingToken is rejected (session-only signing rejected)', async () => {
-    const response = await request(app.getHttpServer())
-      .post('/api/v1/esign/signatures')
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({
-        meaning: 'approved_by',
-        entityType: 'Document',
-        entityId: 'doc-1',
-        entitySnapshot: { title: 'SOP-1' },
-      });
-
-    expect(response.status).toBe(HttpStatus.UNAUTHORIZED);
-  });
-
-  it('PLT-3: signs an entity, records the meaning, and rejects reuse of the signing token', async () => {
+  it('PLT-3: there is no general endpoint for creating a signature - even with a valid signing token nothing is signed', async () => {
     const challengeResponse = await request(app.getHttpServer())
       .post('/api/v1/esign/challenge')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({ credential: 'Correct1!' });
     const { signingToken } = challengeResponse.body.data;
 
-    const signResponse = await request(app.getHttpServer())
+    // Signatures are only created inside their own e-signed business action (which checks that
+    // action's permission and writes its audit event), never as a free-standing record.
+    const response = await request(app.getHttpServer())
       .post('/api/v1/esign/signatures')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
         signingToken,
         meaning: 'approved_by',
         entityType: 'Document',
-        entityId: 'doc-42',
-        entitySnapshot: { title: 'SOP-42', version: 1 },
-        reason: 'Final approval',
+        entityId: 'doc-7',
+        entitySnapshot: { title: 'SOP-7' },
       });
+    expect(response.status).toBe(HttpStatus.NOT_FOUND);
 
-    expect(signResponse.status).toBe(HttpStatus.CREATED);
-    expect(signResponse.body.data).toMatchObject({
+    const signatures = await request(app.getHttpServer())
+      .get('/api/v1/esign/Document/doc-7/signatures')
+      .set('Authorization', `Bearer ${accessToken}`);
+    expect(signatures.status).toBe(HttpStatus.OK);
+    expect(signatures.body.data).toEqual([]);
+  });
+
+  it('PLT-3: lists the signatures recorded for an entity, with their meaning and signer', async () => {
+    // Created the way a module's e-signed action creates it (in-process), not over HTTP.
+    await app.get(EsignService).createSignature({
+      tenantId,
+      userId: new mongoose.Types.ObjectId().toString(),
+      userFullName: 'QA Head',
+      meaning: SignatureMeaning.APPROVED_BY,
+      entityType: 'Document',
+      entityId: 'doc-42',
+      entitySnapshot: { title: 'SOP-42', version: 1 },
+      reason: 'Final approval',
+    });
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/esign/Document/doc-42/signatures')
+      .set('Authorization', `Bearer ${accessToken}`);
+    expect(response.status).toBe(HttpStatus.OK);
+    expect(response.body.data).toHaveLength(1);
+    expect(response.body.data[0]).toMatchObject({
       meaning: 'approved_by',
       entityType: 'Document',
       entityId: 'doc-42',
       reason: 'Final approval',
       userFullName: 'QA Head',
     });
-
-    const historyResponse = await request(app.getHttpServer())
-      .get('/api/v1/esign/Document/doc-42/signatures')
-      .set('Authorization', `Bearer ${accessToken}`);
-    expect(historyResponse.body.data).toHaveLength(1);
-    expect(historyResponse.body.data[0].meaning).toBe('approved_by');
-
-    // Single-use: the SAME signingToken cannot sign a second time.
-    const replayResponse = await request(app.getHttpServer())
-      .post('/api/v1/esign/signatures')
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({
-        signingToken,
-        meaning: 'reviewed_by',
-        entityType: 'Document',
-        entityId: 'doc-42',
-        entitySnapshot: { title: 'SOP-42', version: 1 },
-      });
-    expect(replayResponse.status).toBe(HttpStatus.UNAUTHORIZED);
-  });
-
-  it('PLT-3: rejects a malformed create-signature payload (unknown meaning)', async () => {
-    const challengeResponse = await request(app.getHttpServer())
-      .post('/api/v1/esign/challenge')
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({ credential: 'Correct1!' });
-    const { signingToken } = challengeResponse.body.data;
-
-    const response = await request(app.getHttpServer())
-      .post('/api/v1/esign/signatures')
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({
-        signingToken,
-        meaning: 'not_a_real_meaning',
-        entityType: 'Document',
-        entityId: 'doc-1',
-        entitySnapshot: {},
-      });
-
-    expect(response.status).toBe(HttpStatus.BAD_REQUEST);
-    expect(response.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   it('Iron Rule 5: an outsider tenant cannot read this tenant\'s signatures for the same entityType/entityId', async () => {

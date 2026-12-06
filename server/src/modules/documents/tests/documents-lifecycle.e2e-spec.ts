@@ -335,4 +335,32 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
     expect(notification?.title).toBe(`Approval task: Document version ${docNumber} v1.0 — Line clearance`);
     expect(notification?.body).toContain('Dept Head Review');
   });
+
+  it('PLT-3: over HTTP, an e-signed action needs a signing token and that token works only once', async () => {
+    const { documentId, versionId } = await createDocument('Purified water sampling');
+    const instanceId = await submit(documentId, versionId);
+    const t1 = await challenge(deptHeadToken);
+    await act(deptHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: t1, entitySnapshot: {} });
+    const t2 = await challenge(qaHeadToken);
+    await act(qaHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: t2, entitySnapshot: {} });
+    await waitForVersionState(documentId, versionId, DocumentVersionState.EFFECTIVE);
+    const reaffirm = (signingToken: string | undefined) =>
+      request(server())
+        .post(`/api/v1/documents/${documentId}/review/reaffirm`)
+        .set('Authorization', `Bearer ${qaHeadToken}`)
+        .send({ signingToken, note: 'Periodic review — no changes.' });
+
+    // A valid session alone does not sign (Iron Rule 4).
+    expect((await reaffirm(undefined)).status).toBe(HttpStatus.UNAUTHORIZED);
+
+    const signingToken = await challenge(qaHeadToken);
+    const first = await reaffirm(signingToken);
+    expect(first.status).toBe(HttpStatus.CREATED);
+    expect(first.body.data.effectiveVersion.versionLabel).toBe('1.1');
+
+    // Replaying the same token is refused and nothing is signed a second time.
+    expect((await reaffirm(signingToken)).status).toBe(HttpStatus.UNAUTHORIZED);
+    const after = await request(server()).get(`/api/v1/documents/${documentId}`).set('Authorization', `Bearer ${authorToken}`);
+    expect(after.body.data.effectiveVersion.versionLabel).toBe('1.1');
+  });
 });

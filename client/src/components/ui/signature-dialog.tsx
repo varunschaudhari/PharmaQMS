@@ -10,9 +10,9 @@ import { Modal } from './modal';
 export interface SignatureDialogProps {
   meaning: SignatureMeaning;
   // The dialog only gets a fresh signingToken (PLT-3's challenge) and hands it to the caller —
-  // it does not itself decide what gets signed. A plain e-sign caller wires this to
-  // createSignature(); PLT-4's approve action wires it to POST /workflow/instances/:id/act
-  // instead, since a workflow step's signature must be created as part of advancing the step.
+  // it does not itself decide what gets signed. Each caller sends the token with its own e-signed
+  // action (e.g. PLT-4's approve -> POST /workflow/instances/:id/act); the signature is created
+  // as part of that action. There is no general "create a signature" endpoint (PLT-3).
   onSign: (signingToken: string) => Promise<void>;
   onCancel: () => void;
 }
