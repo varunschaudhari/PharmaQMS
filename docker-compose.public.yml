@@ -17,7 +17,7 @@
 services:
   server:
     environment:
-      APP_BASE_URL: 'https://progressive-childhood-applied-classes.trycloudflare.com'
+      APP_BASE_URL: 'https://collar-solomon-classifieds-nutten.trycloudflare.com'
 
   client:
     build:
