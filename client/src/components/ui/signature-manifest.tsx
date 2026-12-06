@@ -29,7 +29,7 @@ export function SignatureManifest({ signatures }: SignatureManifestProps) {
             </p>
             {signature.reason && <p className="mt-1 text-xs text-neutral-500">Reason: {signature.reason}</p>}
           </div>
-          <time dateTime={signature.signedAt} className="shrink-0 whitespace-nowrap text-xs tabular-nums text-neutral-500">
+          <time dateTime={signature.signedAt} className="shrink-0 whitespace-nowrap text-xs text-neutral-500">
             {formatDateTime(signature.signedAt)}
           </time>
         </li>

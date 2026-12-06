@@ -26,11 +26,13 @@ export function Th({ children, className, ...rest }: ThHTMLAttributes<HTMLTableC
   );
 }
 
-// `tabular-nums` so numbers/dates line up vertically down a column instead of each row's digit
-// widths shifting slightly (most Td content is numbers, dates, or codes with numeric suffixes).
+// No `tabular-nums` here: Inter's tabular figures also widen the hyphen and colon, which spaced
+// out every record code and date ("ROOM - 001", "2026 - 12 - 05"). Cells are left-aligned and dates
+// are fixed-format, so proportional digits line up well enough; add the class per cell only for
+// right-aligned counts.
 export function Td({ children, className, ...rest }: TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td className={clsx('border-b border-neutral-100 px-4 py-3 tabular-nums', className)} {...rest}>
+    <td className={clsx('border-b border-neutral-100 px-4 py-3', className)} {...rest}>
       {children}
     </td>
   );
