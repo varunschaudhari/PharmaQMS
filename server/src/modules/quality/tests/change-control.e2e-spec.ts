@@ -1,7 +1,7 @@
 import { HttpStatus, INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
-import { AuditAction, SignatureMeaning, WorkflowAction } from '@pharmaqms/shared';
+import { AuditAction, QualificationResult, QualificationType, SignatureMeaning, WorkflowAction } from '@pharmaqms/shared';
 import bcrypt from 'bcryptjs';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
@@ -18,6 +18,7 @@ import { NumberingScheme, NumberingSchemeDocument } from '../../../platform/numb
 import { QrService } from '../../../platform/qr/qr.service';
 import { Department, DepartmentDocument } from '../../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
+import { QualificationMirror, QualificationMirrorDocument } from '../mirrors/qualification-mirror.schema';
 import { RecordDirectoryService } from '../mirrors/record-directory.service';
 
 const PASSWORD = 'Correct1!';
@@ -39,6 +40,11 @@ describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
   let assessorToken: string;
   let ownerToken: string;
   let otherTenantToken: string;
+  let otherTenantId: string;
+  let raiserToken: string;
+  let otherRaiserToken: string;
+  let engineerToken: string;
+  let qualificationMirror: Model<QualificationMirrorDocument>;
 
   const server = () => app.getHttpServer();
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -121,6 +127,7 @@ describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
 
     auditModel = moduleFixture.get(getModelToken(AuditEvent.name));
     recordDirectory = moduleFixture.get(RecordDirectoryService);
+    qualificationMirror = moduleFixture.get(getModelToken(QualificationMirror.name));
     const roleModel = moduleFixture.get<Model<RoleDocument>>(getModelToken(Role.name));
     const userModel = moduleFixture.get<Model<UserDocument>>(getModelToken(User.name));
     const departmentModel = moduleFixture.get<Model<DepartmentDocument>>(getModelToken(Department.name));
@@ -149,20 +156,28 @@ describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
     });
     const siteRole = await roleModel.create({ tenantId, name: 'Site Head', permissions: ['change_control:view'] });
     const plainRole = await roleModel.create({ tenantId, name: 'Operator', permissions: [] });
+    // May raise a change but not edit other people's (PLT-1 initiator branch).
+    const raiserRole = await roleModel.create({ tenantId, name: 'Supervisor', permissions: ['change_control:create'] });
+    const engineerRole = await roleModel.create({ tenantId, name: 'Engineer', permissions: ['equipment:view', 'equipment:create', 'equipment:edit'] });
     await userModel.create({ tenantId, email: 'initiator@example.com', fullName: 'Indu Initiator', passwordHash, roleId: initiatorRole._id });
     await userModel.create({ tenantId, email: 'qa@example.com', fullName: 'Quinn Qahead', passwordHash, roleId: qaRole._id });
     await userModel.create({ tenantId, email: 'site@example.com', fullName: 'Sita Sitehead', passwordHash, roleId: siteRole._id });
     assessorId = (await userModel.create({ tenantId, email: 'assessor@example.com', fullName: 'Asha Assessor', passwordHash, roleId: plainRole._id }))._id.toString();
     ownerId = (await userModel.create({ tenantId, email: 'owner@example.com', fullName: 'Oren Owner', passwordHash, roleId: plainRole._id }))._id.toString();
+    await userModel.create({ tenantId, email: 'raiser@example.com', fullName: 'Rhea Raiser', passwordHash, roleId: raiserRole._id });
+    await userModel.create({ tenantId, email: 'raiser2@example.com', fullName: 'Ravi Raiser', passwordHash, roleId: raiserRole._id });
+    await userModel.create({ tenantId, email: 'engineer@example.com', fullName: 'Eddie Engineer', passwordHash, roleId: engineerRole._id });
 
     departmentId = (await departmentModel.create({ tenantId, name: 'Quality Assurance', code: 'QA' }))._id.toString();
     await schemeModel.create({ tenantId, entityType: 'CHANGE_REQUEST', prefix: 'CC', useDepartmentToken: false, paddingWidth: 4, yearlyReset: false });
     await schemeModel.create({ tenantId, entityType: 'SOP', prefix: 'SOP', useDepartmentToken: true, paddingWidth: 3, yearlyReset: false });
+    await schemeModel.create({ tenantId, entityType: 'EQUIPMENT', prefix: 'EQP', useDepartmentToken: false, paddingWidth: 4, yearlyReset: false });
 
     equipmentId = new mongoose.Types.ObjectId().toString();
     await qrService.getOrCreateForEntity(tenantId, { entityType: 'Equipment', entityId: equipmentId, entityCode: 'EQP-0009', entityName: 'Fluid bed dryer' });
 
     const other = await tenantModel.create({ name: 'Other Pharma', slug: 'other-pharma-chg' });
+    otherTenantId = other._id.toString();
     const otherRole = await roleModel.create({ tenantId: other._id, name: 'QA Head', permissions: ['change_control:view', 'change_control:edit', 'change_control:review'] });
     await userModel.create({ tenantId: other._id, email: 'other@example.com', fullName: 'Other QA', passwordHash, roleId: otherRole._id });
 
@@ -172,6 +187,9 @@ describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
     assessorToken = await login(tenantId, 'assessor@example.com');
     ownerToken = await login(tenantId, 'owner@example.com');
     otherTenantToken = await login(other._id.toString(), 'other@example.com');
+    raiserToken = await login(tenantId, 'raiser@example.com');
+    otherRaiserToken = await login(tenantId, 'raiser2@example.com');
+    engineerToken = await login(tenantId, 'engineer@example.com');
 
     // CHG-3: minor → QA Head; major → QA Head then Site Head. DOC-3: a one-step SOP approval.
     const step = (name: string, roleId: unknown, rejectToStepIndex: number | null = null) => ({
@@ -486,5 +504,112 @@ describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
     );
     const documentHistory = await auditModel.find({ tenantId, entityType: 'Document', entityId: documentId, action: AuditAction.DOCUMENT_CHANGE_REQUEST_LINKED });
     expect(documentHistory).toHaveLength(1);
+  });
+
+  it('CHG-1 / PLT-1: only the initiator or a change_control:edit holder may change a request or move it along', async () => {
+    const raised = await request(server())
+      .post(cr())
+      .set(auth(raiserToken))
+      .send({
+        title: 'Relabel the granulator control panel',
+        description: 'New label layout for the HMI panel.',
+        justification: 'Current labels are illegible.',
+        changeType: 'equipment',
+        duration: 'permanent',
+        proposedImplementationDate: '2027-03-01',
+      });
+    expect(raised.status).toBe(HttpStatus.CREATED);
+    const id = raised.body.data.id as string;
+    const linkPath = cr(`/${id}/links/Equipment/${equipmentId}`);
+
+    // Every route guarded by the initiator-or-editor check, whatever the request's state.
+    const attempts: Array<[string, (token: string) => request.Test]> = [
+      ['edit the draft', (token) => request(server()).patch(cr(`/${id}`)).set(auth(token)).send({ title: 'Changed by someone else' })],
+      ['add a link', (token) => request(server()).post(cr(`/${id}/links`)).set(auth(token)).send({ entityType: 'Equipment', entityId: equipmentId })],
+      ['flag requalification', (token) => request(server()).patch(linkPath).set(auth(token)).send({ requalificationRequired: true })],
+      ['remove a link', (token) => request(server()).delete(linkPath).set(auth(token))],
+      ['cancel', (token) => request(server()).post(cr(`/${id}/cancel`)).set(auth(token)).send({ reason: 'Not mine to cancel.' })],
+      ['submit for assessment', (token) => request(server()).post(cr(`/${id}/submit-assessment`)).set(auth(token))],
+      ['revise', (token) => request(server()).post(cr(`/${id}/revise`)).set(auth(token))],
+      ['start implementation', (token) => request(server()).post(cr(`/${id}/start-implementation`)).set(auth(token))],
+      ['submit for closure', (token) => request(server()).post(cr(`/${id}/submit-closure`)).set(auth(token))],
+    ];
+    // Ravi can raise changes but did not raise this one; Sita only views; Oren has no change-control permission.
+    for (const token of [otherRaiserToken, siteToken, ownerToken]) {
+      for (const [what, attempt] of attempts) {
+        const response = await attempt(token);
+        expect({ what, status: response.status }).toEqual({ what, status: HttpStatus.FORBIDDEN });
+      }
+    }
+    expect(await auditModel.countDocuments({ tenantId, entityType: 'ChangeRequest', entityId: id, action: { $ne: AuditAction.CREATE } })).toBe(0);
+
+    // Rhea holds only change_control:create, yet as the initiator she may work on her own request.
+    const edited = await request(server()).patch(cr(`/${id}`)).set(auth(raiserToken)).send({ title: 'Relabel the granulator HMI panel' });
+    expect(edited.status).toBe(HttpStatus.OK);
+    expect(edited.body.data.title).toBe('Relabel the granulator HMI panel');
+    const linked = await request(server()).post(cr(`/${id}/links`)).set(auth(raiserToken)).send({ entityType: 'Equipment', entityId: equipmentId });
+    expect(linked.status).toBe(HttpStatus.CREATED);
+    const cancelled = await request(server()).post(cr(`/${id}/cancel`)).set(auth(raiserToken)).send({ reason: 'Folded into a wider HMI change.' });
+    expect(cancelled.body.data.status).toBe('cancelled');
+  });
+
+  it('CHG-1 / PLT-1: searching equipment, rooms and lots to link needs change_control:create or edit, and stays in the tenant', async () => {
+    const path = '/api/v1/quality/lookups/entities?entityType=Equipment&search=dryer';
+    for (const token of [ownerToken, siteToken]) {
+      expect((await request(server()).get(path).set(auth(token))).status).toBe(HttpStatus.FORBIDDEN);
+    }
+    for (const token of [initiatorToken, raiserToken]) {
+      const found = await request(server()).get(path).set(auth(token));
+      expect(found.status).toBe(HttpStatus.OK);
+      expect(found.body.data).toEqual([{ entityType: 'Equipment', entityId: equipmentId, entityCode: 'EQP-0009', entityName: 'Fluid bed dryer' }]);
+    }
+    // Iron Rule 5: another tenant's editor finds nothing of ours.
+    const foreign = await request(server()).get(path).set(auth(otherTenantToken));
+    expect(foreign.status).toBe(HttpStatus.OK);
+    expect(foreign.body.data).toEqual([]);
+  });
+
+  it('CHG-8: a qualification recorded in the Equipment module reaches the Quality requalification check (passes only, own tenant only)', async () => {
+    const created = await request(server())
+      .post('/api/v1/equipment')
+      .set(auth(engineerToken))
+      .send({ name: 'Blister packing machine', location: 'Packing hall 2', departmentId, isGmpCritical: true });
+    expect(created.status).toBe(HttpStatus.CREATED);
+    const realEquipmentId = created.body.data.id as string;
+    const since = new Date();
+    const today = since.toISOString().slice(0, 10);
+    const recordQualification = (result: QualificationResult) =>
+      request(server())
+        .post(`/api/v1/equipment/${realEquipmentId}/qualification-records`)
+        .set(auth(engineerToken))
+        .field('qualificationType', QualificationType.REQUALIFICATION)
+        .field('performedDate', today)
+        .field('result', result)
+        .attach('protocol', Buffer.from('%PDF-1.7 requalification protocol'), { filename: 'rq-protocol.pdf', contentType: 'application/pdf' });
+
+    // A failed requalification is mirrored but does not satisfy the check.
+    const failed = await recordQualification(QualificationResult.FAIL);
+    expect(failed.status).toBe(HttpStatus.CREATED);
+    await poll(
+      () => qualificationMirror.countDocuments({ tenantId, recordId: failed.body.data.id }).exec(),
+      (count) => count === 1,
+      'the failed qualification in the Quality mirror',
+    );
+    expect(await recordDirectory.passingQualificationSince(tenantId, realEquipmentId, since)).toBeNull();
+
+    const passed = await recordQualification(QualificationResult.PASS);
+    expect(passed.status).toBe(HttpStatus.CREATED);
+    const requalifiedOn = await poll(
+      () => recordDirectory.passingQualificationSince(tenantId, realEquipmentId, since),
+      (value) => value !== null,
+      'the passing qualification in the Quality mirror',
+    );
+    expect(requalifiedOn?.toISOString().slice(0, 10)).toBe(today);
+    const mirrored = await qualificationMirror.findOne({ tenantId, recordId: passed.body.data.id });
+    expect(mirrored).toMatchObject({ equipmentId: realEquipmentId, qualificationType: QualificationType.REQUALIFICATION, result: QualificationResult.PASS });
+
+    // Iron Rule 5: the event carries its tenant; nothing lands in another tenant's view.
+    expect(await recordDirectory.passingQualificationSince(otherTenantId, realEquipmentId, since)).toBeNull();
+    expect(await qualificationMirror.countDocuments({ tenantId: otherTenantId })).toBe(0);
   });
 });

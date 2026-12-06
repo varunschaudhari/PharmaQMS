@@ -418,6 +418,13 @@ describe('DEV CAPA Quality module HTTP surface', () => {
       .attach('file', Buffer.from('%PDF-1.7 HMI screenshot'), { filename: 'hmi-lock.pdf', contentType: 'application/pdf' });
     expect(evidence.status).toBe(HttpStatus.CREATED);
 
+    // The server refuses anyone else's signature, even a valid one from a CAPA approver.
+    const otherSigner = await request(server())
+      .post(`/api/v1/quality/capas/${capaId}/actions/${actionId}/complete`)
+      .set(auth(qaHeadToken))
+      .send({ signingToken: await challenge(qaHeadToken), completionNote: 'Completed on behalf of the owner.' });
+    expect(otherSigner.status).toBe(HttpStatus.FORBIDDEN);
+
     const signingToken = await challenge(ownerToken);
     const complete = await request(server())
       .post(`/api/v1/quality/capas/${capaId}/actions/${actionId}/complete`)
@@ -429,7 +436,8 @@ describe('DEV CAPA Quality module HTTP surface', () => {
     expect(complete.body.data.status).toBe('pending_effectiveness_check');
 
     const signatures = await request(server()).get(`/api/v1/esign/Capa/${capaId}/signatures`).set(auth(qaHeadToken));
-    expect(signatures.body.data.map((s: { meaning: string }) => s.meaning)).toContain(SignatureMeaning.ACTION_COMPLETED);
+    const completions = (signatures.body.data as Array<{ meaning: string; userFullName: string }>).filter((s) => s.meaning === SignatureMeaning.ACTION_COMPLETED);
+    expect(completions.map((s) => s.userFullName)).toEqual(['Oscar Owner']);
   });
 
   it('CAPA-5: extending the effectiveness-check date needs capa:approve and a reason', async () => {
@@ -503,6 +511,28 @@ describe('DEV CAPA Quality module HTTP surface', () => {
       .set(auth(operatorToken))
       .send({ reason: 'Duplicate of DEV-0001.' });
     expect(cancelled.body.data.status).toBe('cancelled');
+  });
+
+  it('DEV-1 / PLT-1: only the reporter or a deviations:edit holder may edit, log or cancel a draft', async () => {
+    const draft = (await report(operatorToken, { saveAsDraft: true, title: 'Torn sieve found at start-up' })).body.data;
+    const path = `/api/v1/quality/deviations/${draft.id}`;
+
+    // Oscar (no deviation permissions) and Ira (deviations:view only) are neither the reporter nor editors.
+    for (const token of [ownerToken, investigatorToken]) {
+      expect((await request(server()).patch(path).set(auth(token)).send({ title: 'Changed by someone else' })).status).toBe(HttpStatus.FORBIDDEN);
+      expect((await request(server()).post(`${path}/log`).set(auth(token))).status).toBe(HttpStatus.FORBIDDEN);
+      expect((await request(server()).post(`${path}/cancel`).set(auth(token)).send({ reason: 'Not mine to cancel.' })).status).toBe(HttpStatus.FORBIDDEN);
+    }
+    expect((await request(server()).get(path).set(auth(qaHeadToken))).body.data).toMatchObject({ status: 'draft', title: 'Torn sieve found at start-up' });
+    expect(await auditEventModel.countDocuments({ tenantId, entityType: 'Deviation', entityId: draft.id, action: { $ne: AuditAction.CREATE } })).toBe(0);
+
+    // The reporter may edit their own draft; a deviations:edit holder may log someone else's.
+    const edited = await request(server()).patch(path).set(auth(operatorToken)).send({ productBatchRef: 'B-105' });
+    expect(edited.status).toBe(HttpStatus.OK);
+    expect(edited.body.data.productBatchRef).toBe('B-105');
+    const logged = await request(server()).post(`${path}/log`).set(auth(qaHeadToken));
+    expect(logged.status).toBe(HttpStatus.CREATED);
+    expect(logged.body.data.status).toBe('logged');
   });
 
   it('DEV-9: the register filters, trends and exports as CSV', async () => {

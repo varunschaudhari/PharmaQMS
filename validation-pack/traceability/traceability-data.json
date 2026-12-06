@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T08:50:22.758Z",
+  "generatedAt": "2026-12-06T13:17:10.847Z",
   "requirements": [
     {
       "id": "CAPA-1",
@@ -210,7 +210,7 @@
       "id": "CHG-1",
       "priority": "P0",
       "description": "Raise a change request: number (PLT-5), title, description, justification, change type (document / equipment / process / facility / supplier / computerized system), temporary or permanent, proposed implementation date, initiator. Links to affected documents, equipment, rooms and materials.",
-      "testCount": 9,
+      "testCount": 11,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
@@ -226,6 +226,16 @@
           "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
           "kind": "it",
           "name": "CHG-1: unknown links and missing justification are rejected; raising needs change_control:create"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-1 / PLT-1: only the initiator or a change_control:edit holder may change a request or move it along"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-1 / PLT-1: searching equipment, rooms and lots to link needs change_control:create or edit, and stays in the tenant"
         },
         {
           "file": "server/src/modules/quality/tests/change-control.spec.ts",
@@ -513,7 +523,7 @@
       "id": "DEV-1",
       "priority": "P0",
       "description": "Log a deviation: number (PLT-5), title, description, date/time of occurrence (plant time), date discovered, department, type (planned / unplanned), free-text product/batch reference, reporter (automatic). Optional links to equipment, room, material lot and document version.",
-      "testCount": 15,
+      "testCount": 16,
       "tests": [
         {
           "file": "server/src/modules/documents/tests/documents.service.spec.ts",
@@ -549,6 +559,11 @@
           "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
           "kind": "it",
           "name": "DEV-1: a draft that was never logged can be cancelled with a reason — never deleted"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-1 / PLT-1: only the reporter or a deviations:edit holder may edit, log or cancel a draft"
         },
         {
           "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
@@ -2022,7 +2037,7 @@
       "id": "PLT-1",
       "priority": "P0",
       "description": "Login, JWT, roles, permission matrix, lockout, session policy",
-      "testCount": 101,
+      "testCount": 104,
       "tests": [
         {
           "file": "server/src/common/guards/jwt-auth.guard.spec.ts",
@@ -2160,9 +2175,24 @@
           "name": "PLT-1: an operator without materials:create cannot create a lot"
         },
         {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-1 / PLT-1: only the initiator or a change_control:edit holder may change a request or move it along"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-1 / PLT-1: searching equipment, rooms and lots to link needs change_control:create or edit, and stays in the tenant"
+        },
+        {
           "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
           "kind": "it",
           "name": "DEV-3 / PLT-1: triage needs deviations:approve — the investigator cannot triage"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-1 / PLT-1: only the reporter or a deviations:edit holder may edit, log or cancel a draft"
         },
         {
           "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
@@ -4661,7 +4691,7 @@
       "id": "CAPA-6",
       "priority": "P1",
       "description": "Training linkage: a \"retraining\" action creates TRN assignments for the chosen document version and users or roles, and completes when they're all trained.",
-      "testCount": 6,
+      "testCount": 8,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
@@ -4677,6 +4707,16 @@
           "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
           "kind": "it",
           "name": "CAPA-6: on plan approval Training assigns the version to the chosen users and role holders; the owner can sign only once everyone has trained"
+        },
+        {
+          "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-6 / CAPA-7 / Iron Rule 5: an action cannot point at another tenant\\'s documents, versions, people or roles"
+        },
+        {
+          "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-6 / Iron Rule 5: training completed in another tenant never counts towards retraining progress"
         },
         {
           "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
@@ -4699,7 +4739,7 @@
       "id": "CAPA-7",
       "priority": "P1",
       "description": "Document linkage: a \"document revision\" action links to a DOC revision, via CHG when change control applies (CHG-6).",
-      "testCount": 4,
+      "testCount": 6,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
@@ -4710,6 +4750,16 @@
           "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
           "kind": "it",
           "name": "CAPA-7: the owner links a revision of the action\\'s document; completion waits until the revision is Effective"
+        },
+        {
+          "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-6 / CAPA-7 / Iron Rule 5: an action cannot point at another tenant\\'s documents, versions, people or roles"
+        },
+        {
+          "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-7 / Iron Rule 5: a revision from another tenant\\'s mirror cannot be linked, and another tenant cannot reach the action"
         },
         {
           "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
@@ -4763,7 +4813,7 @@
       "id": "CHG-8",
       "priority": "P1",
       "description": "Equipment and system changes: linking equipment flags it \"change in progress\"; closure can require a requalification record (EQP-8).",
-      "testCount": 10,
+      "testCount": 11,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
@@ -4779,6 +4829,11 @@
           "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
           "kind": "it",
           "name": "CHG-8: the equipment shows \"change in progress\" only while a change is open"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-8: a qualification recorded in the Equipment module reaches the Quality requalification check (passes only, own tenant only)"
         },
         {
           "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",

@@ -14,12 +14,12 @@ definitions and due-date defaults are to be confirmed against the design partner
 
 | Suite | Result |
 |---|---|
-| Server (Jest + Supertest, in-memory MongoDB) | 106 suites, 672 tests, all passing |
+| Server (Jest + Supertest, in-memory MongoDB) | 106 suites, 679 tests, all passing |
 | Client (Vitest + React Testing Library) | 62 files, 201 tests, all passing |
 | Lint (server, client, shared) | 0 errors; the remaining warnings pre-date Phase 2 |
 
 These are local runs (Node.js 24, `npm run test`, `npm run lint`) on the commits above plus the
-record-PDF change of 2026-12-06. **CI has
+record-PDF change and the added tests of 2026-12-06. **CI has
 not yet run on this branch** because it has not been pushed; the formal evidence for this release is
 the CI artifact described in *test-evidence.md*, to be archived once CI passes.
 
@@ -62,12 +62,19 @@ JWT, session and tenant guards).
 | Raisers and editors of change requests | Search equipment / rooms / lots to link | Controller check for `change_control:create` or `edit` |
 | Anyone signed in | Pick-lists (departments); the user and role lists only for people who assign work | Controller check |
 
-Tested denials include: the deviation register and triage refused without permission; investigation
-by someone other than the investigator; evidence upload by someone other than the action owner;
-revision linking by an outsider; assessor assignment without `change_control:review`; impact signing
-by someone other than the assessor; task completion by someone other than the owner; closure without
-`change_control:approve`; raising a change without `change_control:create`; settings changes without
-`admin:edit`. Branches without a dedicated test are listed in §8.
+Tested denials include: the deviation register and triage refused without permission; editing,
+logging or cancelling a deviation draft by someone who is neither its reporter nor a deviation
+editor; investigation by someone other than the investigator; evidence upload and signed completion
+of a CAPA action by someone other than its owner (a valid signature from a CAPA approver is refused);
+revision linking by an outsider; every initiator-or-editor change-request action (edit, links,
+cancel, submit for assessment, revise, start implementation, submit for closure) by someone who is
+neither, including a user who may raise changes but did not raise this one; assessor assignment
+without `change_control:review`; impact signing by someone other than the assessor; task completion
+by someone other than the owner; closure without `change_control:approve`; raising a change without
+`change_control:create`; searching equipment, rooms and lots to link without `change_control:create`
+or `edit`; settings changes without `admin:edit`. Each named-person check is also tested from the
+allowed side (for example, an initiator holding only `change_control:create` works on their own
+request). The new denial tests were confirmed to fail when the check they cover is removed.
 
 ## 4. Tenant isolation (Iron Rule 5)
 
@@ -78,8 +85,13 @@ by someone other than the assessor; task completion by someone other than the ow
   every mirror reads and writes by tenant.
 - Tests with a second tenant prove that another tenant cannot read, list or change deviations, CAPAs
   or change requests; that a document version from another tenant cannot be linked to a deviation;
-  that another tenant's users never appear in pick-lists; and that each tenant sees and changes only
-  its own settings.
+  that another tenant's users never appear in pick-lists or entity searches; and that each tenant
+  sees and changes only its own settings.
+- For CAPA-6/7 specifically: a retraining or document-revision action cannot name another tenant's
+  document, document version, user or role; a revision held only in another tenant's mirror cannot
+  be linked, even under the same document id; another tenant cannot reach the action to link or
+  sign it; and training completed in another tenant never counts towards retraining progress.
+- A qualification recorded in the Equipment module reaches only its own tenant's Quality mirror.
 
 ## 5. Records are never deleted (Iron Rule 3)
 
@@ -124,7 +136,7 @@ receiving module keeps in a local, read-only mirror:
 | `change-request.changed` | Quality → Documents | CHG-6 submission gate | Yes (CHG-6 test) |
 | `quality.retraining-requested` | Quality → Training | CAPA-6 retraining assignments | Yes (CAPA-6 test, real Training) |
 | `training.assignment-changed` | Training → Quality | CAPA-6 progress, CHG-7 counts | Yes (CAPA-6 test) |
-| `equipment.qualification-recorded` | Equipment → Quality | CHG-8 requalification check | Mirror side only (see §8) |
+| `equipment.qualification-recorded` | Equipment → Quality | CHG-8 requalification check | Yes (CHG-8 test, real Equipment) |
 
 `npm run migrate:phase2 -w server` back-fills the document mirror for versions created before this
 release.
@@ -143,14 +155,14 @@ Not release blockers for an internal build, but they should be closed or accepte
 2. ~~No per-record PDF for deviations, CAPAs or change requests.~~ **Resolved 2026-12-06:** each
    record now downloads as a PDF ending with its signature manifest (§6).
 3. **CI evidence**: push the branch, let CI pass, and archive the artifact (*test-evidence.md* §2).
-4. **Authorization branches without a dedicated test** (the code check exists and was reviewed):
-   editing, logging or cancelling a deviation draft by someone who is neither reporter nor editor;
-   the change-request initiator-or-editor actions by someone who is neither; CAPA action completion
-   by a non-owner (covered in the client only); the entity search without a change-control
-   permission.
-5. **No tenant-isolation test for CAPA-6/7 specifically** (the CAPA itself is covered).
-6. **The Equipment side of `equipment.qualification-recorded` has no test**; the CHG-8 test applies
-   the event to the Quality mirror directly.
+4. ~~Authorization branches without a dedicated test.~~ **Resolved 2026-12-06:** e2e tests now cover
+   the deviation-draft and change-request initiator-or-editor checks, CAPA action completion by a
+   non-owner on the server, and the entity search (§3).
+5. ~~No tenant-isolation test for CAPA-6/7 specifically.~~ **Resolved 2026-12-06** (§4).
+6. ~~The Equipment side of `equipment.qualification-recorded` has no test.~~ **Resolved
+   2026-12-06:** a test records pass and fail qualifications through the Equipment API and checks
+   what the Quality requalification check sees (§7). The CHG-8 closure test still applies the event
+   to the mirror directly; the two tests together cover the chain.
 7. **Training assignments created before this release are not mirrored**, so CHG-7 counts only
    assignments made after deployment. Revisions linked to a change request are new versions, so in
    practice their assignments are always counted.
@@ -164,4 +176,4 @@ Not release blockers for an internal build, but they should be closed or accepte
 Phase 2 is functionally complete against SPEC.md §7.5–7.7 with full requirement traceability, and the
 Iron Rules hold in the reviewed code and tests. Before go-live: confirm the provisional requirements
 with the design partner (§8.1), obtain CI evidence (§8.3) and complete the operator steps (§8.8).
-The per-record PDF gap (§8.2) is resolved.
+The per-record PDF gap (§8.2) and the test gaps (§8.4–8.6) are resolved.
