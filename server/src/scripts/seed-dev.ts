@@ -458,8 +458,8 @@ async function seed(): Promise<void> {
 
     // Approves whatever step a document version is currently pending at, via a REAL e-signature
     // challenge (the approver's real, known DEMO_PASSWORD) — not a bypass. The real
-    // DocumentWorkflowListener (already wired into the live app) advances the version's state as
-    // a side effect, exactly as it would from a real HTTP request.
+    // DocumentVersionWorkflowBinding (already registered in the live app) advances the version's
+    // state inside actOnStep, exactly as it would from a real HTTP request.
     const approveEntityStep = async (entityType: string, entityId: string, approver: DemoActor): Promise<void> => {
       const instance = await workflowService.findInstanceForEntity(DEMO_TENANT_ID, entityType, entityId);
       if (!instance) throw new Error(`Seed: no pending workflow instance for ${entityType} ${entityId}`);

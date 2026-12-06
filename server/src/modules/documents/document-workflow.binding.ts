@@ -1,0 +1,96 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import {
+  DocumentVersionState,
+  ErrorCode,
+  WorkflowAction,
+  WorkflowInstanceStatus,
+  formatVersionLabel,
+  isDocumentVersionTransitionAllowed,
+} from '@pharmaqms/shared';
+import { AppException } from '../../common/exceptions/app.exception';
+import type {
+  WorkflowRecordBinding,
+  WorkflowRecordChange,
+} from '../../platform/workflow/workflow-record-binding.registry';
+import { DocumentsService } from './documents.service';
+
+// The only version states an approval step can act on.
+const AWAITING_APPROVAL_STATES = [DocumentVersionState.UNDER_REVIEW, DocumentVersionState.UNDER_APPROVAL];
+
+// DOC-3: the version states one approve/reject step moves a version through, in order (empty when
+// it is already there). Throws when the version cannot follow the step, e.g. it is not awaiting
+// approval at all, or the shared transition map does not allow the move.
+export function planVersionStates(
+  currentState: DocumentVersionState,
+  change: Pick<WorkflowRecordChange, 'action' | 'toStatus'>,
+): DocumentVersionState[] {
+  if (!AWAITING_APPROVAL_STATES.includes(currentState)) {
+    throw new Error(`the version is ${currentState}, not awaiting approval`);
+  }
+
+  let targets: DocumentVersionState[];
+  if (change.action === WorkflowAction.APPROVE) {
+    // Final approval → Effective (DOC-2 auto-supersede happens inside the service). A step that
+    // approves straight from review passes through under_approval, so the map is honoured.
+    targets =
+      change.toStatus === WorkflowInstanceStatus.APPROVED
+        ? [DocumentVersionState.UNDER_APPROVAL, DocumentVersionState.EFFECTIVE]
+        : [DocumentVersionState.UNDER_APPROVAL];
+  } else {
+    // §7.1 acceptance: a rejection to the author returns the version to Draft; a rejection back to
+    // an earlier step returns it to review.
+    targets = [
+      change.toStatus === WorkflowInstanceStatus.DRAFT ? DocumentVersionState.DRAFT : DocumentVersionState.UNDER_REVIEW,
+    ];
+  }
+
+  const path: DocumentVersionState[] = [];
+  let state = currentState;
+  for (const target of targets) {
+    if (target === state) continue;
+    if (!isDocumentVersionTransitionAllowed(state, target)) {
+      throw new Error(`Invalid document version transition: ${state} -> ${target}`);
+    }
+    path.push(target);
+    state = target;
+  }
+  return path;
+}
+
+// DOC-3: the PLT-4 workflow is the approval authority; this binding keeps the version's lifecycle
+// state in step with it INSIDE the approve/reject request (WorkflowRecordBindingRegistry), so a
+// version can never be left behind an approved workflow. Every move goes through
+// DocumentsService.transitionVersion(), so the shared transition map still guards each one and
+// each state change is audited with the workflow comment as its reason.
+@Injectable()
+export class DocumentVersionWorkflowBinding implements WorkflowRecordBinding {
+  constructor(private readonly documentsService: DocumentsService) {}
+
+  async assertCanApply(change: WorkflowRecordChange): Promise<void> {
+    await this.plan(change);
+  }
+
+  async apply(change: WorkflowRecordChange): Promise<void> {
+    const states = await this.plan(change);
+    for (const [index, state] of states.entries()) {
+      // The workflow comment is the reason for the move it asked for (the last one); a
+      // pass-through hop carries none.
+      const reason = index === states.length - 1 ? change.comment : null;
+      await this.documentsService.transitionVersion(change.tenantId, change.entityId, state, change.actor, reason);
+    }
+  }
+
+  private async plan(change: WorkflowRecordChange): Promise<DocumentVersionState[]> {
+    const version = await this.documentsService.findVersionOrThrow(change.tenantId, change.entityId);
+    try {
+      return planVersionStates(version.state, change);
+    } catch (error) {
+      const label = formatVersionLabel(version.majorVersion, version.minorVersion);
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        `Version ${label} cannot follow this approval step: ${error instanceof Error ? error.message : String(error)}.`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+}

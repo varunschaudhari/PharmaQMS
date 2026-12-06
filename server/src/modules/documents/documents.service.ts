@@ -291,7 +291,8 @@ export class DocumentsService {
   }
 
   // DOC-3: submit a draft version into its PLT-4 approval workflow. The workflow instance is
-  // the approval authority; DocumentWorkflowListener syncs the version state from its events.
+  // the approval authority; DocumentVersionWorkflowBinding moves the version state with each
+  // approve/reject step, inside that step's request.
   async submitVersion(
     tenantId: string,
     actor: DocumentActor & { roleId: string },

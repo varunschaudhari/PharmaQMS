@@ -12,13 +12,14 @@ import { QrModule } from '../../platform/qr/qr.module';
 import { Department, DepartmentSchema } from '../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantSchema } from '../../platform/tenant/schemas/tenant.schema';
 import { WorkflowEntityLabelRegistry } from '../../platform/workflow/workflow-entity-label.registry';
+import { WorkflowRecordBindingRegistry } from '../../platform/workflow/workflow-record-binding.registry';
 import { WorkflowModule } from '../../platform/workflow/workflow.module';
 import { ControlledCopyService } from './controlled-copy.service';
 import { DocCheckController } from './doc-check.controller';
 import { DocumentReviewScanner } from './document-review.scanner';
 import { DOCUMENT_VERSION_ENTITY_TYPE } from './document-entity-types';
 import { DocumentWorkflowLabels } from './document-workflow-labels';
-import { DocumentWorkflowListener } from './document-workflow.listener';
+import { DocumentVersionWorkflowBinding } from './document-workflow.binding';
 import { DocumentsController } from './documents.controller';
 import { DocumentsService } from './documents.service';
 import { DocumentEntity, DocumentEntitySchema } from './schemas/document.schema';
@@ -49,7 +50,7 @@ import { DocumentVersion, DocumentVersionSchema } from './schemas/document-versi
     PdfModule,
   ],
   controllers: [DocumentsController, DocCheckController],
-  providers: [ChangeRequestDirectoryService, DocumentsService, DocumentWorkflowListener, DocumentReviewScanner, ControlledCopyService, DocumentWorkflowLabels],
+  providers: [ChangeRequestDirectoryService, DocumentsService, DocumentVersionWorkflowBinding, DocumentReviewScanner, ControlledCopyService, DocumentWorkflowLabels],
   exports: [DocumentsService, ControlledCopyService],
 })
 export class DocumentsModule implements OnModuleInit {
@@ -60,6 +61,8 @@ export class DocumentsModule implements OnModuleInit {
     private readonly reviewScanner: DocumentReviewScanner,
     private readonly labelRegistry: WorkflowEntityLabelRegistry,
     private readonly workflowLabels: DocumentWorkflowLabels,
+    private readonly recordBindings: WorkflowRecordBindingRegistry,
+    private readonly versionWorkflowBinding: DocumentVersionWorkflowBinding,
   ) {}
 
   // DOC-6: register the periodic-review scanner into the PLT-6 daily-scan framework.
@@ -67,5 +70,7 @@ export class DocumentsModule implements OnModuleInit {
     this.scannerRegistry.register(this.reviewScanner);
     // PLT-4: approvers see which document version a pending approval is for.
     this.labelRegistry.register(DOCUMENT_VERSION_ENTITY_TYPE, (tenantId, ids) => this.workflowLabels.versionLabels(tenantId, ids));
+    // DOC-3: approve/reject steps move the version's lifecycle state inside the same request.
+    this.recordBindings.register(DOCUMENT_VERSION_ENTITY_TYPE, this.versionWorkflowBinding);
   }
 }

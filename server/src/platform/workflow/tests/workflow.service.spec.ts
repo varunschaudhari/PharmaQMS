@@ -5,6 +5,7 @@ import { getModelToken, MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   AuditAction,
+  ErrorCode,
   SignatureMeaning,
   WORKFLOW_STEP_CHANGED_EVENT,
   WorkflowAction,
@@ -15,6 +16,7 @@ import bcrypt from 'bcryptjs';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
 import { AppException } from '../../../common/exceptions/app.exception';
+import { HttpStatus } from '@nestjs/common';
 import { Role, RoleDocument, RoleSchema } from '../../auth/schemas/role.schema';
 import { User, UserDocument, UserSchema } from '../../auth/schemas/user.schema';
 import { esignConfig } from '../../esign/config/esign.config';
@@ -25,6 +27,7 @@ import { Tenant, TenantSchema } from '../../tenant/schemas/tenant.schema';
 import { WorkflowInstance, WorkflowInstanceSchema } from '../schemas/workflow-instance.schema';
 import { WorkflowTemplate, WorkflowTemplateSchema } from '../schemas/workflow-template.schema';
 import { WorkflowEntityLabelRegistry } from '../workflow-entity-label.registry';
+import { WorkflowRecordBindingRegistry, type WorkflowRecordChange } from '../workflow-record-binding.registry';
 import { WorkflowService, type WorkflowActor } from '../workflow.service';
 import { ReauthenticationModule } from '../../auth/reauthentication.module';
 
@@ -55,7 +58,7 @@ describe('PLT-4 WorkflowService', () => {
           { name: SigningTokenUsage.name, schema: SigningTokenUsageSchema },
         ]),
       ],
-      providers: [WorkflowService, EsignService, WorkflowEntityLabelRegistry],
+      providers: [WorkflowService, EsignService, WorkflowEntityLabelRegistry, WorkflowRecordBindingRegistry],
     }).compile();
 
     workflowService = moduleRef.get(WorkflowService);
@@ -396,5 +399,131 @@ describe('PLT-4 WorkflowService', () => {
     await expect(workflowService.submit(tenant, 'ChangeRequest', 'cr-2', author, { templateEntityType: 'ChangeRequest:unknown' })).rejects.toThrow(
       'No active workflow template configured for entityType "ChangeRequest:unknown".',
     );
+  });
+  describe('PLT-4 record bindings (the record follows its workflow inside the approve/reject call)', () => {
+    async function seedBoundTemplate(tenant: string, entityType: string) {
+      const reviewer = await seedActor(tenant, `${entityType} Reviewer`);
+      const approver = await seedActor(tenant, `${entityType} Approver`);
+      await workflowService.createTemplate({
+        tenantId: tenant,
+        entityType,
+        name: `${entityType} approval`,
+        steps: [
+          { name: 'Review', roleId: reviewer.actor.roleId, signatureMeaning: SignatureMeaning.REVIEWED_BY, rejectToStepIndex: null },
+          { name: 'Approval', roleId: approver.actor.roleId, signatureMeaning: SignatureMeaning.APPROVED_BY, rejectToStepIndex: 0 },
+        ],
+      });
+      return { reviewer, approver };
+    }
+
+    it('PLT-4: a binding that refuses a step stops it before the signing token is consumed, anything is signed or the instance moves', async () => {
+      const tenant = tenantId();
+      const { reviewer } = await seedBoundTemplate(tenant, 'RefusingRecord');
+      const apply = jest.fn();
+      moduleRef.get(WorkflowRecordBindingRegistry).register('RefusingRecord', {
+        assertCanApply: async () => {
+          throw new AppException(ErrorCode.VALIDATION_ERROR, 'The record is not awaiting approval.', HttpStatus.BAD_REQUEST);
+        },
+        apply,
+      });
+      const submitted = await workflowService.submit(tenant, 'RefusingRecord', 'rec-refused', author);
+      const token = await signingTokenFor(tenant, reviewer.actor, reviewer.password);
+
+      await expect(
+        workflowService.actOnStep(tenant, submitted.after.id, reviewer.actor, { action: WorkflowAction.APPROVE, signingToken: token, entitySnapshot: {} }),
+      ).rejects.toThrow('The record is not awaiting approval.');
+      await expect(
+        workflowService.actOnStep(tenant, submitted.after.id, reviewer.actor, { action: WorkflowAction.REJECT, comment: 'Not ready.' }),
+      ).rejects.toThrow('The record is not awaiting approval.');
+
+      expect(apply).not.toHaveBeenCalled();
+      expect(await esignService.findForEntity(tenant, 'RefusingRecord', 'rec-refused')).toHaveLength(0);
+      const instance = await workflowService.getInstance(tenant, submitted.after.id);
+      expect(instance).toMatchObject({ status: WorkflowInstanceStatus.IN_PROGRESS, currentStepIndex: 0 });
+      // The refused approval did not burn the signer's one-time token.
+      await expect(esignService.verifyAndConsumeSigningToken(token, reviewer.actor.userId)).resolves.toMatchObject({ userId: reviewer.actor.userId });
+    });
+
+    it('PLT-4: the binding checks each step as it will be, then applies it inside the call — after the instance is saved, before the step-changed event', async () => {
+      const tenant = tenantId();
+      const { reviewer, approver } = await seedBoundTemplate(tenant, 'BoundRecord');
+      const calls: string[] = [];
+      const checked: WorkflowRecordChange[] = [];
+      moduleRef.get(WorkflowRecordBindingRegistry).register('BoundRecord', {
+        assertCanApply: async (change) => {
+          calls.push(`check:${change.action}`);
+          checked.push(change);
+        },
+        apply: async (change) => {
+          // The instance is already saved when the record follows it.
+          const saved = await workflowService.getInstance(change.tenantId, (await workflowService.findInstanceForEntity(change.tenantId, change.entityType, change.entityId))!.id);
+          calls.push(`apply:${change.action}:${saved.status}:${saved.currentStepIndex}`);
+        },
+      });
+      const emitter = moduleRef.get(EventEmitter2);
+      const listener = (event: WorkflowStepChangedEvent) => calls.push(`event:${event.action}`);
+      emitter.on(WORKFLOW_STEP_CHANGED_EVENT, listener);
+
+      const submitted = await workflowService.submit(tenant, 'BoundRecord', 'rec-1', author);
+      const reviewToken = await signingTokenFor(tenant, reviewer.actor, reviewer.password);
+      await workflowService.actOnStep(tenant, submitted.after.id, reviewer.actor, { action: WorkflowAction.APPROVE, signingToken: reviewToken, entitySnapshot: {} });
+      await workflowService.actOnStep(tenant, submitted.after.id, approver.actor, { action: WorkflowAction.REJECT, comment: 'Back to review.' });
+      const approveToken = await signingTokenFor(tenant, reviewer.actor, reviewer.password);
+      await workflowService.actOnStep(tenant, submitted.after.id, reviewer.actor, { action: WorkflowAction.APPROVE, signingToken: approveToken, entitySnapshot: {} });
+      const finalToken = await signingTokenFor(tenant, approver.actor, approver.password);
+      await workflowService.actOnStep(tenant, submitted.after.id, approver.actor, { action: WorkflowAction.APPROVE, signingToken: finalToken, entitySnapshot: {}, comment: 'Approved.' });
+      emitter.off(WORKFLOW_STEP_CHANGED_EVENT, listener);
+
+      expect(calls).toEqual([
+        // Submission is the module's own business — the binding is not involved.
+        'event:submit',
+        'check:approve', 'apply:approve:in_progress:1', 'event:approve',
+        'check:reject', 'apply:reject:in_progress:0', 'event:reject',
+        'check:approve', 'apply:approve:in_progress:1', 'event:approve',
+        'check:approve', 'apply:approve:approved:1', 'event:approve',
+      ]);
+      expect(checked.map(({ action, fromStatus, toStatus, fromStepIndex, toStepIndex, stepCount }) => ({ action, fromStatus, toStatus, fromStepIndex, toStepIndex, stepCount }))).toEqual([
+        { action: WorkflowAction.APPROVE, fromStatus: WorkflowInstanceStatus.IN_PROGRESS, toStatus: WorkflowInstanceStatus.IN_PROGRESS, fromStepIndex: 0, toStepIndex: 1, stepCount: 2 },
+        { action: WorkflowAction.REJECT, fromStatus: WorkflowInstanceStatus.IN_PROGRESS, toStatus: WorkflowInstanceStatus.IN_PROGRESS, fromStepIndex: 1, toStepIndex: 0, stepCount: 2 },
+        { action: WorkflowAction.APPROVE, fromStatus: WorkflowInstanceStatus.IN_PROGRESS, toStatus: WorkflowInstanceStatus.IN_PROGRESS, fromStepIndex: 0, toStepIndex: 1, stepCount: 2 },
+        { action: WorkflowAction.APPROVE, fromStatus: WorkflowInstanceStatus.IN_PROGRESS, toStatus: WorkflowInstanceStatus.APPROVED, fromStepIndex: 1, toStepIndex: 1, stepCount: 2 },
+      ]);
+      expect(checked[3]).toMatchObject({ tenantId: tenant, entityType: 'BoundRecord', entityId: 'rec-1', actor: { userId: approver.actor.userId, fullName: approver.actor.fullName }, comment: 'Approved.' });
+      expect(checked[1].comment).toBe('Back to review.');
+    });
+
+    it('PLT-4: when the record cannot follow a saved step, the error reaches the caller instead of being logged and lost', async () => {
+      const tenant = tenantId();
+      const { reviewer } = await seedBoundTemplate(tenant, 'FailingRecord');
+      moduleRef.get(WorkflowRecordBindingRegistry).register('FailingRecord', {
+        assertCanApply: async () => undefined,
+        apply: async () => {
+          throw new Error('Record store unavailable');
+        },
+      });
+      const emitted: WorkflowStepChangedEvent[] = [];
+      const emitter = moduleRef.get(EventEmitter2);
+      const listener = (event: WorkflowStepChangedEvent) => emitted.push(event);
+
+      const submitted = await workflowService.submit(tenant, 'FailingRecord', 'rec-failing', author);
+      emitter.on(WORKFLOW_STEP_CHANGED_EVENT, listener);
+      const token = await signingTokenFor(tenant, reviewer.actor, reviewer.password);
+      await expect(
+        workflowService.actOnStep(tenant, submitted.after.id, reviewer.actor, { action: WorkflowAction.APPROVE, signingToken: token, entitySnapshot: {} }),
+      ).rejects.toThrow('Record store unavailable');
+      emitter.off(WORKFLOW_STEP_CHANGED_EVENT, listener);
+
+      // Nobody is told the step happened.
+      expect(emitted).toHaveLength(0);
+    });
+
+    it('PLT-4: an entity type can have only one binding', () => {
+      const registry = moduleRef.get(WorkflowRecordBindingRegistry);
+      const binding = { assertCanApply: async () => undefined, apply: async () => undefined };
+      registry.register('OnceOnly', binding);
+      expect(() => registry.register('OnceOnly', binding)).toThrow('already registered');
+      expect(registry.get('OnceOnly')).toBe(binding);
+      expect(registry.get('Unbound')).toBeNull();
+    });
   });
 });

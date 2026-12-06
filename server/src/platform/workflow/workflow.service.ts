@@ -29,6 +29,7 @@ import {
   WorkflowTemplateStep,
 } from './schemas/workflow-template.schema';
 import { WorkflowEntityLabelRegistry, workflowEntityKey } from './workflow-entity-label.registry';
+import { WorkflowRecordBindingRegistry, type WorkflowRecordChange } from './workflow-record-binding.registry';
 
 export interface CreateWorkflowTemplateInput {
   tenantId: string;
@@ -58,6 +59,7 @@ export class WorkflowService {
     private readonly esignService: EsignService,
     private readonly eventEmitter: EventEmitter2,
     private readonly labelRegistry: WorkflowEntityLabelRegistry,
+    private readonly recordBindings: WorkflowRecordBindingRegistry,
   ) {}
 
   async createTemplate(input: CreateWorkflowTemplateInput): Promise<WorkflowTemplateData> {
@@ -241,6 +243,16 @@ export class WorkflowService {
     const step = this.currentStepOrThrow(template, instance.currentStepIndex);
     this.assertEligibleAssignee(instance, step, actor);
 
+    const isFinalStep = instance.currentStepIndex >= template.steps.length - 1;
+    const change = recordChange(instance, template, actor, comment, WorkflowAction.APPROVE, {
+      toStatus: isFinalStep ? WorkflowInstanceStatus.APPROVED : WorkflowInstanceStatus.IN_PROGRESS,
+      toStepIndex: isFinalStep ? instance.currentStepIndex : instance.currentStepIndex + 1,
+    });
+    // PLT-4: the record's module may refuse the step before the token is consumed or anything
+    // is signed or saved.
+    const binding = this.recordBindings.get(instance.entityType);
+    await binding?.assertCanApply(change);
+
     // PLT-3 / Iron Rule 4: approving IS an e-signature. verifyAndConsumeSigningToken enforces a
     // fresh, single-use credential challenge — a valid session alone is never sufficient.
     const signingContext = await this.esignService.verifyAndConsumeSigningToken(signingToken, actor.userId);
@@ -257,7 +269,6 @@ export class WorkflowService {
 
     const before = instanceSnapshot(instance);
     const fromStepIndex = instance.currentStepIndex;
-    const isFinalStep = instance.currentStepIndex >= template.steps.length - 1;
 
     if (isFinalStep) {
       instance.status = WorkflowInstanceStatus.APPROVED;
@@ -269,6 +280,8 @@ export class WorkflowService {
     instance.overrideAssigneeUserId = null;
     await instance.save();
 
+    // PLT-4: the record follows its workflow inside this request, before anyone is notified.
+    await binding?.apply(change);
     await this.emitStepChanged(instance, template, WorkflowAction.APPROVE, before.status as WorkflowInstanceStatus, fromStepIndex, actor, comment);
 
     return {
@@ -289,21 +302,32 @@ export class WorkflowService {
     const step = this.currentStepOrThrow(template, instance.currentStepIndex);
     this.assertEligibleAssignee(instance, step, actor);
 
+    const backToDraft = step.rejectToStepIndex === null || step.rejectToStepIndex === undefined;
+    const change = recordChange(instance, template, actor, comment, WorkflowAction.REJECT, {
+      toStatus: backToDraft ? WorkflowInstanceStatus.DRAFT : WorkflowInstanceStatus.IN_PROGRESS,
+      toStepIndex: backToDraft ? -1 : (step.rejectToStepIndex as number),
+    });
+    // PLT-4: the record's module may refuse the step before anything is saved.
+    const binding = this.recordBindings.get(instance.entityType);
+    await binding?.assertCanApply(change);
+
     const before = instanceSnapshot(instance);
     const fromStepIndex = instance.currentStepIndex;
 
-    if (step.rejectToStepIndex === null || step.rejectToStepIndex === undefined) {
+    if (backToDraft) {
       instance.status = WorkflowInstanceStatus.DRAFT;
       instance.currentStepIndex = -1;
       instance.currentStepRoleId = null;
     } else {
       instance.status = WorkflowInstanceStatus.IN_PROGRESS;
-      instance.currentStepIndex = step.rejectToStepIndex;
-      instance.currentStepRoleId = template.steps[step.rejectToStepIndex].roleId.toString();
+      instance.currentStepIndex = change.toStepIndex;
+      instance.currentStepRoleId = template.steps[change.toStepIndex].roleId.toString();
     }
     instance.overrideAssigneeUserId = null;
     await instance.save();
 
+    // PLT-4: the record follows its workflow inside this request, before anyone is notified.
+    await binding?.apply(change);
     await this.emitStepChanged(instance, template, WorkflowAction.REJECT, before.status as WorkflowInstanceStatus, fromStepIndex, actor, comment);
 
     return {
@@ -463,6 +487,30 @@ export class WorkflowService {
     };
     this.eventEmitter.emit(WORKFLOW_STEP_CHANGED_EVENT, event);
   }
+}
+
+// PLT-4: the step about to be applied, for the record's binding (WorkflowRecordBindingRegistry).
+function recordChange(
+  instance: WorkflowInstanceDocument,
+  template: WorkflowTemplateDocument,
+  actor: WorkflowActor,
+  comment: string | null,
+  action: WorkflowRecordChange['action'],
+  to: { toStatus: WorkflowInstanceStatus; toStepIndex: number },
+): WorkflowRecordChange {
+  return {
+    tenantId: instance.tenantId.toString(),
+    entityType: instance.entityType,
+    entityId: instance.entityId,
+    action,
+    fromStatus: instance.status,
+    toStatus: to.toStatus,
+    fromStepIndex: instance.currentStepIndex,
+    toStepIndex: to.toStepIndex,
+    stepCount: template.steps.length,
+    actor: { userId: actor.userId, fullName: actor.fullName },
+    comment,
+  };
 }
 
 function instanceSnapshot(instance: WorkflowInstanceDocument): Record<string, unknown> {

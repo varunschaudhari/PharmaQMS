@@ -7,6 +7,7 @@ import { WorkflowInstance, WorkflowInstanceSchema } from './schemas/workflow-ins
 import { WorkflowTemplate, WorkflowTemplateSchema } from './schemas/workflow-template.schema';
 import { WorkflowController } from './workflow.controller';
 import { WorkflowEntityLabelRegistry } from './workflow-entity-label.registry';
+import { WorkflowRecordBindingRegistry } from './workflow-record-binding.registry';
 import { WorkflowService } from './workflow.service';
 
 @Module({
@@ -24,8 +25,9 @@ import { WorkflowService } from './workflow.service';
     AuditModule,
   ],
   controllers: [WorkflowController],
-  // PLT-4: business modules register record-label resolvers into WorkflowEntityLabelRegistry.
-  providers: [WorkflowService, WorkflowEntityLabelRegistry],
-  exports: [WorkflowService, WorkflowEntityLabelRegistry],
+  // PLT-4: business modules register record-label resolvers into WorkflowEntityLabelRegistry and
+  // lifecycle bindings into WorkflowRecordBindingRegistry.
+  providers: [WorkflowService, WorkflowEntityLabelRegistry, WorkflowRecordBindingRegistry],
+  exports: [WorkflowService, WorkflowEntityLabelRegistry, WorkflowRecordBindingRegistry],
 })
 export class WorkflowModule {}

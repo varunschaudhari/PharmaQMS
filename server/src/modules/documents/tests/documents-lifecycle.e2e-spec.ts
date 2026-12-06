@@ -22,6 +22,7 @@ import { User, UserDocument } from '../../../platform/auth/schemas/user.schema';
 import { Department, DepartmentDocument } from '../../../platform/tenant/schemas/department.schema';
 import { NumberingScheme, NumberingSchemeDocument } from '../../../platform/numbering/schemas/numbering-scheme.schema';
 import { WorkflowEntityLabelRegistry } from '../../../platform/workflow/workflow-entity-label.registry';
+import { WorkflowService } from '../../../platform/workflow/workflow.service';
 
 describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
   let app: INestApplication;
@@ -80,6 +81,13 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
       .post(`/api/v1/workflow/instances/${instanceId}/act`)
       .set('Authorization', `Bearer ${token}`)
       .send(body);
+  }
+
+  async function versionState(documentId: string, versionId: string): Promise<string | undefined> {
+    const response = await request(server())
+      .get(`/api/v1/documents/${documentId}/versions`)
+      .set('Authorization', `Bearer ${authorToken}`);
+    return (response.body.data as Array<{ id: string; state: string }>).find((v) => v.id === versionId)?.state;
   }
 
   async function waitForVersionState(documentId: string, versionId: string, state: DocumentVersionState): Promise<void> {
@@ -209,6 +217,54 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
     // The author can resubmit the same version after revision.
     const resubmitInstance = await submit(documentId, versionId);
     expect(resubmitInstance).toBe(instanceId);
+  });
+
+  it('PLT-4 / DOC-3: each approve or reject moves the version within the same request — the answer never runs ahead of the record', async () => {
+    const { documentId, versionId } = await createDocument('Sampling of raw materials');
+    const instanceId = await submit(documentId, versionId);
+    expect(await versionState(documentId, versionId)).toBe(DocumentVersionState.UNDER_REVIEW);
+
+    const reviewed = await act(deptHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(deptHeadToken), entitySnapshot: {} });
+    expect(reviewed.status).toBe(HttpStatus.CREATED);
+    expect(await versionState(documentId, versionId)).toBe(DocumentVersionState.UNDER_APPROVAL);
+
+    const rejected = await act(qaHeadToken, instanceId, { action: WorkflowAction.REJECT, comment: 'Back to review: cite the sampling plan.' });
+    expect(rejected.status).toBe(HttpStatus.CREATED);
+    expect(await versionState(documentId, versionId)).toBe(DocumentVersionState.UNDER_REVIEW);
+
+    await act(deptHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(deptHeadToken), entitySnapshot: {} });
+    const approved = await act(qaHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(qaHeadToken), entitySnapshot: {} });
+    expect(approved.status).toBe(HttpStatus.CREATED);
+    expect(await versionState(documentId, versionId)).toBe(DocumentVersionState.EFFECTIVE);
+  });
+
+  it('PLT-4 / DOC-3: an approval the version cannot follow (its workflow was started outside the documents module) is refused before anything is signed', async () => {
+    const { documentId, versionId } = await createDocument('Glassware cleaning');
+    // A workflow instance for a version that never went through POST .../submit, so the version
+    // is still a Draft (what the generic submit endpoint used to allow).
+    await app.get(WorkflowService).submit(tenantId, 'DocumentVersion', versionId, {
+      userId: new mongoose.Types.ObjectId().toString(),
+      fullName: 'Someone Else',
+      roleId: new mongoose.Types.ObjectId().toString(),
+    });
+    const workflow = await request(server())
+      .get(`/api/v1/documents/${documentId}/versions/${versionId}/workflow`)
+      .set('Authorization', `Bearer ${authorToken}`);
+    const instanceId = workflow.body.data.id as string;
+
+    const refused = await act(deptHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(deptHeadToken), entitySnapshot: {} });
+    expect(refused.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(refused.body.error.message).toContain('not awaiting approval');
+
+    const signatures = await request(server())
+      .get(`/api/v1/esign/DocumentVersion/${versionId}/signatures`)
+      .set('Authorization', `Bearer ${authorToken}`);
+    expect(signatures.body.data).toHaveLength(0);
+    const after = await request(server())
+      .get(`/api/v1/documents/${documentId}/versions/${versionId}/workflow`)
+      .set('Authorization', `Bearer ${authorToken}`);
+    expect(after.body.data).toMatchObject({ status: 'in_progress', currentStepIndex: 0 });
+    expect(await versionState(documentId, versionId)).toBe(DocumentVersionState.DRAFT);
   });
 
   it('PLT-4 hardening: a user without documents:edit cannot submit a DocumentVersion via the generic workflow endpoint (bypassing DOC-3\'s own gate)', async () => {
