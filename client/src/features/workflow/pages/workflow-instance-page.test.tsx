@@ -1,16 +1,26 @@
-import { SignatureMeaning, WorkflowInstanceStatus } from '@pharmaqms/shared';
+import { SignatureMeaning, WorkflowInstanceStatus, type PermissionKey } from '@pharmaqms/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../components/ui/toast';
+import { signFakeAccessTokenForTest } from '../../../lib/jwt.test-helpers';
+import { AuthProvider } from '../../auth/context/auth-context';
 import { WorkflowInstancePage } from './workflow-instance-page';
 
 const { fetchWorkflowInstance, actOnWorkflowStep, fetchMyPendingTasks } = vi.hoisted(() => ({
   fetchWorkflowInstance: vi.fn(),
   actOnWorkflowStep: vi.fn(),
   fetchMyPendingTasks: vi.fn().mockResolvedValue([]),
+}));
+
+const { fetchDocumentVersion } = vi.hoisted(() => ({
+  fetchDocumentVersion: vi.fn(),
+}));
+
+vi.mock('../../../lib/documents-api', () => ({
+  fetchDocumentVersion,
 }));
 
 const { challengeSignature } = vi.hoisted(() => ({
@@ -57,18 +67,22 @@ function baseInstance() {
   };
 }
 
-function renderPage() {
+function renderPage(permissions: PermissionKey[] = []) {
+  localStorage.clear();
+  localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ permissions }));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <MemoryRouter initialEntries={['/workflow/instances/instance-1']}>
-          <Routes>
-            <Route path="/workflow/instances/:id" element={<WorkflowInstancePage />} />
-          </Routes>
-        </MemoryRouter>
-      </ToastProvider>
-    </QueryClientProvider>,
+    <AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/workflow/instances/instance-1']}>
+            <Routes>
+              <Route path="/workflow/instances/:id" element={<WorkflowInstancePage />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>
+    </AuthProvider>,
   );
 }
 
@@ -146,5 +160,26 @@ describe('PLT-4 WorkflowInstancePage', () => {
     fetchMyPendingTasks.mockResolvedValueOnce([]);
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: 'version-1' })).toBeInTheDocument();
+  });
+
+  it('DOC-3: an approver of a document version can open the document under review', async () => {
+    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), entityType: 'DocumentVersion', entityId: 'version-1' });
+    fetchDocumentVersion.mockResolvedValue({ id: 'version-1', documentId: 'document-9', versionLabel: '1.0' });
+
+    renderPage(['documents:view']);
+
+    expect(await screen.findByRole('link', { name: 'Open record' })).toHaveAttribute('href', '/documents/document-9');
+    expect(fetchDocumentVersion).toHaveBeenCalledWith('version-1');
+  });
+
+  it('DOC-3: without documents:view there is no document link and no lookup', async () => {
+    fetchDocumentVersion.mockClear();
+    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), entityType: 'DocumentVersion', entityId: 'version-1' });
+
+    renderPage([]);
+
+    await waitFor(() => expect(screen.getByText('Step 1 of 2: Dept Head Review')).toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: 'Open record' })).not.toBeInTheDocument();
+    expect(fetchDocumentVersion).not.toHaveBeenCalled();
   });
 });

@@ -260,6 +260,15 @@ export class DocumentsController {
     return { data: items, meta: { page: query.page, limit: query.limit, total } };
   }
 
+  // DOC-3: a version by its own id (an approval task knows only the version) — the approval page
+  // links the approver to the document under review. Two segments, so it never collides with ':id'.
+  @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.VIEW)
+  @Get('versions/:versionId')
+  async getVersion(@CurrentTenant() tenantId: string, @Param('versionId') versionId: string) {
+    const data = await this.documentsService.getVersion(tenantId, versionId);
+    return { data };
+  }
+
   @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.VIEW)
   @Get(':id')
   async get(@CurrentTenant() tenantId: string, @Param('id') id: string) {

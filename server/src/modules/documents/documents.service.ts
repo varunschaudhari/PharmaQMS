@@ -529,6 +529,12 @@ export class DocumentsService {
     return versions.map(toVersionData);
   }
 
+  // DOC-3: one version by its own id — approval tasks know only the version, so the approval page
+  // uses its documentId to open the document under review.
+  async getVersion(tenantId: string, versionId: string): Promise<DocumentVersionData> {
+    return toVersionData(await this.findVersionOrThrow(tenantId, versionId));
+  }
+
   async getVersionWorkflow(tenantId: string, versionId: string) {
     await this.findVersionOrThrow(tenantId, versionId);
     return this.workflowService.findInstanceForEntity(tenantId, DOCUMENT_VERSION_ENTITY_TYPE, versionId);

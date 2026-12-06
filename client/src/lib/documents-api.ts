@@ -46,6 +46,12 @@ export async function updateDocumentDistribution(
   return response.data.data;
 }
 
+// DOC-3: a version by its own id — used to open the document from its approval task.
+export async function fetchDocumentVersion(versionId: string): Promise<DocumentVersionData> {
+  const response = await apiClient.get(`/documents/versions/${versionId}`);
+  return response.data.data;
+}
+
 export async function fetchDocumentVersions(id: string): Promise<DocumentVersionData[]> {
   const response = await apiClient.get(`/documents/${id}/versions`);
   return response.data.data;

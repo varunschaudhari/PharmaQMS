@@ -161,6 +161,15 @@ describe('DOC-1 DOC-2 DOC-8 Documents HTTP surface', () => {
     expect(response.body.data[0].docNumber).toBe('SOP-QA-001');
   });
 
+  it('DOC-3: a version can be fetched by its own id (to open its document from an approval task); needs documents:view', async () => {
+    const response = await request(app.getHttpServer()).get(`/api/v1/documents/versions/${versionId}`).set('Authorization', `Bearer ${readerToken}`);
+    expect(response.status).toBe(HttpStatus.OK);
+    expect(response.body.data).toMatchObject({ id: versionId, documentId, versionLabel: '1.0' });
+
+    const denied = await request(app.getHttpServer()).get(`/api/v1/documents/versions/${versionId}`).set('Authorization', `Bearer ${operatorToken}`);
+    expect(denied.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
   it('Iron Rule 5: an outsider tenant cannot read, list, download, or submit this document/version', async () => {
     const roleModel = app.get<Model<RoleDocument>>(getModelToken(Role.name));
     const userModel = app.get<Model<UserDocument>>(getModelToken(User.name));
@@ -184,6 +193,9 @@ describe('DOC-1 DOC-2 DOC-8 Documents HTTP surface', () => {
       .get(`/api/v1/documents/${documentId}/versions/${versionId}/file`)
       .set('Authorization', `Bearer ${outsiderToken}`);
     expect(file.status).toBe(HttpStatus.NOT_FOUND);
+
+    const version = await request(app.getHttpServer()).get(`/api/v1/documents/versions/${versionId}`).set('Authorization', `Bearer ${outsiderToken}`);
+    expect(version.status).toBe(HttpStatus.NOT_FOUND);
 
     // Write attempt — even with ALL_PERMISSION_KEYS, tenant scoping must reject before any
     // permission check has a chance to matter (Iron Rule 5: never derive tenantId from params).

@@ -11,11 +11,15 @@ import { PageHeader } from '../../../components/ui/page-header';
 import { SignatureDialog } from '../../../components/ui/signature-dialog';
 import { useToast } from '../../../components/ui/toast';
 import { WorkflowStepper } from '../../../components/ui/workflow-stepper';
+import { useAuth } from '../../auth/context/auth-context';
 import { extractErrorMessage } from '../../../lib/api-error';
+import { fetchDocumentVersion } from '../../../lib/documents-api';
 import { actOnWorkflowStep, fetchMyPendingTasks, fetchWorkflowInstance } from '../../../lib/workflow-api';
 import { workflowEntityTypeLabel } from '../../../lib/workflow-labels';
 
 // DEV-6 / CAPA-3 / CHG-3: approvers open the record they are signing off before they sign.
+// DOC-3 document versions are resolved to their document separately (see below).
+const DOCUMENT_VERSION_ENTITY_TYPE = 'DocumentVersion';
 const RECORD_ROUTES: Record<string, (entityId: string) => string> = {
   Deviation: (entityId) => `/quality/deviations/${entityId}`,
   Capa: (entityId) => `/quality/capa/${entityId}`,
@@ -35,6 +39,16 @@ export function WorkflowInstancePage() {
   // when this approval is theirs to act on, and falls back to type and id otherwise.
   const { data: pendingTasks } = useQuery({ queryKey: ['my-pending-tasks'], queryFn: fetchMyPendingTasks });
   const entityLabel = pendingTasks?.find((task) => task.id === id)?.entityLabel ?? null;
+  // DOC-3: a document version's page lives under its document, so look the document up first
+  // (only for users who may view documents — the record route would refuse them anyway).
+  const { user } = useAuth();
+  const isDocumentVersion = instance?.entityType === DOCUMENT_VERSION_ENTITY_TYPE;
+  const { data: documentVersion } = useQuery({
+    queryKey: ['document-version', instance?.entityId],
+    queryFn: () => fetchDocumentVersion(instance?.entityId as string),
+    enabled: isDocumentVersion && (user?.permissions.includes('documents:view') ?? false),
+    retry: false,
+  });
 
   const [showSignatureDialog, setShowSignatureDialog] = useState(false);
   const [rejectComment, setRejectComment] = useState('');
@@ -70,6 +84,9 @@ export function WorkflowInstancePage() {
   }
 
   const canAct = instance.status === 'in_progress' && instance.currentStep;
+  const recordRoute =
+    RECORD_ROUTES[instance.entityType]?.(instance.entityId) ??
+    (isDocumentVersion && documentVersion ? `/documents/${documentVersion.documentId}` : null);
 
   return (
     <div className="space-y-6">
@@ -77,8 +94,8 @@ export function WorkflowInstancePage() {
         eyebrow={workflowEntityTypeLabel(instance.entityType)}
         title={entityLabel ?? instance.entityId}
         actions={
-          RECORD_ROUTES[instance.entityType] && (
-            <ButtonLink to={RECORD_ROUTES[instance.entityType](instance.entityId)} variant="secondary">
+          recordRoute && (
+            <ButtonLink to={recordRoute} variant="secondary">
               Open record
             </ButtonLink>
           )
