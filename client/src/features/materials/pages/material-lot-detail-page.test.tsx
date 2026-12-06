@@ -18,8 +18,12 @@ vi.mock('../../../lib/material-lot-api', () => ({
   downloadMaterialLotLabel,
 }));
 
-const { challengeSignature } = vi.hoisted(() => ({ challengeSignature: vi.fn() }));
-vi.mock('../../../lib/esign-api', () => ({ challengeSignature }));
+const { challengeSignature, fetchSignatures } = vi.hoisted(() => ({ challengeSignature: vi.fn(), fetchSignatures: vi.fn() }));
+vi.mock('../../../lib/esign-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/esign-api')>()),
+  challengeSignature,
+  fetchSignatures,
+}));
 
 const { fetchAuditHistory } = vi.hoisted(() => ({ fetchAuditHistory: vi.fn() }));
 vi.mock('../../../lib/audit-api', () => ({ fetchAuditHistory }));
@@ -43,6 +47,8 @@ describe('QRX-2 MaterialLotDetailPage', () => {
   beforeEach(() => {
     localStorage.clear();
     fetchAuditHistory.mockResolvedValue({ data: [], meta: { page: 1, limit: 20, total: 0 } });
+    fetchSignatures.mockReset();
+    fetchSignatures.mockResolvedValue([]);
   });
 
   it('QRX-2: a QA user sees status-change buttons and completes a note-then-signature disposition', async () => {
@@ -79,6 +85,9 @@ describe('QRX-2 MaterialLotDetailPage', () => {
     await waitFor(() =>
       expect(dispositionMaterialLotStatus).toHaveBeenCalledWith('lot-1', 'tok-1', 'under_test', 'Sent to QC for testing.'),
     );
+    // PLT-3: the lot's signature list is reloaded so the new disposition signature shows at once.
+    await waitFor(() => expect(fetchSignatures).toHaveBeenCalledTimes(2));
+    expect(fetchSignatures).toHaveBeenCalledWith('MaterialLot', 'lot-1');
 
     await user.click(screen.getByRole('button', { name: 'Single label PDF' }));
     expect(downloadMaterialLotLabel).toHaveBeenCalledWith('ABCDE23456', 'single');

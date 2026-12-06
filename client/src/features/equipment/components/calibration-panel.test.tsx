@@ -33,7 +33,10 @@ vi.mock('../../../lib/equipment-api', () => ({
 }));
 
 const { challengeSignature } = vi.hoisted(() => ({ challengeSignature: vi.fn() }));
-vi.mock('../../../lib/esign-api', () => ({ challengeSignature }));
+vi.mock('../../../lib/esign-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/esign-api')>()),
+  challengeSignature,
+}));
 
 function renderPanel(permissions: PermissionKey[]) {
   localStorage.clear();

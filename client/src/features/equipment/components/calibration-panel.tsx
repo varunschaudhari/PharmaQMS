@@ -8,6 +8,7 @@ import { SignatureDialog } from '../../../components/ui/signature-dialog';
 import { TwoStepSignDialog } from '../../../components/ui/two-step-sign-dialog';
 import { useAuth } from '../../auth/context/auth-context';
 import { extractErrorMessage } from '../../../lib/api-error';
+import { signaturesQueryKey } from '../../../lib/esign-api';
 import { fetchCalibrationAgencies } from '../../../lib/calibration-agency-api';
 import {
   dispositionCalibrationRecord,
@@ -66,6 +67,7 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
     void queryClient.invalidateQueries({ queryKey: ['calibration-records', equipmentId] });
     void queryClient.invalidateQueries({ queryKey: ['equipment', equipmentId] });
     void queryClient.invalidateQueries({ queryKey: ['audit-history', 'Equipment', equipmentId] });
+    void queryClient.invalidateQueries({ queryKey: signaturesQueryKey('Equipment', equipmentId) });
   }
 
   const scheduleMutation = useMutation({

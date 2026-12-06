@@ -6,6 +6,8 @@ import { Button, ButtonLink } from '../../../components/ui/button';
 import { Card, CardHeader } from '../../../components/ui/card';
 import { Textarea } from '../../../components/ui/form-controls';
 import { HistoryTab } from '../../../components/ui/history-tab';
+import { SignaturesCard } from '../../../components/ui/signatures-card';
+import { signaturesQueryKey } from '../../../lib/esign-api';
 import { PageHeader } from '../../../components/ui/page-header';
 import { TwoStepSignDialog } from '../../../components/ui/two-step-sign-dialog';
 import { extractErrorMessage } from '../../../lib/api-error';
@@ -47,6 +49,7 @@ export function MaterialLotDetailPage() {
       closeDisposition();
       void queryClient.invalidateQueries({ queryKey: ['material-lot', id] });
       void queryClient.invalidateQueries({ queryKey: ['audit-history', 'MaterialLot', id] });
+      void queryClient.invalidateQueries({ queryKey: signaturesQueryKey('MaterialLot', id as string) });
     },
     onError: (err) => {
       closeDisposition();
@@ -110,6 +113,9 @@ export function MaterialLotDetailPage() {
           </div>
         </Card>
       )}
+
+      {/* PLT-3: each QA status disposition is e-signed on this lot. */}
+      <SignaturesCard entityType="MaterialLot" entityId={lot.id} />
 
       <Card>
         <HistoryTab entityType="MaterialLot" entityId={lot.id} />

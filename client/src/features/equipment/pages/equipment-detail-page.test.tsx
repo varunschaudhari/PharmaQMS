@@ -51,6 +51,12 @@ vi.mock('../../../lib/equipment-api', () => ({
 const { fetchAuditHistory } = vi.hoisted(() => ({ fetchAuditHistory: vi.fn() }));
 vi.mock('../../../lib/audit-api', () => ({ fetchAuditHistory }));
 
+const { fetchSignatures } = vi.hoisted(() => ({ fetchSignatures: vi.fn() }));
+vi.mock('../../../lib/esign-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/esign-api')>()),
+  fetchSignatures,
+}));
+
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -77,6 +83,7 @@ describe('EQP-1 EquipmentDetailPage', () => {
     fetchQualificationRecords.mockResolvedValue([]);
     fetchPmPlan.mockResolvedValue(null);
     fetchPmTasksForEquipment.mockResolvedValue([]);
+    fetchSignatures.mockResolvedValue([]);
   });
 
   it('EQP-1/EQP-10: shows equipment metadata, HistoryTab, transitions status through the allowed map, and downloads the history report', async () => {
@@ -129,5 +136,28 @@ describe('EQP-1 EquipmentDetailPage', () => {
 
     await user.click(screen.getByRole('button', { name: /download history report/i }));
     expect(downloadEquipmentHistoryReport).toHaveBeenCalledWith('eq-1');
+  });
+
+  it('PLT-3: shows the signatures made on this equipment (calibration, PM, maintenance)', async () => {
+    fetchEquipment.mockResolvedValue({
+      id: 'eq-1', tenantId: 't1', equipmentCode: 'EQP-0001', name: 'pH Meter', make: 'Mettler', modelName: 'S220',
+      serialNumber: 'SN-1', location: 'QC Lab', departmentId: 'dept-1', isGmpCritical: true, status: 'active',
+      installDate: '2024-01-01T00:00:00.000Z', qr: { code: 'ABCDE23456', scanUrl: 'http://localhost:5173/s/ABCDE23456' },
+      createdAt: '2026-07-11T00:00:00.000Z',
+    });
+    fetchAuditHistory.mockResolvedValue({ data: [], meta: { page: 1, limit: 20, total: 0 } });
+    fetchSignatures.mockResolvedValue([
+      {
+        id: 'sig-1', tenantId: 't1', userId: 'u2', userFullName: 'Ravi Engineer', meaning: 'pm_completed',
+        entityType: 'Equipment', entityId: 'eq-1', snapshotHash: 'h', reason: null, signedAt: '2026-07-12T05:30:00.000Z',
+      },
+    ]);
+
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Signatures' })).toBeInTheDocument();
+    expect(await screen.findByText('Ravi Engineer')).toBeInTheDocument();
+    expect(screen.getByText('PM Completed by')).toBeInTheDocument();
+    expect(fetchSignatures).toHaveBeenCalledWith('Equipment', 'eq-1');
   });
 });

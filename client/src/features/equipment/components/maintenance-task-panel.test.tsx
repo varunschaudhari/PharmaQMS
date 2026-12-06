@@ -15,7 +15,10 @@ const { fetchMaintenanceTasksForEquipment, closeMaintenanceTask, verifyMaintenan
 vi.mock('../../../lib/equipment-api', () => ({ fetchMaintenanceTasksForEquipment, closeMaintenanceTask, verifyMaintenanceTask }));
 
 const { challengeSignature } = vi.hoisted(() => ({ challengeSignature: vi.fn() }));
-vi.mock('../../../lib/esign-api', () => ({ challengeSignature }));
+vi.mock('../../../lib/esign-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/esign-api')>()),
+  challengeSignature,
+}));
 
 function renderPanel(permissions: PermissionKey[]) {
   localStorage.clear();

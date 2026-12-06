@@ -6,6 +6,7 @@ import { Button, ButtonLink } from '../../../components/ui/button';
 import { Card, CardHeader } from '../../../components/ui/card';
 import { Textarea } from '../../../components/ui/form-controls';
 import { HistoryTab } from '../../../components/ui/history-tab';
+import { SignaturesCard } from '../../../components/ui/signatures-card';
 import { PageHeader } from '../../../components/ui/page-header';
 import { extractErrorMessage } from '../../../lib/api-error';
 import {
@@ -146,6 +147,9 @@ export function EquipmentDetailPage() {
       <MaintenanceTaskPanel equipmentId={equipment.id} />
 
       <EquipmentUtilizationPanel equipmentId={equipment.id} />
+
+      {/* PLT-3: calibration verification, QA disposition, PM completion and maintenance verification sign this equipment. */}
+      <SignaturesCard entityType="Equipment" entityId={equipment.id} />
 
       <Card>
         <HistoryTab entityType="Equipment" entityId={equipment.id} />

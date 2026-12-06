@@ -9,6 +9,7 @@ import { SignatureDialog } from '../../../components/ui/signature-dialog';
 import { StatusBadge } from '../../../components/ui/badge';
 import { useAuth } from '../../auth/context/auth-context';
 import { extractErrorMessage } from '../../../lib/api-error';
+import { signaturesQueryKey } from '../../../lib/esign-api';
 import { closeMaintenanceTask, fetchMaintenanceTasksForEquipment, verifyMaintenanceTask } from '../../../lib/equipment-api';
 import { MAINTENANCE_TASK_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { formatDate } from '../../../lib/tenant-time';
@@ -35,6 +36,8 @@ export function MaintenanceTaskPanel({ equipmentId }: { equipmentId: string }) {
 
   function invalidate(): void {
     void queryClient.invalidateQueries({ queryKey: ['maintenance-tasks', equipmentId] });
+    void queryClient.invalidateQueries({ queryKey: ['audit-history', 'Equipment', equipmentId] });
+    void queryClient.invalidateQueries({ queryKey: signaturesQueryKey('Equipment', equipmentId) });
   }
 
   const closeMutation = useMutation({
