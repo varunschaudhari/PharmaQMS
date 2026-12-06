@@ -32,10 +32,24 @@ audit event for every edit or status change of a live master record:
 - material lots (the QA disposition note, which is also stored on the e-signature)
 - spare parts
 - calibration agencies
-- users
+- users and roles
+- site settings (changed fields only)
+- deviations: cancelling a draft, extending a due date
+- CAPAs: cancelling a draft, extending a target, action or effectiveness-check date
+- change requests: cancelling a draft, returning a closure submission to implementation
 
 Document changes follow the document workflow: rejections and approvals carry comments, and every
-new version requires a change summary (DOC-8).
+new version requires a change summary (DOC-8). Linking a document version to a change request
+(CHG-6) is audited on the document. A logged deviation is never edited after closure; corrections
+are appended as addenda, each audited.
+
+**Events without a human actor.** A few events are recorded with no actor, so they are never
+attributed to a person who did not act:
+- training assignments created or retargeted by the system when a new version becomes Effective
+  (a retarget carries the reason "a new Effective version was issued"), or on a CAPA retraining
+  request (the reason names the CAPA);
+- the one-time Phase 2 permission grant (`migrate:phase2`), recorded on each role it changed, with
+  the release as the reason.
 
 **Authentication events.** Every login success, login failure, account lock, failed
 re-authentication (signature or unlock) and session unlock is audited against the user's record.
@@ -65,22 +79,42 @@ attempt counts exactly once.
 **What a signature stores.**
 - signer (user id and full name)
 - server UTC timestamp
-- meaning, from a fixed list: Reviewed by, Approved by, Trained — read and understood, Verified by, QA Disposition, PM Completed by
+- meaning, from a fixed list: Reviewed by, Approved by, Trained — read and understood, Verified by, QA Disposition, PM Completed by, Action completed by
 - reason or comment
 - SHA-256 hash of the signed record snapshot
 
 Signature records are append-only. `verifySnapshot()` detects any later change to signed content,
 which can only be changed by creating a new version.
 
+**Signing points in the Quality module (Phase 2).**
+
+| Step | Who signs | Meaning |
+|---|---|---|
+| Deviation triage (DEV-3) | QA with `deviations:approve` | Reviewed by |
+| Deviation closure (DEV-6) | Each step's assignee in the PLT-4 workflow | The step's meaning |
+| CAPA plan approval (CAPA-3) | Each step's assignee in the PLT-4 workflow | The step's meaning |
+| CAPA action completion (CAPA-2, CAPA-6, CAPA-7) | The action's owner only | Action completed by |
+| CAPA effectiveness verdict (CAPA-4) | QA with `capa:approve` | Verified by |
+| Change impact assessment (CHG-2) | The assessor assigned to that function only | Reviewed by |
+| Change approval (CHG-3) | Each step's assignee; the template is chosen by risk (`ChangeRequest:minor` / `ChangeRequest:major`) | The step's meaning |
+| Change closure verification (CHG-5) | QA with `change_control:approve` | Verified by |
+
+Each signature snapshots what was signed, for example the triage classification and investigator,
+the action and its evidence, the function's impact and notes, or the effectiveness verdict and
+justification.
+
 **Signature manifest.** Name, meaning and timestamp in the tenant's timezone, plus the leading
 characters of the record hash, appear:
 
 | Output | Where the manifest appears |
 |---|---|
-| Screen | The record's signature panel |
+| Screen | The record's signature panel, including the deviation, CAPA and change request pages |
 | Controlled copies (DOC-4) | A manifest page appended to every stamped PDF copy, carrying the same header, watermark and version-check QR; on the cover sheet for Word-sourced documents |
 | Employee training record (TRN-4) | Against each completed training |
 | Equipment history report (EQP-10) | A manifest section covering calibration verification, out-of-tolerance disposition, PM completion and maintenance verification |
+
+Deviations, CAPAs and change requests do not yet have a per-record PDF; their manifest is on screen
+only. See *phase2-readiness.md* §8.
 
 **Dismissing a signature dialog.** A signature dialog cannot be closed (Escape, click outside, or
 Cancel) while the signature request is in flight, so a signature can never complete after the user
@@ -148,6 +182,10 @@ approve / admin), edited by tenant administrators on the Roles page (`/api/v1/ad
   15 minutes by default).
 - An edit that would leave the tenant with no ACTIVE user holding `admin:edit` is refused, so a
   tenant can never lock itself out of administration.
+- When a release adds permission modules, existing roles hold none of them. The one-time
+  `migrate:phase2` grant gives the Deviations, CAPA and Change Control permissions only to roles
+  holding `admin:edit`; administrators then grant the rest deliberately. The Roles page flags any
+  module that no non-administrator role holds.
 
 ## 4. Time and data integrity (SPEC §5.4)
 

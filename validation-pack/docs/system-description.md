@@ -14,9 +14,14 @@ system for pharmaceutical manufacturers. It manages:
 | Training | TRN-1 … TRN-8 | Training matrix, read-and-understood e-signatures, retraining on new versions, employee training record, overdue tracking, assessments, external training records, QR attendance |
 | Equipment | EQP-1 … EQP-12 | Equipment master and QR status card, calibration and out-of-tolerance handling, digital logbook, maintenance, qualification (IQ/OQ/PQ), preventive maintenance, history report, calibration agencies, spare parts, utilization |
 | Rooms & materials | QRX-1, QRX-2 | Room cleaning via QR; material lot status labels |
+| Quality (Phase 2) | DEV-1 … DEV-9, CAPA-1 … CAPA-8, CHG-1 … CHG-9 | Deviations (reporting, including from QR scans and failed calibrations; triage; investigation; QA closure), CAPA (action plans, owner-signed completion, retraining and document-revision actions, effectiveness checks) and Change Control (impact assessment, risk-based approval, implementation tasks, closure verification, document-revision gate). Registers, metrics and exports for all three |
+| Site settings | PLT-8, DEV-3, CHG-2, CHG-6 | Tenant administrators' Settings screen (time zone, signing credential, idle limits, training grace period, deviation due-date defaults, change-control document types and impacted functions, equipment options) |
 
-Out of scope (SPEC.md §3): LIMS/instrument integration, inventory, eBMR, offline mode, native apps,
-and — until Phase 2 — deviations, CAPA and change control.
+Out of scope (SPEC.md §3, §8): LIMS/instrument integration, inventory, eBMR, offline mode, native apps,
+and the Phase 3 modules (audits, complaints, NCR/OOS, supplier quality).
+
+**Phase 2 status.** The Quality module's requirements (SPEC.md §7.5–7.7) are provisional until the
+design partner confirms them against their SOPs; see *phase2-readiness.md*.
 
 ## 2. Architecture
 
@@ -40,7 +45,7 @@ and — until Phase 2 — deviations, CAPA and change control.
 | Layer | Technology |
 |---|---|
 | Client | React 18, Vite, Tailwind, TanStack Query, React Router |
-| Server | Node.js 20, NestJS 10, Mongoose, zod validation, Puppeteer (PDF), `qrcode` |
+| Server | Node.js 20 or later, NestJS 10, Mongoose, zod validation, Puppeteer (PDF), `qrcode` |
 | Data | MongoDB 7; Redis 7 for BullMQ job queues (due-date scans, notification delivery) |
 | Shared | `packages/shared` — types, enums, zod schemas and state-transition maps used by both client and server |
 | Deployment | Docker Compose (`mongo`, `redis`, `server`, `client`, `backup`, and the opt-in `backup-offsite`); optional Cloudflare tunnel overlay. Host ports bind to 127.0.0.1 only. |
@@ -52,8 +57,10 @@ and — until Phase 2 — deviations, CAPA and change control.
 | Tenant isolation | Every collection carries `tenantId`; the tenant is taken only from the authenticated JWT (never from request bodies or params, except at the login boundary); every compound index starts with `tenantId`. Tested per module ("Iron Rule 5" tests). |
 | Input validation | Every request body and query is validated by a zod schema from `packages/shared` at the controller edge. |
 | Authorization | Global guards (JWT → server session → tenant → permission). Role permissions form a per-module matrix (view / create / edit / review / approve / admin), editable by tenant administrators. Only four endpoints are public: health, login, refresh and the DOC-5 version check. |
-| State machines | Lifecycle transitions (documents, equipment, rooms, lots, workflows, agencies, spare parts) are explicit transition maps in `packages/shared`; an invalid transition is rejected. |
-| No hard deletes | Regulated records are never deleted; they move to Obsolete, Retired or Cancelled. |
+| State machines | Lifecycle transitions (documents, equipment, rooms, lots, workflows, agencies, spare parts, deviations, CAPAs, change requests) are explicit transition maps in `packages/shared`; an invalid transition is rejected. |
+| Module independence | Business modules never read each other's data. A module publishes facts as events (document versions, training assignments, qualification records, change-request status, retraining requests) and the receiving module keeps a local read-only copy, indexed by tenant. The owning module remains the system of record and keeps the audit trail. |
+| No hard deletes | Regulated records are never deleted; they move to Obsolete, Retired or Cancelled. Closed deviations are read-only; corrections are appended as addenda. |
+| Site settings | Tenant administrators change only a defined set of settings (admin:edit, mandatory reason, audited field by field). Token lifetimes and notification-provider configuration are changed by platform support only. |
 | Audit trail, e-signatures, session controls | See *audit-trail-and-esignature-design.md*. |
 | Time | Server UTC timestamps only; times are shown in the tenant's timezone (default Asia/Kolkata) on screens, PDFs and notifications. |
 | Backups | See *backup-and-disaster-recovery.md*. |

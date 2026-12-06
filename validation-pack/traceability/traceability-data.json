@@ -1,6 +1,835 @@
 {
-  "generatedAt": "2026-07-12T07:23:31.143Z",
+  "generatedAt": "2026-12-06T08:37:59.911Z",
   "requirements": [
+    {
+      "id": "CAPA-1",
+      "priority": "P0",
+      "description": "Create a CAPA: number (PLT-5), source (deviation / audit observation / complaint / OOS / management review / other), problem statement, linked source record(s), owner, department, target date.",
+      "testCount": 1,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-5 / CAPA-1: a CAPA raised from the deviation is numbered, linked on both sides and required for closure"
+        }
+      ]
+    },
+    {
+      "id": "CAPA-2",
+      "priority": "P0",
+      "description": "Action plan: one or more actions, each corrective or preventive, with description, owner and due date. Completing an action needs a completion note plus evidence (file upload), and is e-signed by the owner.",
+      "testCount": 6,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-support.spec.ts",
+          "kind": "it",
+          "name": "DEV-4 / CAPA-2: uploads must be a PDF, image or Office file under 20 MB"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-2: only the action owner completes an action, evidence first, then an e-signature (\"Action completed by\")"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "CAPA-2 CAPA-3 CAPA-4 CapaDetailPage"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-2: the action owner cannot sign completion until evidence is attached"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-2: with evidence attached, the owner signs completion with a note (\"Action completed by\")"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-2: someone who is not the action owner gets no completion controls"
+        }
+      ]
+    },
+    {
+      "id": "CAPA-3",
+      "priority": "P0",
+      "description": "Plan approval: the action plan is approved through PLT-4 before work starts.",
+      "testCount": 7,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "describe",
+          "name": "CAPA-3 CAPA-4 CAPA status transition map"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "it",
+          "name": "CAPA-3: a draft is submitted for plan approval or cancelled; a rejected plan returns to draft"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "it",
+          "name": "CAPA-3: work cannot start (In Progress) without plan approval"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-4 / CAPA-3: the plan cannot be submitted without effectiveness criteria and a check date"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-3: the completed plan is approved through the PLT-4 workflow and moves to In Progress; the plan is then locked"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "CAPA-2 CAPA-3 CAPA-4 CapaDetailPage"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-3: a draft plan can be submitted for approval by a CAPA editor"
+        }
+      ]
+    },
+    {
+      "id": "CAPA-4",
+      "priority": "P0",
+      "description": "Effectiveness check: criteria and a scheduled date set before plan approval. When due, QA records \"effective\" or \"not effective\" with justification (e-signed). Not effective raises a new linked CAPA.",
+      "testCount": 8,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "describe",
+          "name": "CAPA-3 CAPA-4 CAPA status transition map"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "it",
+          "name": "CAPA-4: only a CAPA awaiting its effectiveness check can close, either way"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "it",
+          "name": "CAPA-4 / Iron Rule 3: closed and cancelled CAPAs are terminal; an approved plan cannot be cancelled"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-4 / CAPA-3: the plan cannot be submitted without effectiveness criteria and a check date"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-4: QA records \"not effective\" (e-signed) — the CAPA closes as such and a linked follow-up CAPA is raised"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "CAPA-2 CAPA-3 CAPA-4 CapaDetailPage"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-4: QA records \"not effective\" with a justification and an e-signature (\"Verified by\")"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-4 / PLT-1: without capa:approve there is no effectiveness action"
+        }
+      ]
+    },
+    {
+      "id": "CAPA-5",
+      "priority": "P0",
+      "description": "Overdue tracking for CAPAs, actions and effectiveness checks (scanner, notifications, dashboard). Due-date extensions need a mandatory reason and QA approval permission.",
+      "testCount": 7,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-scanners.spec.ts",
+          "kind": "describe",
+          "name": "CAPA-5 CAPA overdue scanner"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-scanners.spec.ts",
+          "kind": "it",
+          "name": "CAPA-5: registers under a stable key"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-scanners.spec.ts",
+          "kind": "it",
+          "name": "CAPA-5: an overdue action notifies its owner and the CAPA owner; completed actions are ignored"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-scanners.spec.ts",
+          "kind": "it",
+          "name": "CAPA-5: an effectiveness check due soon notifies the CAPA owner"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-support.spec.ts",
+          "kind": "describe",
+          "name": "DEV-3 DEV-7 CAPA-5 quality date helpers"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-support.spec.ts",
+          "kind": "it",
+          "name": "DEV-7 / CAPA-5: due soon is the last three days; overdue after the due day"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-5: extending the effectiveness-check date needs capa:approve and a reason"
+        }
+      ]
+    },
+    {
+      "id": "CHG-1",
+      "priority": "P0",
+      "description": "Raise a change request: number (PLT-5), title, description, justification, change type (document / equipment / process / facility / supplier / computerized system), temporary or permanent, proposed implementation date, initiator. Links to affected documents, equipment, rooms and materials.",
+      "testCount": 9,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "describe",
+          "name": "CHG-1 to CHG-9 Change Control HTTP surface"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-1: an initiator raises a numbered change request linking equipment that will need requalification"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-1: unknown links and missing justification are rejected; raising needs change_control:create"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "describe",
+          "name": "CHG-1 CHG-3 CHG-5 change request status transition map"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "it",
+          "name": "CHG-1: a draft goes to impact assessment or is cancelled"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-create-page.test.tsx",
+          "kind": "describe",
+          "name": "CHG-1 CHG-8 CHG-9 change control register and raising a change"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-create-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-1 / CHG-8: an initiator raises a change linking equipment that needs requalification"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "CHG-1 CHG-2 CHG-3 CHG-4 CHG-5 ChangeRequestDetailPage"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-1 / CHG-2: the initiator submits a draft for impact assessment"
+        }
+      ]
+    },
+    {
+      "id": "CHG-2",
+      "priority": "P0",
+      "description": "Impact assessment: each impacted function (tenant-configurable list) records impact yes/no with notes. Risk classification minor / major with rationale. Assessments are e-signed (\"Reviewed by\").",
+      "testCount": 7,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-2: submission creates one assessment per configured function; only reviewers assign assessors"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-2 / Iron Rule 4: only the assigned assessor signs a function (\"Reviewed by\")"
+        },
+        {
+          "file": "client/src/features/admin/pages/settings-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-6 / CHG-2: an admin puts SOPs under change control and edits the impacted functions"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "CHG-1 CHG-2 CHG-3 CHG-4 CHG-5 ChangeRequestDetailPage"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-1 / CHG-2: the initiator submits a draft for impact assessment"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-2: a reviewer assigns the assessor for an unassigned function"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-2 / Iron Rule 4: the assigned assessor signs their function with notes (\"Reviewed by\"); others cannot"
+        }
+      ]
+    },
+    {
+      "id": "CHG-3",
+      "priority": "P0",
+      "description": "Approval through PLT-4, with steps that can depend on risk. E-signed (\"Approved by\"). Rejection returns the request to the initiator with a mandatory comment.",
+      "testCount": 8,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-3: approval needs a risk classification; a minor change goes to the minor template and a rejection returns it with the comment"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-3: after revision and reassessment, a major change follows the two-step major template to Approved"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "describe",
+          "name": "CHG-1 CHG-3 CHG-5 change request status transition map"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "it",
+          "name": "CHG-3: pending approval is approved or rejected; a rejected request can only be revised back to draft"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "it",
+          "name": "CHG-3: approval templates are keyed by risk"
+        },
+        {
+          "file": "server/src/platform/workflow/tests/workflow.service.spec.ts",
+          "kind": "it",
+          "name": "CHG-3: a template variant key picks the steps (e.g. by risk) while the instance, signatures and audit stay on the record type; a resubmission follows the new variant"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "CHG-1 CHG-2 CHG-3 CHG-4 CHG-5 ChangeRequestDetailPage"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-3: a rejected request shows the rejection comment and the initiator can revise it"
+        }
+      ]
+    },
+    {
+      "id": "CHG-4",
+      "priority": "P0",
+      "description": "Implementation plan: tasks (owner, due date, completion note, evidence). The change can't be closed until every task is complete.",
+      "testCount": 9,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-4: an invalid transition (starting implementation of a draft) is rejected"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-4: implementation tasks can be planned before approval"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-4: the task owner completes the task (evidence first); the change then goes for closure verification"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "it",
+          "name": "CHG-4 / CHG-5: implementation cannot be skipped, and QA can return a closure submission to implementation"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "describe",
+          "name": "CHG-4 change task due-date scanner"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "it",
+          "name": "CHG-4: registers under a stable key"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "it",
+          "name": "CHG-4: an overdue task notifies its owner and the initiator; a due-soon task only its owner; completed tasks are ignored"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "CHG-1 CHG-2 CHG-3 CHG-4 CHG-5 ChangeRequestDetailPage"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-4: the task owner completes a task once evidence is attached and a note is written"
+        }
+      ]
+    },
+    {
+      "id": "CHG-5",
+      "priority": "P0",
+      "description": "Closure verification: QA verifies implementation is complete and every linked document revision is Effective, then closes with an e-signature (\"Verified by\").",
+      "testCount": 9,
+      "tests": [
+        {
+          "file": "server/src/modules/documents/tests/documents.service.spec.ts",
+          "kind": "it",
+          "name": "DEV-1 / CHG-5: every version creation and state change publishes DOCUMENT_VERSION_CHANGED_EVENT for local mirrors"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-5 / CHG-8: closure is refused while the linked SOP revision is not Effective and requalification is missing"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-5 / CHG-7 / CHG-8: once the SOP is Effective and the dryer requalified, QA closes the change with an e-signature"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "describe",
+          "name": "CHG-1 CHG-3 CHG-5 change request status transition map"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "it",
+          "name": "CHG-4 / CHG-5: implementation cannot be skipped, and QA can return a closure submission to implementation"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "it",
+          "name": "CHG-5 / Iron Rule 3: closed and cancelled requests are terminal; an approved request cannot be cancelled"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "CHG-1 CHG-2 CHG-3 CHG-4 CHG-5 ChangeRequestDetailPage"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-5 / CHG-8: QA verifies and closes with an e-signature (\"Verified by\"); requalification status is shown"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-5 / PLT-1: without change_control:approve there is no closure action"
+        }
+      ]
+    },
+    {
+      "id": "CHG-6",
+      "priority": "P0",
+      "description": "Link to document revisions (DOC-2/DOC-3): a new document version can reference an approved change request. For the document types a tenant designates, submitting a new version for approval is blocked until it is linked to an Approved change request.",
+      "testCount": 5,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-6: a new SOP version cannot be submitted until it references an approved change request"
+        },
+        {
+          "file": "client/src/features/admin/pages/settings-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-6 / CHG-2: an admin puts SOPs under change control and edits the impacted functions"
+        },
+        {
+          "file": "client/src/features/change-control/components/change-linkage.test.tsx",
+          "kind": "describe",
+          "name": "CHG-6 CHG-8 change linkage on other records"
+        },
+        {
+          "file": "client/src/features/change-control/components/change-linkage.test.tsx",
+          "kind": "it",
+          "name": "CHG-6: a draft document version is linked to an approved change request"
+        },
+        {
+          "file": "client/src/features/change-control/components/change-linkage.test.tsx",
+          "kind": "it",
+          "name": "CHG-6: a linked version shows its change request and can be unlinked"
+        }
+      ]
+    },
+    {
+      "id": "DEV-1",
+      "priority": "P0",
+      "description": "Log a deviation: number (PLT-5), title, description, date/time of occurrence (plant time), date discovered, department, type (planned / unplanned), free-text product/batch reference, reporter (automatic). Optional links to equipment, room, material lot and document version.",
+      "testCount": 15,
+      "tests": [
+        {
+          "file": "server/src/modules/documents/tests/documents.service.spec.ts",
+          "kind": "it",
+          "name": "DEV-1 / CHG-5: every version creation and state change publishes DOCUMENT_VERSION_CHANGED_EVENT for local mirrors"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "describe",
+          "name": "DEV-1 DEV-3 DEV-6 deviation status transition map"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "it",
+          "name": "DEV-1: a draft is logged or cancelled — nothing else"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-1 / DEV-2: any signed-in user (an operator without deviation permissions) can report a deviation linked to scanned equipment"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-1: a link to an entity that is not in the QR registry is rejected"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-1: invalid input (missing description, malformed date) is rejected at the edge"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-1: a draft that was never logged can be cancelled with a reason — never deleted"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-1: a deviation links a current document version from the Quality mirror, labelled; unknown or foreign versions are refused"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-1 / DEV-3: lookups give every reporter the departments, but the user directory only to people who assign work"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-create-page.test.tsx",
+          "kind": "describe",
+          "name": "DEV-1 DEV-8 DeviationCreatePage"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-create-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-1: any user reports a deviation; the occurrence time is plant time sent as UTC (Asia/Kolkata default)"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-create-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-1: \"Save as draft\" keeps the report as a draft"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-create-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-1: someone who can see documents links the related document version; others are not offered the picker"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-create-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-1: without documents:view there is no document picker"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviations-list-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-1 / PLT-1: without deviations:view a user sees only their own reports and investigations, no register"
+        }
+      ]
+    },
+    {
+      "id": "DEV-2",
+      "priority": "P0",
+      "description": "Report from the shop floor: a \"Report deviation\" action on the QR status cards for equipment, rooms and lots, pre-filled with the scanned entity.",
+      "testCount": 5,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-1 / DEV-2: any signed-in user (an operator without deviation permissions) can report a deviation linked to scanned equipment"
+        },
+        {
+          "file": "client/src/mobile/pages/report-deviation-page.test.tsx",
+          "kind": "describe",
+          "name": "DEV-2 shop-floor \"Report deviation\" (/s/:code/report-deviation)"
+        },
+        {
+          "file": "client/src/mobile/pages/report-deviation-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-2: an unauthenticated scan goes to login and comes back to the report form"
+        },
+        {
+          "file": "client/src/mobile/pages/report-deviation-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-2: the scanned equipment is pre-filled, the \"Logged in as\" banner shows, and the report is filed against it"
+        },
+        {
+          "file": "client/src/mobile/pages/report-deviation-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-2: codes for other record types cannot be used to report"
+        }
+      ]
+    },
+    {
+      "id": "DEV-3",
+      "priority": "P0",
+      "description": "QA triage: classification (critical / major / minor), immediate-action / containment note, initial impact assessment, assigned investigator, due date (tenant default per class). Triage is e-signed (\"Reviewed by\").",
+      "testCount": 17,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-support.spec.ts",
+          "kind": "describe",
+          "name": "DEV-3 DEV-7 CAPA-5 quality date helpers"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-support.spec.ts",
+          "kind": "it",
+          "name": "DEV-3: the default due date counts from \"today\" in the tenant timezone and is stored as UTC midnight"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "describe",
+          "name": "DEV-1 DEV-3 DEV-6 deviation status transition map"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "it",
+          "name": "DEV-3: a logged deviation can only go to investigation (via triage) — it cannot be cancelled once logged"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-3 / PLT-1: triage needs deviations:approve — the investigator cannot triage"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-3 / Iron Rule 4: triage without a fresh signing token is refused"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-3: e-signed triage sets the class, investigator and the tenant default due date for the class"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-3: an invalid transition (triaging twice) is rejected"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-1 / DEV-3: lookups give every reporter the departments, but the user directory only to people who assign work"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-8 DEV-3 tenant Settings screen API and PLT-1 new-module grant"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-3: settings show the deviation due-date defaults (15 / 30 / 45) to anyone with admin:view"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-3 / PLT-2: an admin changes the due-date defaults with a reason, and the change is audited field by field"
+        },
+        {
+          "file": "client/src/features/admin/pages/settings-page.test.tsx",
+          "kind": "describe",
+          "name": "PLT-8 DEV-3 SettingsPage"
+        },
+        {
+          "file": "client/src/features/admin/pages/settings-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-3: an admin changes a deviation due-date default; only the changed field is sent, with the mandatory reason"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "DEV-3 DEV-4 DEV-5 DEV-6 DeviationDetailPage"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-3: QA triages a logged deviation — fields first, then a fresh e-signature"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-3 / PLT-1: without deviations:approve there is no triage action"
+        }
+      ]
+    },
+    {
+      "id": "DEV-4",
+      "priority": "P0",
+      "description": "Investigation: root-cause analysis (method: 5-Why / Fishbone / Other, plus free text), root-cause category, product impact assessment, attachments.",
+      "testCount": 4,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-support.spec.ts",
+          "kind": "it",
+          "name": "DEV-4 / CAPA-2: uploads must be a PDF, image or Office file under 20 MB"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-4: the assigned investigator records the investigation and attaches evidence; others without deviations:edit cannot"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "DEV-3 DEV-4 DEV-5 DEV-6 DeviationDetailPage"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-4 / DEV-6: the assigned investigator records the investigation and submits it for QA closure"
+        }
+      ]
+    },
+    {
+      "id": "DEV-5",
+      "priority": "P0",
+      "description": "CAPA linkage: a deviation can raise one or more CAPAs or link existing ones; it can't be closed while a linked CAPA marked \"required for closure\" is not yet closed.",
+      "testCount": 5,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-5 / CAPA-1: a CAPA raised from the deviation is numbered, linked on both sides and required for closure"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-5: the deviation cannot go for closure while a required CAPA is open"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-5 / DEV-6: once the follow-up is cancelled the deviation goes through the QA closure workflow and becomes read-only"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "DEV-3 DEV-4 DEV-5 DEV-6 DeviationDetailPage"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-5: linked CAPAs show their status and whether they block closure"
+        }
+      ]
+    },
+    {
+      "id": "DEV-6",
+      "priority": "P0",
+      "description": "Closure: QA closure e-signature through a PLT-4 workflow (configurable steps). Closed deviations are read-only; corrections need a new linked deviation or an addendum entry.",
+      "testCount": 7,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "describe",
+          "name": "DEV-1 DEV-3 DEV-6 deviation status transition map"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "it",
+          "name": "DEV-6: pending QA closure either closes or goes back to investigation"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
+          "kind": "it",
+          "name": "DEV-6 / Iron Rule 3: closed and cancelled are terminal"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-5 / DEV-6: once the follow-up is cancelled the deviation goes through the QA closure workflow and becomes read-only"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "DEV-3 DEV-4 DEV-5 DEV-6 DeviationDetailPage"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-4 / DEV-6: the assigned investigator records the investigation and submits it for QA closure"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-6: a closed deviation is read-only — no investigation form, corrections go in as addenda"
+        }
+      ]
+    },
+    {
+      "id": "DEV-7",
+      "priority": "P0",
+      "description": "Overdue tracking: due-soon/overdue scanner, notifications, QA dashboard widget. Extending a due date is an audited change with a mandatory reason.",
+      "testCount": 8,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-scanners.spec.ts",
+          "kind": "describe",
+          "name": "DEV-7 deviation overdue scanner"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-scanners.spec.ts",
+          "kind": "it",
+          "name": "DEV-7: registers under a stable key"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-scanners.spec.ts",
+          "kind": "it",
+          "name": "DEV-7: an overdue investigation notifies the investigator and the department head"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-scanners.spec.ts",
+          "kind": "it",
+          "name": "DEV-7: due soon notifies only the investigator; a far-off due date notifies nobody"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-support.spec.ts",
+          "kind": "describe",
+          "name": "DEV-3 DEV-7 CAPA-5 quality date helpers"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-support.spec.ts",
+          "kind": "it",
+          "name": "DEV-7: a calendar due date is overdue only once that whole day has passed"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-support.spec.ts",
+          "kind": "it",
+          "name": "DEV-7 / CAPA-5: due soon is the last three days; overdue after the due day"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-7: extending the due date needs deviations:approve and a reason, and must move the date later"
+        }
+      ]
+    },
     {
       "id": "DOC-1",
       "priority": "P0",
@@ -179,7 +1008,7 @@
         {
           "file": "server/src/modules/documents/tests/controlled-copy.e2e-spec.ts",
           "kind": "it",
-          "name": "DOC-4: the controlled copy is a stamped PDF (same page count) and printing it is audited (who/version/when)"
+          "name": "DOC-4 / PLT-3 (SPEC §5.2): the controlled copy is the stamped original plus a signature-manifest page, and printing it is audited (who/version/when)"
         },
         {
           "file": "server/src/modules/documents/tests/controlled-copy.e2e-spec.ts",
@@ -301,8 +1130,13 @@
       "id": "EQP-1",
       "priority": "P0",
       "description": "Equipment master: code (PLT-5), name, make/model/serial, location (room), department, criticality (GMP-critical Y/N), status (Active / Under Maintenance / Under Qualification / Retired), install date.",
-      "testCount": 16,
+      "testCount": 18,
       "tests": [
+        {
+          "file": "server/src/common/tests/edge-hardening.spec.ts",
+          "kind": "it",
+          "name": "EQP-1: an empty optional date means \"clear it\"; garbage is rejected"
+        },
         {
           "file": "server/src/modules/equipment/tests/equipment-transitions.spec.ts",
           "kind": "describe",
@@ -337,6 +1171,11 @@
           "file": "server/src/modules/equipment/tests/equipment.e2e-spec.ts",
           "kind": "it",
           "name": "EQP-1: creates equipment (audited) with a numbered code"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-1 / SPEC §5.1: edits and status changes without a reason are rejected; the reason is recorded on the audit event"
         },
         {
           "file": "server/src/modules/equipment/tests/equipment.e2e-spec.ts",
@@ -1123,7 +1962,7 @@
       "id": "PLT-1",
       "priority": "P0",
       "description": "Login, JWT, roles, permission matrix, lockout, session policy",
-      "testCount": 45,
+      "testCount": 101,
       "tests": [
         {
           "file": "server/src/common/guards/jwt-auth.guard.spec.ts",
@@ -1196,6 +2035,16 @@
           "name": "PLT-1: TenantGuard allows public routes through without tenant context"
         },
         {
+          "file": "server/src/common/tests/edge-hardening.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-1 TRN-7 edge hardening over HTTP"
+        },
+        {
+          "file": "server/src/common/tests/edge-hardening.spec.ts",
+          "kind": "describe",
+          "name": "PLT-1 edge hardening: dates, ids, uploaded file names"
+        },
+        {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
           "kind": "describe",
           "name": "Phase 0 gate — PLT-1 PLT-2 PLT-3 PLT-4 PLT-5 PLT-6 PLT-7 PLT-8 integration"
@@ -1209,6 +2058,11 @@
           "file": "server/src/modules/documents/tests/documents.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-1: a user without documents:create cannot create documents"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: an operator without equipment:edit cannot create an agency"
         },
         {
           "file": "server/src/modules/equipment/tests/calibration.e2e-spec.ts",
@@ -1239,6 +2093,21 @@
           "file": "server/src/modules/equipment/tests/qualification-pm.e2e-spec.ts",
           "kind": "it",
           "name": "EQP-9 / Iron Rule 4: completes a PM task with an e-signature; the plan advances; PLT-1 gates completion to equipment:edit"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: an operator without materials:create cannot create a lot"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-3 / PLT-1: triage needs deviations:approve — the investigator cannot triage"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: an operator without rooms:create cannot create a room"
         },
         {
           "file": "server/src/platform/auth/tests/auth.e2e-spec.ts",
@@ -1274,6 +2143,16 @@
           "file": "server/src/platform/auth/tests/auth.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-1: POST /auth/refresh returns a validation error when refreshToken is missing"
+        },
+        {
+          "file": "server/src/platform/auth/tests/auth.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1 (SPEC §5.3/§7.3): POST /auth/unlock resumes an idle-locked session with the correct password and audits who unlocked it"
+        },
+        {
+          "file": "server/src/platform/auth/tests/auth.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: POST /auth/unlock requires an authenticated session and a credential"
         },
         {
           "file": "server/src/platform/auth/tests/auth.service.spec.ts",
@@ -1331,6 +2210,161 @@
           "name": "PLT-1: access token embeds the role permission matrix"
         },
         {
+          "file": "server/src/platform/auth/tests/auth.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-1 / PLT-8: the access token carries the tenant timezone and this session\\'s idle policy"
+        },
+        {
+          "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
+          "kind": "describe",
+          "name": "PLT-1 PLT-3 ReauthenticationService (SPEC §5.3 lockout on re-authentication)"
+        },
+        {
+          "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-1: the Nth consecutive wrong password locks the account, audited as ACCOUNT_LOCKED"
+        },
+        {
+          "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-1: login and re-authentication share one consecutive-failure counter"
+        },
+        {
+          "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-1: a correct password ends the run of failures and the reset is audited"
+        },
+        {
+          "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-1: every session unlock is audited, so a resumed shared-device session stays attributable"
+        },
+        {
+          "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-1: a re-lock after an expired lock is audited as ACCOUNT_LOCKED, not a plain failure"
+        },
+        {
+          "file": "server/src/platform/auth/tests/session.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-1 server-side session enforcement (SPEC §5.3 / §7.3)"
+        },
+        {
+          "file": "server/src/platform/auth/tests/session.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: login starts a server-side session and both tokens carry its id"
+        },
+        {
+          "file": "server/src/platform/auth/tests/session.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1 (SPEC §5.3): an idle normal session is refused with SESSION_EXPIRED and a refresh cannot revive it"
+        },
+        {
+          "file": "server/src/platform/auth/tests/session.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1 (SPEC §7.3): an idle remembered device is locked (423) until the user re-enters their password"
+        },
+        {
+          "file": "server/src/platform/auth/tests/session.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: a token refresh on a locked remembered device keeps the lock (refreshing is not activity)"
+        },
+        {
+          "file": "server/src/platform/auth/tests/session.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: background polling never counts as activity, so an unattended screen still goes idle"
+        },
+        {
+          "file": "server/src/platform/auth/tests/session.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: signing out ends the server session, so its still-unexpired access token stops working"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/role-admin.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-1 PLT-8 Role / permission-matrix administration (SPEC §5.3)"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/role-admin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: a permission change reaches the user at their next token refresh"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/role-admin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: removing admin:edit from the only admin role is refused, so the tenant can never lock itself out"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/role-admin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: deactivating the last active admin, or moving them to a non-admin role, is refused too"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/role-admin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: a user without admin permissions cannot list or edit roles"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-8 DEV-3 tenant Settings screen API and PLT-1 new-module grant"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: changing settings needs admin:edit"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1 / PLT-8: the release grant gives new modules only to roles that administer roles — audited, and idempotent"
+        },
+        {
+          "file": "client/src/app/idle-session-guard.test.tsx",
+          "kind": "describe",
+          "name": "PLT-1 IdleSessionGuard (SPEC §5.3 / §7.3)"
+        },
+        {
+          "file": "client/src/app/idle-session-guard.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: a normal session is signed out after the idle-logout limit and sent to login"
+        },
+        {
+          "file": "client/src/app/idle-session-guard.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: activity keeps a normal session alive"
+        },
+        {
+          "file": "client/src/app/idle-session-guard.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: a remembered device locks (not logs out) and only the password unlocks it"
+        },
+        {
+          "file": "client/src/app/idle-session-guard.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: the lock survives a reload (it is persisted, not just in memory)"
+        },
+        {
+          "file": "client/src/app/idle-session-guard.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: when the SERVER reports the session locked (423), the lock screen appears at once"
+        },
+        {
+          "file": "client/src/app/idle-session-guard.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: when the SERVER ends the session, the user is signed out and the server session is closed"
+        },
+        {
+          "file": "client/src/app/idle-session-guard.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: real user activity sends a heartbeat to the server at most once a minute"
+        },
+        {
+          "file": "client/src/app/idle-session-guard.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: \"Switch user\" on the lock screen signs out and returns to the same page after login"
+        },
+        {
           "file": "client/src/app/protected-route.test.tsx",
           "kind": "describe",
           "name": "PLT-1 ProtectedRoute"
@@ -1341,6 +2375,31 @@
           "name": "PLT-1: redirects unauthenticated users to /login"
         },
         {
+          "file": "client/src/features/admin/pages/roles-page.test.tsx",
+          "kind": "describe",
+          "name": "PLT-1 PLT-8 RolesPage — permission matrix (SPEC §5.3)"
+        },
+        {
+          "file": "client/src/features/admin/pages/roles-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1 / SPEC §5.1: saving a permission change asks for a reason and sends the full new permission set"
+        },
+        {
+          "file": "client/src/features/admin/pages/roles-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1 / PLT-8: flags modules that only role administrators hold (e.g. modules added by a release)"
+        },
+        {
+          "file": "client/src/features/admin/pages/roles-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: no notice once every module is granted to some non-admin role"
+        },
+        {
+          "file": "client/src/features/admin/pages/settings-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: with admin:view only, settings are read-only"
+        },
+        {
           "file": "client/src/features/auth/pages/login-page.test.tsx",
           "kind": "describe",
           "name": "PLT-1 LoginPage"
@@ -1349,6 +2408,66 @@
           "file": "client/src/features/auth/pages/login-page.test.tsx",
           "kind": "it",
           "name": "PLT-1: submits credentials and navigates to the home page on success"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-4 / PLT-1: without capa:approve there is no effectiveness action"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-create-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-9 / PLT-1: without change_control:view a user sees only their own change requests"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-5 / PLT-1: without change_control:approve there is no closure action"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-3 / PLT-1: without deviations:approve there is no triage action"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviations-list-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-1 / PLT-1: without deviations:view a user sees only their own reports and investigations, no register"
+        },
+        {
+          "file": "client/src/lib/api-client.test.ts",
+          "kind": "describe",
+          "name": "PLT-1 PLT-3 apiClient 401 handling"
+        },
+        {
+          "file": "client/src/lib/api-client.test.ts",
+          "kind": "it",
+          "name": "PLT-1 (SPEC §7.3): a server idle-lock (423 SESSION_LOCKED) raises the lock event and is not retried"
+        },
+        {
+          "file": "client/src/lib/api-client.test.ts",
+          "kind": "it",
+          "name": "PLT-1 (SPEC §5.3): an ended session (SESSION_EXPIRED) raises the session-ended event instead of trying to refresh"
+        },
+        {
+          "file": "client/src/lib/api-client.test.ts",
+          "kind": "it",
+          "name": "PLT-1: an expired session (UNAUTHENTICATED) is still refreshed and the request retried once"
+        },
+        {
+          "file": "client/src/lib/session-activity.test.ts",
+          "kind": "describe",
+          "name": "PLT-1 idle-session policy"
+        },
+        {
+          "file": "client/src/lib/session-activity.test.ts",
+          "kind": "it",
+          "name": "PLT-1: a normal session stays active until its idle-logout limit, then logs out"
+        },
+        {
+          "file": "client/src/lib/session-activity.test.ts",
+          "kind": "it",
+          "name": "PLT-1: a remembered (shop-floor) device locks after the shorter limit instead of logging out"
         }
       ]
     },
@@ -1356,7 +2475,7 @@
       "id": "PLT-2",
       "priority": "P0",
       "description": "Single `auditEvents` writer used by all modules; per-record history API; export",
-      "testCount": 51,
+      "testCount": 63,
       "tests": [
         {
           "file": "server/src/common/interceptors/audit-trail.interceptor.spec.ts",
@@ -1397,6 +2516,16 @@
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-2: the full journey is visible in the record\\'s history — create, edit, submit, both approvals"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-2: the change history records every step, including both approval rounds"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-2: the deviation history carries every step with actors"
         },
         {
           "file": "server/src/platform/audit/audit-diff.util.spec.ts",
@@ -1499,6 +2628,26 @@
           "name": "PLT-2: document-level deleteOne()/updateOne() are also rejected"
         },
         {
+          "file": "server/src/platform/audit/tests/audit-trail-html.spec.ts",
+          "kind": "describe",
+          "name": "PLT-2 audit-trail PDF content (SPEC §5.1)"
+        },
+        {
+          "file": "server/src/platform/audit/tests/audit-trail-html.spec.ts",
+          "kind": "it",
+          "name": "PLT-2: shows who, what (field old → new), when in tenant-local time with the zone labelled, and why"
+        },
+        {
+          "file": "server/src/platform/audit/tests/audit-trail-html.spec.ts",
+          "kind": "it",
+          "name": "PLT-2: user-entered text is HTML-escaped so it cannot alter the rendered record"
+        },
+        {
+          "file": "server/src/platform/audit/tests/audit-trail-html.spec.ts",
+          "kind": "it",
+          "name": "PLT-2: an empty trail still renders a well-formed document"
+        },
+        {
           "file": "server/src/platform/audit/tests/audit.e2e-spec.ts",
           "kind": "describe",
           "name": "PLT-2 Audit HTTP surface"
@@ -1539,6 +2688,16 @@
           "name": "PLT-2: GET /audit/:entityType/export returns a CSV file for the whole module"
         },
         {
+          "file": "server/src/platform/audit/tests/audit.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-2 (SPEC §5.1 \"PDF/CSV\"): ?format=pdf exports one record\\'s audit trail as a real PDF"
+        },
+        {
+          "file": "server/src/platform/audit/tests/audit.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-2: an unknown export format is rejected at the edge (Iron Rule 7)"
+        },
+        {
           "file": "server/src/platform/audit/tests/audit.service.spec.ts",
           "kind": "describe",
           "name": "PLT-2 AuditService"
@@ -1569,6 +2728,16 @@
           "name": "PLT-2: findAllForModule returns every event for an entityType regardless of entityId"
         },
         {
+          "file": "server/src/platform/tenant/tests/role-admin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-2 / SPEC §5.1: editing a role requires a reason, and the old → new permissions and reason are audited"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-3 / PLT-2: an admin changes the due-date defaults with a reason, and the change is audited field by field"
+        },
+        {
           "file": "client/src/components/ui/export-audit-button.test.tsx",
           "kind": "describe",
           "name": "PLT-2 ExportAuditButton"
@@ -1577,6 +2746,11 @@
           "file": "client/src/components/ui/export-audit-button.test.tsx",
           "kind": "it",
           "name": "PLT-2: with an entityId, exports that one record\\'s history"
+        },
+        {
+          "file": "client/src/components/ui/export-audit-button.test.tsx",
+          "kind": "it",
+          "name": "PLT-2 (SPEC §5.1 \"PDF/CSV\"): the same record can be exported as a PDF for inspections"
         },
         {
           "file": "client/src/components/ui/export-audit-button.test.tsx",
@@ -1601,7 +2775,12 @@
         {
           "file": "client/src/components/ui/history-tab.test.tsx",
           "kind": "it",
-          "name": "PLT-2: the Export CSV button downloads this record\\'s history for this entityType/entityId"
+          "name": "PLT-2: the Export (CSV) button downloads this record\\'s history for this entityType/entityId"
+        },
+        {
+          "file": "client/src/components/ui/history-tab.test.tsx",
+          "kind": "it",
+          "name": "PLT-2 (SPEC §5.1 \"PDF/CSV\"): the HistoryTab also offers a PDF export of the same record"
         },
         {
           "file": "client/src/features/test-records/pages/test-record-detail-page.test.tsx",
@@ -1619,7 +2798,7 @@
       "id": "PLT-3",
       "priority": "P0",
       "description": "Re-auth challenge, signature manifest, record-hash binding",
-      "testCount": 44,
+      "testCount": 76,
       "tests": [
         {
           "file": "server/src/common/database/append-only.plugin.spec.ts",
@@ -1667,6 +2846,36 @@
           "name": "PLT-3: propagates rejection from EsignService (e.g. invalid, expired, or reused token)"
         },
         {
+          "file": "server/src/common/pdf/signature-manifest-html.spec.ts",
+          "kind": "describe",
+          "name": "PLT-3 signature manifest on PDF output (SPEC §5.2)"
+        },
+        {
+          "file": "server/src/common/pdf/signature-manifest-html.spec.ts",
+          "kind": "it",
+          "name": "PLT-3: lists signer name, signature meaning, plant-local timestamp and the record-hash prefix"
+        },
+        {
+          "file": "server/src/common/pdf/signature-manifest-html.spec.ts",
+          "kind": "it",
+          "name": "PLT-3: signatures are listed in the order they were applied (review before approval)"
+        },
+        {
+          "file": "server/src/common/pdf/signature-manifest-html.spec.ts",
+          "kind": "it",
+          "name": "PLT-3: an unsigned record states that explicitly instead of printing an empty table"
+        },
+        {
+          "file": "server/src/common/pdf/signature-manifest-html.spec.ts",
+          "kind": "it",
+          "name": "PLT-3: signer-entered text is HTML-escaped"
+        },
+        {
+          "file": "server/src/common/pdf/signature-manifest-html.spec.ts",
+          "kind": "it",
+          "name": "PLT-3: the one-line form used inside report rows carries meaning, signer and time"
+        },
+        {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
           "kind": "describe",
           "name": "Phase 0 gate — PLT-1 PLT-2 PLT-3 PLT-4 PLT-5 PLT-6 PLT-7 PLT-8 integration"
@@ -1675,6 +2884,41 @@
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-3 + PLT-4: two real e-signatures carry the record to APPROVED; session-only signing is rejected"
+        },
+        {
+          "file": "server/src/modules/documents/tests/controlled-copy.e2e-spec.ts",
+          "kind": "it",
+          "name": "DOC-4 / PLT-3 (SPEC §5.2): the controlled copy is the stamped original plus a signature-manifest page, and printing it is audited (who/version/when)"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-history-report-html.spec.ts",
+          "kind": "it",
+          "name": "EQP-10 / PLT-3 (SPEC §5.2): the report ends with the e-signature manifest for this equipment"
+        },
+        {
+          "file": "server/src/modules/training/tests/employee-record-html.spec.ts",
+          "kind": "it",
+          "name": "TRN-4 / PLT-3 (SPEC §5.2): each completed training prints its read-and-understood e-signature in plant time"
+        },
+        {
+          "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
+          "kind": "describe",
+          "name": "PLT-1 PLT-3 ReauthenticationService (SPEC §5.3 lockout on re-authentication)"
+        },
+        {
+          "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-3: a wrong e-signature password counts as a failed attempt and is audited"
+        },
+        {
+          "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-3: a locked account cannot sign even with the correct password (audited)"
+        },
+        {
+          "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-3: a clean e-signature re-authentication adds no extra audit event (the signature itself is the record)"
         },
         {
           "file": "server/src/platform/esign/snapshot-hash.util.spec.ts",
@@ -1742,6 +2986,11 @@
           "name": "PLT-3: rejects a malformed create-signature payload (unknown meaning)"
         },
         {
+          "file": "server/src/platform/esign/tests/esign.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-3 / SPEC §5.3: repeated wrong signature passwords lock the account (audited) and login is then refused"
+        },
+        {
           "file": "server/src/platform/esign/tests/esign.service.spec.ts",
           "kind": "describe",
           "name": "PLT-3 EsignService"
@@ -1807,6 +3056,41 @@
           "name": "PLT-3: rejects reuse of the same signing token (single-use)"
         },
         {
+          "file": "server/src/platform/esign/tests/signing-pin.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-3 signing PIN (SPEC §5.2 password-or-PIN, per tenant)"
+        },
+        {
+          "file": "server/src/platform/esign/tests/signing-pin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-3: the access token tells the client this tenant signs with a PIN"
+        },
+        {
+          "file": "server/src/platform/esign/tests/signing-pin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-3: signing before a PIN is set is refused with SIGNING_PIN_NOT_SET and does not count as a failed attempt"
+        },
+        {
+          "file": "server/src/platform/esign/tests/signing-pin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-3: setting a PIN needs the current password and a non-trivial 6-digit PIN; the PIN is never audited"
+        },
+        {
+          "file": "server/src/platform/esign/tests/signing-pin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-3: once set, signing accepts the PIN and rejects the password; a wrong PIN counts toward lockout"
+        },
+        {
+          "file": "server/src/platform/esign/tests/signing-pin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-3 / SPEC §5.1: an admin reset clears the PIN (audited with its reason) until the user sets a new one"
+        },
+        {
+          "file": "server/src/platform/esign/tests/signing-pin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-3: a password tenant keeps signing with the password, PIN or not"
+        },
+        {
           "file": "client/src/components/ui/signature-dialog.test.tsx",
           "kind": "describe",
           "name": "PLT-3 SignatureDialog"
@@ -1820,6 +3104,26 @@
           "file": "client/src/components/ui/signature-dialog.test.tsx",
           "kind": "it",
           "name": "PLT-3: shows an error message when the credential challenge fails"
+        },
+        {
+          "file": "client/src/components/ui/signature-dialog.test.tsx",
+          "kind": "it",
+          "name": "PLT-3: Escape and click-outside cannot cancel a signature while it is being submitted"
+        },
+        {
+          "file": "client/src/components/ui/signature-dialog.test.tsx",
+          "kind": "it",
+          "name": "PLT-3 (SPEC §5.2): on a PIN tenant the dialog asks for the 6-digit signing PIN"
+        },
+        {
+          "file": "client/src/components/ui/signature-dialog.test.tsx",
+          "kind": "it",
+          "name": "PLT-3: when the user has no PIN yet, the dialog says so and links to set one"
+        },
+        {
+          "file": "client/src/components/ui/signature-dialog.test.tsx",
+          "kind": "it",
+          "name": "PLT-3: Escape and click-outside still cancel the dialog when no signature is in flight"
         },
         {
           "file": "client/src/components/ui/signature-manifest.test.tsx",
@@ -1837,9 +3141,44 @@
           "name": "PLT-3: shows a placeholder when there are no signatures yet"
         },
         {
+          "file": "client/src/features/admin/pages/users-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-3 / SPEC §5.1: an admin resets a user\\'s signing PIN with a reason"
+        },
+        {
+          "file": "client/src/features/auth/pages/signing-pin-page.test.tsx",
+          "kind": "describe",
+          "name": "PLT-3 SigningPinPage (SPEC §5.2 password-or-PIN)"
+        },
+        {
+          "file": "client/src/features/auth/pages/signing-pin-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-3: shows that no PIN is set and that the organisation signs with PINs"
+        },
+        {
+          "file": "client/src/features/auth/pages/signing-pin-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-3: trivial or mismatched PINs are rejected before anything is sent"
+        },
+        {
+          "file": "client/src/features/auth/pages/signing-pin-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-3: a valid PIN is saved together with the current password"
+        },
+        {
           "file": "client/src/features/test-records/pages/test-record-detail-page.test.tsx",
           "kind": "it",
           "name": "PLT-2 PLT-3 PLT-4 PLT-5 PLT-7: shows number, signatures, history, QR block, and submits for approval"
+        },
+        {
+          "file": "client/src/lib/api-client.test.ts",
+          "kind": "describe",
+          "name": "PLT-1 PLT-3 apiClient 401 handling"
+        },
+        {
+          "file": "client/src/lib/api-client.test.ts",
+          "kind": "it",
+          "name": "PLT-3: a wrong signature password (AUTH_INVALID_CREDENTIALS) is not refreshed and replayed, so it counts once toward lockout"
         }
       ]
     },
@@ -1847,7 +3186,7 @@
       "id": "PLT-4",
       "priority": "P0",
       "description": "Configurable multi-step approval flows (sequential steps, role-based assignees, reject-back-to-step, comments). Reuse Patent CRM design patterns.",
-      "testCount": 40,
+      "testCount": 41,
       "tests": [
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
@@ -1868,6 +3207,11 @@
           "file": "server/src/modules/documents/tests/documents-lifecycle.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-4 hardening: a user without documents:edit cannot submit a DocumentVersion via the generic workflow endpoint (bypassing DOC-3\\'s own gate)"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-3: the completed plan is approved through the PLT-4 workflow and moves to In Progress; the plan is then locked"
         },
         {
           "file": "server/src/platform/esign/tests/esign.service.spec.ts",
@@ -2055,7 +3399,7 @@
       "id": "PLT-5",
       "priority": "P0",
       "description": "Tenant-configurable document/entity numbering (e.g., `SOP-QA-001`, `EQP-0042`, `TRN-2026-0113`) with no gaps/duplicates",
-      "testCount": 12,
+      "testCount": 15,
       "tests": [
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
@@ -2066,6 +3410,21 @@
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-5 + PLT-7: creating a record assigns TR-0001 from the numbering service and mints its QR identity"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-8 / PLT-5 / Iron Rule 7: an invalid scheduledAt is rejected at the edge and consumes no session number"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-8: QA (training:create) schedules a trainer-led session with a PLT-5 code and a QR code"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-8: schedules a session with a PLT-5 code and a QR code"
         },
         {
           "file": "server/src/platform/numbering/tests/numbering.service.spec.ts",
@@ -2123,7 +3482,7 @@
       "id": "PLT-6",
       "priority": "P0",
       "description": "Template-based email; events: assigned, due-soon, overdue, approved, rejected",
-      "testCount": 37,
+      "testCount": 66,
       "tests": [
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
@@ -2139,6 +3498,16 @@
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-6: the submitting author is notified of the final approval"
+        },
+        {
+          "file": "server/src/modules/documents/tests/document-review.scanner.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: the finding carries a DOCUMENT_REVIEW_DUE WhatsApp template with docNumber/title/dueDate params"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-calibration.scanner.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: an overdue finding carries a CALIBRATION_OVERDUE WhatsApp template with equipmentCode/name/dueDate params"
         },
         {
           "file": "server/src/platform/notifications/tests/due-date-scan.service.spec.ts",
@@ -2261,6 +3630,126 @@
           "name": "PLT-6: markRead() flips only the targeted own notifications, and unreadOnly listing reflects it"
         },
         {
+          "file": "server/src/platform/notifications/tests/notifications.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA regression: a tenant with no notificationChannels setting still enqueues email exactly as before, and never enqueues WhatsApp — even when the event carries a WhatsApp template"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/notifications.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: a tenant with BOTH channels enabled enqueues email AND WhatsApp when the event has a template"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/notifications.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: a WhatsApp-only tenant does not enqueue email but does enqueue WhatsApp"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/notifications.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: a tenant with the WhatsApp channel enabled but an event with NO template mapping never enqueues WhatsApp"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-delivery.service.spec.ts",
+          "kind": "describe",
+          "name": "PLT-6-WA WhatsAppDeliveryService"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-delivery.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: sends via the provider for an opted-in user with a phone number, and marks the notification SENT"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-delivery.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA opt-out respected: a user who has not opted in is never sent to, silently"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-delivery.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA opt-out respected: an opted-in user with no phone number on file is never sent to"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-delivery.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA failure retry: a provider failure marks the notification FAILED, increments attempts, and rethrows (so BullMQ retries)"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-delivery.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: an already-SENT notification is never re-sent (idempotent, safe job retries)"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-delivery.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: a notification with no WhatsApp template is a no-op (nothing to send)"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-delivery.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA delivery-status webhook support: recordDeliveryStatus() matches by providerMessageId and advances the status"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-delivery.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: recordDeliveryStatus() for an unknown providerMessageId is silently ignored"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-templates.spec.ts",
+          "kind": "describe",
+          "name": "PLT-6-WA WhatsApp template parameter mapping"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-templates.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: taskAssignedWhatsAppParams maps to the TASK_ASSIGNED template with entityType/entityId/stepName in order"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-templates.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: approvalCompletedWhatsAppParams maps to the APPROVAL_COMPLETED template with entityType/entityId/actorFullName in order"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-templates.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: calibrationDueWhatsAppParams selects CALIBRATION_DUE for due-soon"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-templates.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: calibrationDueWhatsAppParams selects CALIBRATION_OVERDUE for overdue"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-templates.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: trainingOverdueWhatsAppParams maps to the TRAINING_OVERDUE template with userFullName/docNumber/documentTitle in order"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-templates.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: documentReviewDueWhatsAppParams maps to the DOCUMENT_REVIEW_DUE template with docNumber/title/dueDate in order"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-webhook.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-6-WA WhatsApp delivery-status webhook"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-webhook.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: GET verification handshake echoes the challenge back only for the correct verify_token"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-webhook.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: a POST with a valid X-Hub-Signature-256 signature updates the matching notification\\'s status"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-webhook.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: a POST with an invalid signature is rejected — the notification status is left untouched"
+        },
+        {
           "file": "server/src/platform/notifications/tests/workflow-notification.listener.spec.ts",
           "kind": "describe",
           "name": "PLT-6 workflow event -> notification mapping"
@@ -2309,6 +3798,21 @@
           "file": "client/src/components/ui/notification-bell.test.tsx",
           "kind": "it",
           "name": "PLT-6: mark-all-read calls the API and refreshes the badge"
+        },
+        {
+          "file": "client/src/features/admin/pages/users-page.test.tsx",
+          "kind": "describe",
+          "name": "PLT-6-WA UsersPage"
+        },
+        {
+          "file": "client/src/features/admin/pages/users-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-6-WA / SPEC §5.1: editing the WhatsApp number (on blur) and toggling opt-in both call updateUser with the audited fields and a mandatory reason"
+        },
+        {
+          "file": "client/src/features/admin/pages/users-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-6-WA: an unchanged phone number on blur does not call updateUser"
         }
       ]
     },
@@ -2316,7 +3820,7 @@
       "id": "PLT-7",
       "priority": "P0",
       "description": "Generate/resolve short codes → entity; label PDF sheets; scan landing router `/s/:code`",
-      "testCount": 24,
+      "testCount": 28,
       "tests": [
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
@@ -2414,6 +3918,26 @@
           "name": "PLT-7: generatePng() returns a PNG image for the tenant\\'s own code"
         },
         {
+          "file": "client/src/app/pwa-manifest.test.ts",
+          "kind": "describe",
+          "name": "PLT-7 PWA manifest (SPEC §6 add-to-homescreen)"
+        },
+        {
+          "file": "client/src/app/pwa-manifest.test.ts",
+          "kind": "it",
+          "name": "PLT-7: index.html links the manifest"
+        },
+        {
+          "file": "client/src/app/pwa-manifest.test.ts",
+          "kind": "it",
+          "name": "PLT-7: the manifest has what home-screen installation needs (name, start URL, standalone, 192 + 512 icons, maskable)"
+        },
+        {
+          "file": "client/src/app/pwa-manifest.test.ts",
+          "kind": "it",
+          "name": "PLT-7: every icon the manifest references exists in public/"
+        },
+        {
           "file": "client/src/features/test-records/pages/test-record-detail-page.test.tsx",
           "kind": "it",
           "name": "PLT-2 PLT-3 PLT-4 PLT-5 PLT-7: shows number, signatures, history, QR block, and submits for approval"
@@ -2444,7 +3968,7 @@
       "id": "PLT-8",
       "priority": "P0",
       "description": "Tenant provisioning, user CRUD, department master, role assignment",
-      "testCount": 38,
+      "testCount": 71,
       "tests": [
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
@@ -2455,6 +3979,11 @@
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-8: tenant isolation holds end-to-end — an outsider can neither read the record nor resolve its QR"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-8 tenant isolation: another tenant cannot see this agency"
         },
         {
           "file": "server/src/modules/equipment/tests/calibration.e2e-spec.ts",
@@ -2482,9 +4011,44 @@
           "name": "PLT-8 tenant isolation: another tenant cannot read this equipment qualification/PM data"
         },
         {
+          "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-8 tenant isolation: another tenant cannot see or scan this lot"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-8 tenant isolation: another tenant cannot read, list or change these change requests"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-8 tenant isolation: another tenant cannot read, list or change these deviations and CAPAs"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-8 tenant isolation: another tenant cannot see or scan this room"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-8 tenant isolation: another tenant cannot reach this assignment or assessment"
+        },
+        {
           "file": "server/src/modules/training/tests/training.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-8 tenant isolation: an outsider sees no assignments and cannot reach this tenant\\'s training data"
+        },
+        {
+          "file": "server/src/platform/auth/tests/auth.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-1 / PLT-8: the access token carries the tenant timezone and this session\\'s idle policy"
+        },
+        {
+          "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-8 tenant isolation: a user id presented under another tenant is not found and nothing is counted"
         },
         {
           "file": "server/src/platform/tenant/tests/department.service.spec.ts",
@@ -2515,6 +4079,71 @@
           "file": "server/src/platform/tenant/tests/department.service.spec.ts",
           "kind": "it",
           "name": "PLT-8: list() only returns departments for the given tenant"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/role-admin.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-1 PLT-8 Role / permission-matrix administration (SPEC §5.3)"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/role-admin.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-8 (SPEC §5.3): an admin creates a role from the permission matrix and lists it with its user count"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-8 DEV-3 tenant Settings screen API and PLT-1 new-module grant"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-8: token lifetimes and notification providers stay with platform support"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1 / PLT-8: the release grant gives new modules only to roles that administer roles — audited, and idempotent"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-timezone.spec.ts",
+          "kind": "describe",
+          "name": "PLT-8 tenant timezone formatting (SPEC §5.4, Iron Rule 6)"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-timezone.spec.ts",
+          "kind": "it",
+          "name": "PLT-8: an instant is shown as plant-local date-time (IST by default)"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-timezone.spec.ts",
+          "kind": "it",
+          "name": "PLT-8: an instant just after local midnight is dated by the tenant day, not the UTC day"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-timezone.spec.ts",
+          "kind": "it",
+          "name": "PLT-8: a user-entered calendar date (UTC midnight) is never shifted, in any zone"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-timezone.spec.ts",
+          "kind": "it",
+          "name": "PLT-8: missing or invalid values render the fallback instead of \"Invalid Date\""
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-timezone.spec.ts",
+          "kind": "it",
+          "name": "PLT-8: a wall-clock time typed for the plant converts to the right UTC instant regardless of the browser zone"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-timezone.spec.ts",
+          "kind": "it",
+          "name": "PLT-8: tenant settings reject a timezone that is not a real IANA zone"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-timezone.spec.ts",
+          "kind": "it",
+          "name": "PLT-8: the resolved timezone and idle policy fall back to the defaults when no tenant document exists"
         },
         {
           "file": "server/src/platform/tenant/tests/tenant.e2e-spec.ts",
@@ -2635,6 +4264,66 @@
           "file": "client/src/features/admin/pages/departments-page.test.tsx",
           "kind": "it",
           "name": "PLT-8: lists departments and creates a new one"
+        },
+        {
+          "file": "client/src/features/admin/pages/roles-page.test.tsx",
+          "kind": "describe",
+          "name": "PLT-1 PLT-8 RolesPage — permission matrix (SPEC §5.3)"
+        },
+        {
+          "file": "client/src/features/admin/pages/roles-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-8: shows each role with its user count and the module × action matrix for the selected role"
+        },
+        {
+          "file": "client/src/features/admin/pages/roles-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-8: a new role can be created by name (starting with no permissions)"
+        },
+        {
+          "file": "client/src/features/admin/pages/roles-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1 / PLT-8: flags modules that only role administrators hold (e.g. modules added by a release)"
+        },
+        {
+          "file": "client/src/features/admin/pages/settings-page.test.tsx",
+          "kind": "describe",
+          "name": "PLT-8 DEV-3 SettingsPage"
+        },
+        {
+          "file": "client/src/features/admin/pages/settings-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-8: token lifetimes and notification providers are not on the tenant screen"
+        },
+        {
+          "file": "client/src/features/admin/pages/users-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-8 / SPEC §5.1: deactivating a user asks for a reason and cancelling changes nothing"
+        },
+        {
+          "file": "client/src/lib/tenant-time.test.ts",
+          "kind": "describe",
+          "name": "PLT-8 client tenant-time formatting (SPEC §5.4)"
+        },
+        {
+          "file": "client/src/lib/tenant-time.test.ts",
+          "kind": "it",
+          "name": "PLT-8: formats instants in the tenant timezone carried by the access token"
+        },
+        {
+          "file": "client/src/lib/tenant-time.test.ts",
+          "kind": "it",
+          "name": "PLT-8: falls back to Asia/Kolkata when there is no token or the token predates the tz claim"
+        },
+        {
+          "file": "client/src/lib/tenant-time.test.ts",
+          "kind": "it",
+          "name": "PLT-8: calendar dates are shown as entered and empty values use the fallback"
+        },
+        {
+          "file": "client/src/lib/tenant-time.test.ts",
+          "kind": "it",
+          "name": "PLT-8: a datetime-local value is read as plant time, independent of the browser timezone"
         }
       ]
     },
@@ -2685,8 +4374,13 @@
       "id": "TRN-2",
       "priority": "P0",
       "description": "Read-and-understood flow: employee opens assigned document, confirms reading, e-signs with meaning \"Trained — read and understood\" (PLT-3). Works on mobile.",
-      "testCount": 10,
+      "testCount": 11,
       "tests": [
+        {
+          "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: scores an attempt, and a passing attempt unblocks TRN-2 completion"
+        },
         {
           "file": "server/src/modules/training/tests/training.e2e-spec.ts",
           "kind": "describe",
@@ -2776,8 +4470,23 @@
       "id": "TRN-4",
       "priority": "P0",
       "description": "Per-employee training record (exportable PDF): all completed trainings with signatures; the first thing auditors ask for.",
-      "testCount": 3,
+      "testCount": 6,
       "tests": [
+        {
+          "file": "server/src/modules/training/tests/employee-record-html.spec.ts",
+          "kind": "describe",
+          "name": "TRN-4 employee training record PDF content"
+        },
+        {
+          "file": "server/src/modules/training/tests/employee-record-html.spec.ts",
+          "kind": "it",
+          "name": "TRN-4 / PLT-3 (SPEC §5.2): each completed training prints its read-and-understood e-signature in plant time"
+        },
+        {
+          "file": "server/src/modules/training/tests/employee-record-html.spec.ts",
+          "kind": "it",
+          "name": "TRN-4 / Iron Rule 6: dates are the tenant-local day and the zone is stated on the record"
+        },
         {
           "file": "server/src/modules/training/tests/training.e2e-spec.ts",
           "kind": "describe",
@@ -2859,6 +4568,270 @@
       ]
     },
     {
+      "id": "CAPA-6",
+      "priority": "P1",
+      "description": "Training linkage: a \"retraining\" action creates TRN assignments for the chosen document version and users or roles, and completes when they're all trained.",
+      "testCount": 5,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
+          "kind": "describe",
+          "name": "CAPA-6 CAPA-7 retraining and document-revision actions"
+        },
+        {
+          "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-6: a retraining action needs a current document version and at least one user or role"
+        },
+        {
+          "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-6: on plan approval Training assigns the version to the chosen users and role holders; the owner can sign only once everyone has trained"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-6: a CAPA editor adds a retraining action for a current document version, chosen people and roles"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-6: retraining progress is shown and the owner can sign only when everyone has trained"
+        }
+      ]
+    },
+    {
+      "id": "CAPA-7",
+      "priority": "P1",
+      "description": "Document linkage: a \"document revision\" action links to a DOC revision, via CHG when change control applies (CHG-6).",
+      "testCount": 3,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
+          "kind": "describe",
+          "name": "CAPA-6 CAPA-7 retraining and document-revision actions"
+        },
+        {
+          "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-7: the owner links a revision of the action\\'s document; completion waits until the revision is Effective"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-7: the owner links the revision of the action\\'s document; completion waits for it to be Effective"
+        }
+      ]
+    },
+    {
+      "id": "CAPA-8",
+      "priority": "P1",
+      "description": "CAPA register and metrics (on-time closure %, effectiveness rate, ageing), with CSV and PDF export.",
+      "testCount": 3,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-register.util.spec.ts",
+          "kind": "describe",
+          "name": "DEV-9 CAPA-8 register exports"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-register.util.spec.ts",
+          "kind": "it",
+          "name": "CAPA-8: the CAPA CSV and PDF show action progress and the metrics"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "CAPA-8: metrics report closure and effectiveness rates; the register exports as CSV"
+        }
+      ]
+    },
+    {
+      "id": "CHG-7",
+      "priority": "P1",
+      "description": "Training impact: when a linked document version becomes Effective, TRN-3 retraining runs as today; the change request shows the training-completion status of its linked versions.",
+      "testCount": 1,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-5 / CHG-7 / CHG-8: once the SOP is Effective and the dryer requalified, QA closes the change with an e-signature"
+        }
+      ]
+    },
+    {
+      "id": "CHG-8",
+      "priority": "P1",
+      "description": "Equipment and system changes: linking equipment flags it \"change in progress\"; closure can require a requalification record (EQP-8).",
+      "testCount": 9,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-5 / CHG-8: closure is refused while the linked SOP revision is not Effective and requalification is missing"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-5 / CHG-7 / CHG-8: once the SOP is Effective and the dryer requalified, QA closes the change with an e-signature"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-8: the equipment shows \"change in progress\" only while a change is open"
+        },
+        {
+          "file": "client/src/features/change-control/components/change-linkage.test.tsx",
+          "kind": "describe",
+          "name": "CHG-6 CHG-8 change linkage on other records"
+        },
+        {
+          "file": "client/src/features/change-control/components/change-linkage.test.tsx",
+          "kind": "it",
+          "name": "CHG-8: equipment under an open change shows \"change in progress\" with the request"
+        },
+        {
+          "file": "client/src/features/change-control/components/change-linkage.test.tsx",
+          "kind": "it",
+          "name": "CHG-8: no open change, no banner; the shop-floor variant does not link to the request"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-create-page.test.tsx",
+          "kind": "describe",
+          "name": "CHG-1 CHG-8 CHG-9 change control register and raising a change"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-create-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-1 / CHG-8: an initiator raises a change linking equipment that needs requalification"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-5 / CHG-8: QA verifies and closes with an e-signature (\"Verified by\"); requalification status is shown"
+        }
+      ]
+    },
+    {
+      "id": "CHG-9",
+      "priority": "P1",
+      "description": "Change-control register and ageing report, with CSV and PDF export.",
+      "testCount": 8,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "describe",
+          "name": "CHG-1 to CHG-9 Change Control HTTP surface"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-9: the register lists, ages and exports change requests"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "describe",
+          "name": "CHG-9 change control register exports"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "it",
+          "name": "CHG-9: the CSV quotes titles with commas and lists task progress, linked records and revisions"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.spec.ts",
+          "kind": "it",
+          "name": "CHG-9: the PDF HTML escapes user text and shows the age of open requests"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-create-page.test.tsx",
+          "kind": "describe",
+          "name": "CHG-1 CHG-8 CHG-9 change control register and raising a change"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-create-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-9: the register shows ageing, filters and exports with the same filters"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-create-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-9 / PLT-1: without change_control:view a user sees only their own change requests"
+        }
+      ]
+    },
+    {
+      "id": "DEV-8",
+      "priority": "P1",
+      "description": "EQP-5 integration: a failed / out-of-tolerance calibration offers \"Raise deviation\", pre-filled and linked to the calibration record.",
+      "testCount": 4,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-8: a deviation raised from a failed calibration must link the equipment, and is findable by its calibration record"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-create-page.test.tsx",
+          "kind": "describe",
+          "name": "DEV-1 DEV-8 DeviationCreatePage"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-create-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-8: raised from a failed calibration, the equipment and calibration record are pre-filled"
+        },
+        {
+          "file": "client/src/features/equipment/components/calibration-panel.test.tsx",
+          "kind": "it",
+          "name": "DEV-8: a failed calibration offers \"Raise deviation\", pre-filled with the equipment and linked to the record"
+        }
+      ]
+    },
+    {
+      "id": "DEV-9",
+      "priority": "P1",
+      "description": "Deviation register and trend report (by class, department, root-cause category, period), with CSV and PDF export.",
+      "testCount": 7,
+      "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-register.util.spec.ts",
+          "kind": "describe",
+          "name": "DEV-9 CAPA-8 register exports"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-register.util.spec.ts",
+          "kind": "it",
+          "name": "DEV-9: the CSV quotes values containing commas or quotes and resolves department names"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-register.util.spec.ts",
+          "kind": "it",
+          "name": "DEV-9: the PDF HTML escapes user text and prints the trend tables and filter scope"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-support.spec.ts",
+          "kind": "it",
+          "name": "DEV-9: register search text is matched literally, not as a regular expression"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-9: the register filters, trends and exports as CSV"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviations-list-page.test.tsx",
+          "kind": "describe",
+          "name": "DEV-9 DeviationsListPage"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviations-list-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-9: the register shows overdue deviations, filters by class and exports CSV with the same filters"
+        }
+      ]
+    },
+    {
       "id": "DOC-8",
       "priority": "P1",
       "description": "Change-summary field mandatory on every new version (what changed and why) — displays in version history.",
@@ -2903,8 +4876,23 @@
       "id": "EQP-10",
       "priority": "P1",
       "description": "Equipment history report (PDF): full lifecycle — qualification, all calibrations, PMs, breakdowns, logbook — the \"show me everything about this machine\" audit answer.",
-      "testCount": 7,
+      "testCount": 10,
       "tests": [
+        {
+          "file": "server/src/modules/equipment/tests/equipment-history-report-html.spec.ts",
+          "kind": "describe",
+          "name": "EQP-10 equipment history report content"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-history-report-html.spec.ts",
+          "kind": "it",
+          "name": "EQP-10 / PLT-3 (SPEC §5.2): the report ends with the e-signature manifest for this equipment"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-history-report-html.spec.ts",
+          "kind": "it",
+          "name": "EQP-10: an equipment with no signatures says so explicitly"
+        },
         {
           "file": "server/src/modules/equipment/tests/equipment-history-report.service.spec.ts",
           "kind": "describe",
@@ -2946,36 +4934,761 @@
       "id": "EQP-11",
       "priority": "P1",
       "description": "External calibration agency management: agency master, certificate registry, agency-wise due list.",
-      "testCount": 0,
-      "tests": []
+      "testCount": 25,
+      "tests": [
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency-expiry.scanner.spec.ts",
+          "kind": "describe",
+          "name": "EQP-11 calibration-agency accreditation-expiry due-date scanner"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency-expiry.scanner.spec.ts",
+          "kind": "it",
+          "name": "EQP-11: registers under a stable key"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency-expiry.scanner.spec.ts",
+          "kind": "it",
+          "name": "EQP-11 (d): an expired agency notifies the department head of every linked equipment (deduped per department)"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency-expiry.scanner.spec.ts",
+          "kind": "it",
+          "name": "EQP-11: no expired agencies produces no findings (and skips the schedule/equipment/department lookups)"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency-expiry.scanner.spec.ts",
+          "kind": "it",
+          "name": "EQP-11: two pieces of equipment in the same department under the same expired agency produce only ONE finding"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency-expiry.scanner.spec.ts",
+          "kind": "it",
+          "name": "EQP-11: a schedule whose equipment has no configured department head produces no finding"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency-transitions.spec.ts",
+          "kind": "describe",
+          "name": "EQP-11 calibration agency status transition map"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency-transitions.spec.ts",
+          "kind": "it",
+          "name": "EQP-11: Active can move to Suspended"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency-transitions.spec.ts",
+          "kind": "it",
+          "name": "EQP-11: Suspended can move back to Active (reversible, unlike Room/Equipment Retired)"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency-transitions.spec.ts",
+          "kind": "it",
+          "name": "EQP-11: a same-status \"transition\" is rejected"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.e2e-spec.ts",
+          "kind": "describe",
+          "name": "EQP-11 Calibration Agency HTTP surface"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-11: creates a calibration agency (audited)"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-11: uploads and downloads an accreditation certificate"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-11: links a calibration schedule to the agency, and the agency-wise due list + certificate registry reflect it"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-11: a status transition follows the map and is reversible"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.service.spec.ts",
+          "kind": "describe",
+          "name": "EQP-11 CalibrationAgencyService"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-11: creates an agency, updates it, and uploads an accreditation certificate"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-11: status transitions follow the explicit map and are reversible"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-11: rejects linking a calibration schedule to an unknown agency"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-11 (c): the agency-wise due list groups DUE_SOON/OVERDUE schedules by agency"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-11 (d): expired accreditation flags the audited calibration record with a warning, but never blocks recording"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration-agency.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-11 (e): the certificate registry is filterable by agency and equipment"
+        },
+        {
+          "file": "client/src/features/equipment/pages/calibration-agency-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "EQP-11 CalibrationAgencyDetailPage"
+        },
+        {
+          "file": "client/src/features/equipment/pages/calibration-agency-detail-page.test.tsx",
+          "kind": "it",
+          "name": "EQP-11: shows an expired-accreditation warning and suspends the agency"
+        },
+        {
+          "file": "client/src/features/equipment/pages/calibration-agency-detail-page.test.tsx",
+          "kind": "it",
+          "name": "EQP-11: uploads an accreditation certificate"
+        }
+      ]
     },
     {
       "id": "QRX-1",
       "priority": "P1",
       "description": "Room/area master with QR: scan → cleaning status (last cleaned, by whom, due), log cleaning entry (same pattern as EQP-6).",
-      "testCount": 0,
-      "tests": []
+      "testCount": 48,
+      "tests": [
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts",
+          "kind": "describe",
+          "name": "QRX-1 room-cleaning due-date scanner"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: registers under a stable key"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: an overdue routine due date notifies the room department head (not the operator)"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: a room with no department configured produces no finding"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: a room whose department has no configured head produces no finding"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: both due dates far in the future (VALID) produce no finding"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: no schedules produces no findings"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: a due-soon full-clean date (within 30 days) notifies with a due_soon event, taking the worse of the two dates"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "describe",
+          "name": "QRX-1 RoomCleaningService"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: upsertSchedule creates a schedule, then a second call updates it in place"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: a ROUTINE cleaning entry advances only the routine due date"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: a FULL cleaning entry advances BOTH due dates (full subsumes routine)"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: logging a cleaning entry is blocked once the room is Retired"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: a correction is a NEW amendment entry — the original is never edited"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: cleaning entries are append-only — a direct update/delete attempt throws"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: listCleaningDue reports only DUE_SOON/OVERDUE rooms, and skips Retired rooms"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-status.spec.ts",
+          "kind": "describe",
+          "name": "QRX-1 room cleaning status derivation"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-status.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: no schedule at all is NOT_SCHEDULED"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-status.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: both due dates far out is VALID"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-status.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: takes the WORSE of the two due dates — routine overdue beats full valid"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-status.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: takes the WORSE of the two due dates — full overdue beats routine valid"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-status.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: due-soon routine + valid full is DUE_SOON"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-transitions.spec.ts",
+          "kind": "describe",
+          "name": "QRX-1 room status transition map"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-transitions.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: Active can move to Retired"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-transitions.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: Retired is terminal — no transitions out (Iron Rule 3)"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-transitions.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: Active -> Retired is allowed; Retired -> Active is not"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
+          "kind": "describe",
+          "name": "QRX-1 Rooms & Cleaning Logs HTTP surface"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-1: creates a room (audited) with a numbered code and a minted QR"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-1: ANY authenticated user can open the status card via the QR resolve + status-card endpoints"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-1: QA configures a cleaning schedule, then an operator logs a cleaning entry (authenticated, no elevated permission)"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-1: a correction is a NEW amendment entry, and the overdue room now surfaces on the cleaning-due feed"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-1: a status transition follows the map — Active to Retired is audited, Retired to Active is rejected"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-1: list is tenant-scoped and paginated"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.service.spec.ts",
+          "kind": "describe",
+          "name": "QRX-1 RoomService"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: creates a room with a numbered code, ACTIVE by default"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: every created room gets a QR code with a working scan URL"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: rejects creation against an unknown department"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: status transitions follow the explicit map — Active → Retired is fine, Retired → Active is not"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: the status card reports NOT_SCHEDULED cleaning status with no schedule configured, and log_cleaning is available while Active"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: list supports status filter and search, tenant-scoped"
+        },
+        {
+          "file": "client/src/features/rooms/pages/room-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "QRX-1 RoomDetailPage"
+        },
+        {
+          "file": "client/src/features/rooms/pages/room-detail-page.test.tsx",
+          "kind": "it",
+          "name": "QRX-1: shows room metadata, HistoryTab, and transitions status through the allowed map"
+        },
+        {
+          "file": "client/src/mobile/components/room-status-card.test.tsx",
+          "kind": "describe",
+          "name": "QRX-1 RoomStatusCard"
+        },
+        {
+          "file": "client/src/mobile/components/room-status-card.test.tsx",
+          "kind": "it",
+          "name": "QRX-1: shows NOT SCHEDULED cleaning status and current room status"
+        },
+        {
+          "file": "client/src/mobile/components/room-status-card.test.tsx",
+          "kind": "it",
+          "name": "QRX-1: color-codes an OVERDUE cleaning status"
+        },
+        {
+          "file": "client/src/mobile/components/room-status-card.test.tsx",
+          "kind": "it",
+          "name": "QRX-1: shows a Retired banner and hides the Log Cleaning action when the room is Retired"
+        },
+        {
+          "file": "client/src/mobile/components/room-status-card.test.tsx",
+          "kind": "it",
+          "name": "QRX-1: logs a cleaning entry by type with optional remarks"
+        },
+        {
+          "file": "client/src/mobile/components/room-status-card.test.tsx",
+          "kind": "it",
+          "name": "QRX-1: a correction logs a NEW amendment entry, never edits the original"
+        }
+      ]
     },
     {
       "id": "QRX-2",
       "priority": "P1",
       "description": "Material status QR label: generated against a material/lot entry with status Quarantine/Approved/Rejected; scan shows status + QA sign-off details. **View + status-change by QA only. No quantities. No movement.** (See Non-Goals.)",
-      "testCount": 0,
-      "tests": []
+      "testCount": 27,
+      "tests": [
+        {
+          "file": "server/src/modules/materials/tests/material-lot-transitions.spec.ts",
+          "kind": "describe",
+          "name": "QRX-2 material lot status transition map"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot-transitions.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: Quarantine can move to Under Test or straight to Rejected"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot-transitions.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: Under Test can move to Approved or Rejected"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot-transitions.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: Approved and Rejected are both terminal — no transitions out (Iron Rule 3)"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot-transitions.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: Quarantine cannot jump directly to Approved"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
+          "kind": "describe",
+          "name": "QRX-2 Material Status Labels HTTP surface"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-2: QA creates a lot (audited) with a numbered code and a minted QR — Quarantine by default"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-2: ANY authenticated user can scan and view status (view-only — no change_status action for a non-QA operator)"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-2 / Iron Rule 4: a status change is QA-permission-gated AND requires a fresh e-signature (QA Disposition)"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-2: an invalid transition (Under Test straight back to Quarantine) is rejected"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-2: approving the lot (e-signed), disposition details then show on the scan view for anyone"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-2: list is tenant-scoped and paginated"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
+          "kind": "it",
+          "name": "QRX-2 (e): a rejected lot surfaces on the rejected-lots dashboard feed"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.service.spec.ts",
+          "kind": "describe",
+          "name": "QRX-2 MaterialLotService"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: creates a lot with a numbered code, Quarantine by default, and a minted QR with no status on it"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: a QA disposition follows the explicit map — Quarantine -> Under Test -> Approved, e-signed and audited"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: an invalid transition (Quarantine straight to Approved) is rejected"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: Approved and Rejected are terminal — no further disposition is possible"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: the scan view offers change_status only to an actor holding materials:approve, and never once terminal"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: listRejected only returns Rejected-status lots"
+        },
+        {
+          "file": "client/src/features/materials/pages/material-lot-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "QRX-2 MaterialLotDetailPage"
+        },
+        {
+          "file": "client/src/features/materials/pages/material-lot-detail-page.test.tsx",
+          "kind": "it",
+          "name": "QRX-2: a QA user sees status-change buttons and completes a note-then-signature disposition"
+        },
+        {
+          "file": "client/src/features/materials/pages/material-lot-detail-page.test.tsx",
+          "kind": "it",
+          "name": "QRX-2: a non-QA user does not see status-change buttons"
+        },
+        {
+          "file": "client/src/mobile/components/material-lot-status-card.test.tsx",
+          "kind": "describe",
+          "name": "QRX-2 MaterialLotStatusCard"
+        },
+        {
+          "file": "client/src/mobile/components/material-lot-status-card.test.tsx",
+          "kind": "it",
+          "name": "QRX-2: shows a color-coded QUARANTINE banner and material info, view-only for a non-QA operator"
+        },
+        {
+          "file": "client/src/mobile/components/material-lot-status-card.test.tsx",
+          "kind": "it",
+          "name": "QRX-2: color-codes an APPROVED lot green and REJECTED red, and shows disposition details"
+        },
+        {
+          "file": "client/src/mobile/components/material-lot-status-card.test.tsx",
+          "kind": "it",
+          "name": "QRX-2 / Iron Rule 4: a QA-eligible operator changes status via a note-then-signature two-step flow"
+        }
+      ]
     },
     {
       "id": "TRN-6",
       "priority": "P1",
       "description": "Assessments: optional MCQ quiz per document; pass mark configurable; failed = retrain.",
-      "testCount": 0,
-      "tests": []
+      "testCount": 24,
+      "tests": [
+        {
+          "file": "server/src/modules/training/tests/training-assessment-transitions.spec.ts",
+          "kind": "describe",
+          "name": "TRN-6 training assessment status transition map"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment-transitions.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: Draft can move to Approved"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment-transitions.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: Approved is terminal through this map (editing resets to Draft via a separate write path)"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment-transitions.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: Draft -> Approved is allowed; Approved -> Draft is not (via this map)"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.e2e-spec.ts",
+          "kind": "describe",
+          "name": "TRN-6 Assessments HTTP surface"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-6: an operator without training:edit cannot author an assessment"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-6: QA authors then approves an assessment"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-6: the trainee fetches their quiz (no answer key) and submits a passing attempt"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-6: another user cannot fetch or attempt someone else\\'s assignment quiz"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
+          "kind": "describe",
+          "name": "TRN-6 TrainingAssessmentService"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: QA authors a Draft assessment, approves it, and editing it again resets it to Draft"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: the trainee-facing view never carries the answer key"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: scores an attempt, and a passing attempt unblocks TRN-2 completion"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: a failing attempt notifies the trainee; reaching max attempts escalates to the department head"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: attempts are append-only — a direct update/delete attempt throws"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-6 (a): a new Effective version carries forward the assessment as a fresh Draft, requiring re-approval"
+        },
+        {
+          "file": "client/src/features/training/components/training-assessment-panel.test.tsx",
+          "kind": "describe",
+          "name": "TRN-6 TrainingAssessmentPanel"
+        },
+        {
+          "file": "client/src/features/training/components/training-assessment-panel.test.tsx",
+          "kind": "it",
+          "name": "TRN-6: a QA author adds a question and saves the question bank as Draft"
+        },
+        {
+          "file": "client/src/features/training/components/training-assessment-panel.test.tsx",
+          "kind": "it",
+          "name": "TRN-6: a QA approver sees the Approve button only while the assessment is Draft"
+        },
+        {
+          "file": "client/src/features/training/components/training-assessment-panel.test.tsx",
+          "kind": "it",
+          "name": "TRN-6: a non-editor with no assessment configured renders nothing"
+        },
+        {
+          "file": "client/src/features/training/components/training-assessment-quiz.test.tsx",
+          "kind": "describe",
+          "name": "TRN-6 TrainingAssessmentQuiz"
+        },
+        {
+          "file": "client/src/features/training/components/training-assessment-quiz.test.tsx",
+          "kind": "it",
+          "name": "TRN-6: submitting a passing attempt calls onPassed"
+        },
+        {
+          "file": "client/src/features/training/components/training-assessment-quiz.test.tsx",
+          "kind": "it",
+          "name": "TRN-6: a failing attempt shows the score and remaining attempts, without calling onPassed"
+        },
+        {
+          "file": "client/src/features/training/pages/my-trainings-page.test.tsx",
+          "kind": "it",
+          "name": "TRN-6: an assignment with an unpassed assessment shows \"Take assessment\" instead of the sign button, and passing unlocks signing"
+        }
+      ]
     },
     {
       "id": "TRN-7",
       "priority": "P1",
       "description": "Classroom/external training records: manual entry with certificate upload (inductions, external GMP trainings).",
-      "testCount": 0,
-      "tests": []
+      "testCount": 20,
+      "tests": [
+        {
+          "file": "server/src/common/tests/edge-hardening.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-1 TRN-7 edge hardening over HTTP"
+        },
+        {
+          "file": "server/src/common/tests/edge-hardening.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-7 / Iron Rule 7: an impossible date is rejected at the edge"
+        },
+        {
+          "file": "server/src/common/tests/edge-hardening.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-7 / SPEC §5.4: a Hindi-named certificate keeps its real name and downloads without error"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.e2e-spec.ts",
+          "kind": "describe",
+          "name": "TRN-7 External Training HTTP surface"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-7: QA (training:edit) records a classroom/external training event with a certificate"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-7: an operator without training:edit cannot record an external training event"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-7: an employee can view their OWN external training records without training:view"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-7: another user without training:view cannot view someone ELSE's external training records"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-7: QA can view and download the certificate for the record it created"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-7: the employee training record PDF includes the classroom/external training section"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.service.spec.ts",
+          "kind": "describe",
+          "name": "TRN-7 ExternalTrainingService"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-7: records a classroom/external training event with a required certificate"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-7: rejects an unrecognized employee"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-7: rejects a certificate with a disallowed content type"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-7: certificate download round-trips the uploaded bytes"
+        },
+        {
+          "file": "server/src/modules/training/tests/external-training.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-7: a missing record 404s"
+        },
+        {
+          "file": "client/src/features/training/components/external-training-panel.test.tsx",
+          "kind": "describe",
+          "name": "TRN-7 ExternalTrainingPanel"
+        },
+        {
+          "file": "client/src/features/training/components/external-training-panel.test.tsx",
+          "kind": "it",
+          "name": "TRN-7: an employee with no training:edit sees records read-only (no record form)"
+        },
+        {
+          "file": "client/src/features/training/components/external-training-panel.test.tsx",
+          "kind": "it",
+          "name": "TRN-7: QA (training:edit) records a classroom/external training event"
+        },
+        {
+          "file": "client/src/features/training/components/external-training-panel.test.tsx",
+          "kind": "it",
+          "name": "TRN-7: opens the certificate for an existing record"
+        }
+      ]
     },
     {
       "id": "DOC-10",
@@ -2988,15 +5701,272 @@
       "id": "EQP-12",
       "priority": "P2",
       "description": "Spare-parts linkage; utilization analytics.",
-      "testCount": 0,
-      "tests": []
+      "testCount": 31,
+      "tests": [
+        {
+          "file": "server/src/modules/equipment/tests/equipment-utilization.service.spec.ts",
+          "kind": "describe",
+          "name": "EQP-12 EquipmentUtilizationService"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-utilization.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: computes total usage minutes/sessions for one equipment from its real logbook entries"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-utilization.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: an unknown equipment id 404s"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-utilization.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: listAll groups usage entries by equipment without cross-contamination"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-utilization.util.spec.ts",
+          "kind": "describe",
+          "name": "EQP-12 computeUsageTotals"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-utilization.util.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: sums complete start/stop pairs into minutes and counts sessions"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-utilization.util.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: an unpaired trailing START (equipment currently in use) does not count toward totals"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-utilization.util.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: entries out of chronological order are sorted before pairing"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-utilization.util.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: a STOP with no preceding open START is ignored, not negative"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-utilization.util.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: no entries at all yields zeroed-out totals"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part-utilization.e2e-spec.ts",
+          "kind": "describe",
+          "name": "EQP-12 Spare Parts + Utilization HTTP surface"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part-utilization.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-12: creates a spare part linked to real equipment (audited)"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part-utilization.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-12: rejects linking a spare part to an unknown equipment id"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part-utilization.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-12: an operator without equipment:edit cannot create a spare part"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part-utilization.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-12: a viewer with equipment:view (but not edit) can see the catalog but not create in it"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part-utilization.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-12: the catalog is filterable by linked equipment"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part-utilization.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-12: transitions the spare part Active -> Discontinued -> Active (reversible, not terminal)"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part-utilization.e2e-spec.ts",
+          "kind": "it",
+          "name": "EQP-12: utilization reflects real usage_start/usage_stop logbook entries for the equipment"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part.service.spec.ts",
+          "kind": "describe",
+          "name": "EQP-12 SparePartService"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: creates a spare part linked to real equipment"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: rejects linkage to an unknown equipment id"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: filters the catalog by linked equipment"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: transitions Active <-> Discontinued (bidirectional, not terminal)"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: an invalid transition (Active -> Active) is rejected and changes nothing"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/spare-part.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-12: updating linkedEquipmentIds re-validates equipment existence"
+        },
+        {
+          "file": "client/src/features/equipment/components/equipment-utilization-panel.test.tsx",
+          "kind": "describe",
+          "name": "EQP-12 EquipmentUtilizationPanel"
+        },
+        {
+          "file": "client/src/features/equipment/components/equipment-utilization-panel.test.tsx",
+          "kind": "it",
+          "name": "EQP-12: shows all-time/30-day usage totals and the linked spare parts list"
+        },
+        {
+          "file": "client/src/features/equipment/components/equipment-utilization-panel.test.tsx",
+          "kind": "it",
+          "name": "EQP-12: shows a placeholder when no spare parts are linked yet"
+        },
+        {
+          "file": "client/src/features/equipment/pages/spare-part-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "EQP-12 SparePartDetailPage"
+        },
+        {
+          "file": "client/src/features/equipment/pages/spare-part-detail-page.test.tsx",
+          "kind": "it",
+          "name": "EQP-12: shows metadata and discontinues the part"
+        },
+        {
+          "file": "client/src/features/equipment/pages/spare-part-detail-page.test.tsx",
+          "kind": "it",
+          "name": "EQP-12: links equipment via the checkbox editor and saves"
+        }
+      ]
     },
     {
       "id": "TRN-8",
       "priority": "P2",
       "description": "Trainer-led sessions with attendance capture via QR (attendee scans session QR to mark presence).",
-      "testCount": 0,
-      "tests": []
+      "testCount": 20,
+      "tests": [
+        {
+          "file": "server/src/common/tests/edge-hardening.spec.ts",
+          "kind": "it",
+          "name": "TRN-8 / Iron Rule 7: an invalid session time is a validation error, not a server error"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.e2e-spec.ts",
+          "kind": "describe",
+          "name": "TRN-8 Training Session HTTP surface"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-8 / PLT-5 / Iron Rule 7: an invalid scheduledAt is rejected at the edge and consumes no session number"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-8: QA (training:create) schedules a trainer-led session with a PLT-5 code and a QR code"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-8: an operator without training:create cannot schedule a session"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-8: an attendee scans the session's QR code and marks their own presence"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-8: QA sees the resolved attendee name in the roster"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-8: an operator without training:view cannot list sessions or view the attendee roster"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.service.spec.ts",
+          "kind": "describe",
+          "name": "TRN-8 TrainingSessionService"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-8: schedules a session with a PLT-5 code and a QR code"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-8: an attendee marking presence is idempotent — a re-scan does not duplicate or error"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-8: the attendee list resolves full names and the scan-view reflects hasCheckedIn per viewer"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-8: search filters the session list by title, trainer, or code"
+        },
+        {
+          "file": "client/src/features/training/pages/training-session-detail-page.test.tsx",
+          "kind": "describe",
+          "name": "TRN-8 TrainingSessionDetailPage"
+        },
+        {
+          "file": "client/src/features/training/pages/training-session-detail-page.test.tsx",
+          "kind": "it",
+          "name": "TRN-8: shows session metadata, the attendee roster, and downloads the QR label"
+        },
+        {
+          "file": "client/src/mobile/components/training-session-card.test.tsx",
+          "kind": "describe",
+          "name": "TRN-8 TrainingSessionCard"
+        },
+        {
+          "file": "client/src/mobile/components/training-session-card.test.tsx",
+          "kind": "it",
+          "name": "TRN-8: shows the session details and a 'Mark my attendance' action when not yet checked in"
+        },
+        {
+          "file": "client/src/mobile/components/training-session-card.test.tsx",
+          "kind": "it",
+          "name": "TRN-8: shows a checked-in confirmation instead of the action once already marked present"
+        },
+        {
+          "file": "client/src/mobile/components/training-session-card.test.tsx",
+          "kind": "it",
+          "name": "TRN-8: marks attendance when the attendee taps the action"
+        },
+        {
+          "file": "client/src/mobile/pages/scan-landing-page.test.tsx",
+          "kind": "it",
+          "name": "TRN-8: an authenticated scan of a TrainingSession code renders the mark-attendance card, not the generic stub"
+        }
+      ]
     }
   ],
   "unknownIds": [
@@ -3005,6 +5975,7 @@
     "QA-001",
     "SHA-256",
     "TR-0001",
-    "TRN-2026"
+    "TRN-2026",
+    "UTF-8"
   ]
 }
