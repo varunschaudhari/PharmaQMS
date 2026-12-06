@@ -12,25 +12,28 @@ export interface WhatsAppTemplateParams {
   params: string[];
 }
 
+// PLT-6: `recordType` is the readable type (workflowEntityTypeLabel, e.g. "Document version") and
+// `record` the record's label (e.g. "SOP-QA-001 v1.0 — Gowning Procedure") or, when it has none,
+// its id. The approved template body is unchanged — only the values filled into it.
 export function taskAssignedWhatsAppParams(
-  entityType: string,
-  entityId: string,
+  recordType: string,
+  record: string,
   stepName: string,
 ): WhatsAppTemplateParams {
   return {
     templateKey: WhatsAppTemplateKey.TASK_ASSIGNED,
-    params: [entityType, entityId, stepName],
+    params: [recordType, record, stepName],
   };
 }
 
 export function approvalCompletedWhatsAppParams(
-  entityType: string,
-  entityId: string,
+  recordType: string,
+  record: string,
   actorFullName: string,
 ): WhatsAppTemplateParams {
   return {
     templateKey: WhatsAppTemplateKey.APPROVAL_COMPLETED,
-    params: [entityType, entityId, actorFullName],
+    params: [recordType, record, actorFullName],
   };
 }
 

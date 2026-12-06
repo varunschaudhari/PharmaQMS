@@ -42,6 +42,25 @@ export interface PendingWorkflowTaskData extends WorkflowInstanceData {
   entityLabel: string | null;
 }
 
+// Record types whose readable name is not just the identifier split into words.
+const WORKFLOW_ENTITY_TYPE_LABELS: Readonly<Record<string, string>> = { Capa: 'CAPA' };
+
+// PLT-4 / PLT-6: a workflow record type as people say it — "DocumentVersion" -> "Document version",
+// "ChangeRequest" -> "Change request", "Capa" -> "CAPA". Display only; the stored entityType is
+// unchanged. Shared so on-screen task lists and notification wording match.
+export function workflowEntityTypeLabel(entityType: string): string {
+  const known = WORKFLOW_ENTITY_TYPE_LABELS[entityType];
+  if (known) return known;
+  const words = entityType
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((word) => word.toLowerCase());
+  if (words.length === 0) return entityType;
+  const [first, ...rest] = words;
+  return [first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(' ');
+}
+
 // PLT-4: emitted on every step/assignee change; PLT-6 Notifications subscribes to fan events
 // out into the per-user notification log.
 export const WORKFLOW_STEP_CHANGED_EVENT = 'workflow.step-changed';
@@ -66,4 +85,8 @@ export interface WorkflowStepChangedEvent {
   overrideAssigneeUserId: string | null;
   // PLT-6: the author who submitted the instance — recipient of approved/rejected outcomes.
   submittedByUserId: string | null;
+  // PLT-6: the record's readable label when the event fired (e.g. "SOP-QA-001 v1.0 — Gowning
+  // Procedure"), from the module that owns the record type (PLT-4 label registry), so notifications
+  // can name the record. Null when no module labels that type or the record was not found.
+  entityLabel: string | null;
 }

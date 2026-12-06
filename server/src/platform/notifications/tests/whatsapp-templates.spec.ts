@@ -11,19 +11,19 @@ import {
 // truth — same pattern as workflow-transitions.spec.ts testing a shared pure-function module from
 // the server's Jest suite, since packages/shared has no test runner of its own).
 describe('PLT-6-WA WhatsApp template parameter mapping', () => {
-  it('PLT-6-WA: taskAssignedWhatsAppParams maps to the TASK_ASSIGNED template with entityType/entityId/stepName in order', () => {
-    const result = taskAssignedWhatsAppParams('DocumentVersion', 'v-1', 'Dept Head Review');
+  it('PLT-6-WA: taskAssignedWhatsAppParams maps to the TASK_ASSIGNED template with record type/record label/stepName in order', () => {
+    const result = taskAssignedWhatsAppParams('Document version', 'SOP-QA-001 v1.0 — Gowning Procedure', 'Dept Head Review');
     expect(result).toEqual({
       templateKey: WhatsAppTemplateKey.TASK_ASSIGNED,
-      params: ['DocumentVersion', 'v-1', 'Dept Head Review'],
+      params: ['Document version', 'SOP-QA-001 v1.0 — Gowning Procedure', 'Dept Head Review'],
     });
   });
 
-  it('PLT-6-WA: approvalCompletedWhatsAppParams maps to the APPROVAL_COMPLETED template with entityType/entityId/actorFullName in order', () => {
-    const result = approvalCompletedWhatsAppParams('DocumentVersion', 'v-1', 'Quinn Qahead');
+  it('PLT-6-WA: approvalCompletedWhatsAppParams maps to the APPROVAL_COMPLETED template with record type/record label/actorFullName in order', () => {
+    const result = approvalCompletedWhatsAppParams('Document version', 'SOP-QA-001 v1.0 — Gowning Procedure', 'Quinn Qahead');
     expect(result).toEqual({
       templateKey: WhatsAppTemplateKey.APPROVAL_COMPLETED,
-      params: ['DocumentVersion', 'v-1', 'Quinn Qahead'],
+      params: ['Document version', 'SOP-QA-001 v1.0 — Gowning Procedure', 'Quinn Qahead'],
     });
   });
 

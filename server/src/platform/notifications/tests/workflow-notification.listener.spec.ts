@@ -114,6 +114,7 @@ describe('PLT-6 workflow event -> notification mapping', () => {
       toStepName: null,
       overrideAssigneeUserId: null,
       submittedByUserId: null,
+      entityLabel: null,
       ...overrides,
     };
   }
@@ -142,6 +143,42 @@ describe('PLT-6 workflow event -> notification mapping', () => {
     // PLT-6-WA: task_assigned notifications carry a TASK_ASSIGNED WhatsApp template.
     expect(notifications[0].whatsappTemplateKey).toBe(WhatsAppTemplateKey.TASK_ASSIGNED);
     expect(notifications[0].whatsappTemplateParams).toEqual(['Document', 'SOP-QA-001', 'Dept Head Review']);
+  });
+
+  it('PLT-6: notifications name the record by its readable type and label (number and title) — in-app, email and WhatsApp alike', async () => {
+    const tenantId = id();
+    const submitterId = id();
+    const { role } = await seedRoleUsers(tenantId, 'Dept Head', 1);
+    const labelled = {
+      entityType: 'DocumentVersion',
+      entityId: '6650f1c2a1b2c3d4e5f60718',
+      entityLabel: 'SOP-QA-001 v1.0 — Gowning Procedure',
+    };
+
+    await listener.mapEventToNotifications(
+      baseEvent(tenantId, { ...labelled, toStepRoleId: role._id.toString(), toStepName: 'Dept Head Review', submittedByUserId: submitterId }),
+    );
+    await listener.mapEventToNotifications(
+      baseEvent(tenantId, {
+        ...labelled,
+        action: WorkflowAction.APPROVE,
+        fromStatus: WorkflowInstanceStatus.IN_PROGRESS,
+        toStatus: WorkflowInstanceStatus.APPROVED,
+        actorFullName: 'Quinn Qahead',
+        submittedByUserId: submitterId,
+      }),
+    );
+
+    const assigned = await notificationModel.findOne({ tenantId, event: NotificationEvent.TASK_ASSIGNED });
+    expect(assigned?.title).toBe('Approval task: Document version SOP-QA-001 v1.0 — Gowning Procedure');
+    expect(assigned?.body).toBe('Document version SOP-QA-001 v1.0 — Gowning Procedure is awaiting your action at step "Dept Head Review".');
+    expect(assigned?.whatsappTemplateParams).toEqual(['Document version', 'SOP-QA-001 v1.0 — Gowning Procedure', 'Dept Head Review']);
+    // The link target is still the record's own id.
+    expect(assigned?.entityId).toBe('6650f1c2a1b2c3d4e5f60718');
+
+    const approved = await notificationModel.findOne({ tenantId, event: NotificationEvent.APPROVED });
+    expect(approved?.title).toBe('Approved: Document version SOP-QA-001 v1.0 — Gowning Procedure');
+    expect(approved?.whatsappTemplateParams).toEqual(['Document version', 'SOP-QA-001 v1.0 — Gowning Procedure', 'Quinn Qahead']);
   });
 
   it('PLT-6: a non-final approval maps to task_assigned for the NEXT step\'s role', async () => {

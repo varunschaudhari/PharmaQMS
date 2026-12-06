@@ -1,13 +1,15 @@
 import { ConfigModule } from '@nestjs/config';
-import { EventEmitterModule } from '@nestjs/event-emitter';
+import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { JwtModule } from '@nestjs/jwt';
 import { getModelToken, MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   AuditAction,
   SignatureMeaning,
+  WORKFLOW_STEP_CHANGED_EVENT,
   WorkflowAction,
   WorkflowInstanceStatus,
+  type WorkflowStepChangedEvent,
 } from '@pharmaqms/shared';
 import bcrypt from 'bcryptjs';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -326,7 +328,35 @@ describe('PLT-4 WorkflowService', () => {
 
     expect(tasks.find((task) => task.id === labelled.after.id)?.entityLabel).toBe('SOP-QA-001 v1.0 — Gowning Procedure');
     expect(tasks.find((task) => task.id === unlabelled.after.id)?.entityLabel).toBeNull();
-    expect(resolverCalls).toEqual([{ tenantId: tenant, entityIds: expect.arrayContaining(['doc-labelled', 'doc-not-found']) }]);
+    // Every lookup (the task list, and each step-changed event for notifications) stays in the
+    // caller's tenant; the task list asks once for all of its records.
+    expect(resolverCalls.every((call) => call.tenantId === tenant)).toBe(true);
+    expect(resolverCalls[resolverCalls.length - 1]).toEqual({ tenantId: tenant, entityIds: expect.arrayContaining(['doc-labelled', 'doc-not-found']) });
+  });
+
+  it('PLT-6: the step-changed event names the record with its label from the owning module (null when it has none), for notifications', async () => {
+    const tenant = tenantId();
+    const reviewer = await seedActor(tenant, 'Label Reviewer');
+    await workflowService.createTemplate({
+      tenantId: tenant,
+      entityType: 'LabelledRecord',
+      name: 'Labelled record approval',
+      steps: [{ name: 'Review', roleId: reviewer.actor.roleId, signatureMeaning: SignatureMeaning.REVIEWED_BY, rejectToStepIndex: null }],
+    });
+    moduleRef.get(WorkflowEntityLabelRegistry).register('LabelledRecord', async (resolverTenantId, ids) =>
+      new Map(resolverTenantId === tenant ? ids.filter((entityId) => entityId === 'rec-1').map((entityId) => [entityId, 'LR-0001 — Labelled record']) : []),
+    );
+    const emitted: WorkflowStepChangedEvent[] = [];
+    const emitter = moduleRef.get(EventEmitter2);
+    const listener = (event: WorkflowStepChangedEvent) => emitted.push(event);
+    emitter.on(WORKFLOW_STEP_CHANGED_EVENT, listener);
+
+    await workflowService.submit(tenant, 'LabelledRecord', 'rec-1', author);
+    await workflowService.submit(tenant, 'LabelledRecord', 'rec-unknown', author);
+    emitter.off(WORKFLOW_STEP_CHANGED_EVENT, listener);
+
+    expect(emitted.find((event) => event.entityId === 'rec-1')?.entityLabel).toBe('LR-0001 — Labelled record');
+    expect(emitted.find((event) => event.entityId === 'rec-unknown')?.entityLabel).toBeNull();
   });
 
   it('CHG-3: a template variant key picks the steps (e.g. by risk) while the instance, signatures and audit stay on the record type; a resubmission follows the new variant', async () => {

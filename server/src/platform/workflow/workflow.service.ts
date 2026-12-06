@@ -155,7 +155,7 @@ export class WorkflowService {
     instance.submittedByUserId = actor.userId;
     await instance.save();
 
-    this.emitStepChanged(instance, template, WorkflowAction.SUBMIT, fromStatus, fromStepIndex, actor, null);
+    await this.emitStepChanged(instance, template, WorkflowAction.SUBMIT, fromStatus, fromStepIndex, actor, null);
 
     return { before, after: toInstanceData(instance, template) };
   }
@@ -269,7 +269,7 @@ export class WorkflowService {
     instance.overrideAssigneeUserId = null;
     await instance.save();
 
-    this.emitStepChanged(instance, template, WorkflowAction.APPROVE, before.status as WorkflowInstanceStatus, fromStepIndex, actor, comment);
+    await this.emitStepChanged(instance, template, WorkflowAction.APPROVE, before.status as WorkflowInstanceStatus, fromStepIndex, actor, comment);
 
     return {
       before,
@@ -304,7 +304,7 @@ export class WorkflowService {
     instance.overrideAssigneeUserId = null;
     await instance.save();
 
-    this.emitStepChanged(instance, template, WorkflowAction.REJECT, before.status as WorkflowInstanceStatus, fromStepIndex, actor, comment);
+    await this.emitStepChanged(instance, template, WorkflowAction.REJECT, before.status as WorkflowInstanceStatus, fromStepIndex, actor, comment);
 
     return {
       before,
@@ -335,7 +335,7 @@ export class WorkflowService {
 
     // PLT-6: reassignment is an assignee change, not a step change — but the substitute still
     // needs a task-assigned notification, so it goes through the same event channel.
-    this.emitStepChanged(
+    await this.emitStepChanged(
       instance,
       template,
       WorkflowAction.REASSIGN,
@@ -420,7 +420,13 @@ export class WorkflowService {
     return instance;
   }
 
-  private emitStepChanged(
+  // PLT-4 / PLT-6: the record's readable label, from the module that owns its type (tenant-scoped).
+  private async recordLabel(tenantId: string, entityType: string, entityId: string): Promise<string | null> {
+    const labels = await this.labelRegistry.resolve(tenantId, [{ entityType, entityId }]);
+    return labels.get(workflowEntityKey({ entityType, entityId })) ?? null;
+  }
+
+  private async emitStepChanged(
     instance: WorkflowInstanceDocument,
     template: WorkflowTemplateDocument,
     action: WorkflowAction,
@@ -428,7 +434,7 @@ export class WorkflowService {
     fromStepIndex: number,
     actor: WorkflowActor,
     comment: string | null,
-  ): void {
+  ): Promise<void> {
     // PLT-6: resolve the now-current step so the notification listener can fan task-assigned
     // notifications out to that step's role without re-fetching the template.
     const toStep =
@@ -453,6 +459,7 @@ export class WorkflowService {
       toStepName: toStep ? toStep.name : null,
       overrideAssigneeUserId: instance.overrideAssigneeUserId,
       submittedByUserId: instance.submittedByUserId,
+      entityLabel: await this.recordLabel(instance.tenantId.toString(), instance.entityType, instance.entityId),
     };
     this.eventEmitter.emit(WORKFLOW_STEP_CHANGED_EVENT, event);
   }

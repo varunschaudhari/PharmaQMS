@@ -8,6 +8,7 @@ import {
   WorkflowInstanceStatus,
   approvalCompletedWhatsAppParams,
   taskAssignedWhatsAppParams,
+  workflowEntityTypeLabel,
   type WorkflowStepChangedEvent,
 } from '@pharmaqms/shared';
 import { Model } from 'mongoose';
@@ -42,12 +43,16 @@ export class WorkflowNotificationListener {
   // without racing the async event handler.
   async mapEventToNotifications(event: WorkflowStepChangedEvent): Promise<void> {
     const actor = { userId: event.actorId, fullName: event.actorFullName };
+    // Name the record as people know it: readable type plus its label (number and title), or the
+    // raw id when no module labels that type.
+    const recordType = workflowEntityTypeLabel(event.entityType);
+    const record = event.entityLabel ?? event.entityId;
 
     // task_assigned: whoever now holds the ball. On reassign that is one specific user; on
     // submit/approve/reject-to-earlier-step it is everyone holding the now-current step's role.
     if (event.action === WorkflowAction.REASSIGN) {
       if (event.overrideAssigneeUserId && event.toStepName) {
-        const content = taskAssignedContent(event.entityType, event.entityId, event.toStepName);
+        const content = taskAssignedContent(recordType, record, event.toStepName);
         await this.notificationsService.notify({
           tenantId: event.tenantId,
           userId: event.overrideAssigneeUserId,
@@ -56,7 +61,7 @@ export class WorkflowNotificationListener {
           entityId: event.entityId,
           ...content,
           actor,
-          whatsapp: taskAssignedWhatsAppParams(event.entityType, event.entityId, event.toStepName),
+          whatsapp: taskAssignedWhatsAppParams(recordType, record, event.toStepName),
         });
       }
       return;
@@ -68,8 +73,8 @@ export class WorkflowNotificationListener {
         roleId: event.toStepRoleId,
         isActive: true,
       });
-      const content = taskAssignedContent(event.entityType, event.entityId, event.toStepName);
-      const whatsapp = taskAssignedWhatsAppParams(event.entityType, event.entityId, event.toStepName);
+      const content = taskAssignedContent(recordType, record, event.toStepName);
+      const whatsapp = taskAssignedWhatsAppParams(recordType, record, event.toStepName);
       for (const assignee of assignees) {
         await this.notificationsService.notify({
           tenantId: event.tenantId,
@@ -87,7 +92,7 @@ export class WorkflowNotificationListener {
     // Outcome notifications route back to the author who submitted the instance.
     if (event.submittedByUserId) {
       if (event.action === WorkflowAction.APPROVE && event.toStatus === WorkflowInstanceStatus.APPROVED) {
-        const content = approvedContent(event.entityType, event.entityId, event.actorFullName);
+        const content = approvedContent(recordType, record, event.actorFullName);
         await this.notificationsService.notify({
           tenantId: event.tenantId,
           userId: event.submittedByUserId,
@@ -96,12 +101,12 @@ export class WorkflowNotificationListener {
           entityId: event.entityId,
           ...content,
           actor,
-          whatsapp: approvalCompletedWhatsAppParams(event.entityType, event.entityId, event.actorFullName),
+          whatsapp: approvalCompletedWhatsAppParams(recordType, record, event.actorFullName),
         });
       }
 
       if (event.action === WorkflowAction.REJECT) {
-        const content = rejectedContent(event.entityType, event.entityId, event.actorFullName, event.comment);
+        const content = rejectedContent(recordType, record, event.actorFullName, event.comment);
         await this.notificationsService.notify({
           tenantId: event.tenantId,
           userId: event.submittedByUserId,

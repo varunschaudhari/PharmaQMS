@@ -34,11 +34,11 @@ PharmaQMS: A new approval task is waiting for you. {{1}} {{2}} requires your act
 
 | # | Parameter | Example (submission sample) |
 |---|---|---|
-| 1 | Entity type | `DocumentVersion` |
-| 2 | Entity id / number | `SOP-QA-001` |
+| 1 | Record type (readable) | `Document version` |
+| 2 | Record number and title (the record id if it has no label) | `SOP-QA-001 v1.0 — Gowning Procedure` |
 | 3 | Workflow step name | `Dept Head Review` |
 
-Builder: `taskAssignedWhatsAppParams(entityType, entityId, stepName)`.
+Builder: `taskAssignedWhatsAppParams(recordType, record, stepName)`.
 
 ---
 
@@ -54,11 +54,11 @@ PharmaQMS: {{1}} {{2}} has completed its approval workflow. Final approval by {{
 
 | # | Parameter | Example |
 |---|---|---|
-| 1 | Entity type | `DocumentVersion` |
-| 2 | Entity id / number | `SOP-QA-001` |
+| 1 | Record type (readable) | `Document version` |
+| 2 | Record number and title (the record id if it has no label) | `SOP-QA-001 v1.0 — Gowning Procedure` |
 | 3 | Final approver's full name | `Quinn Qahead` |
 
-Builder: `approvalCompletedWhatsAppParams(entityType, entityId, actorFullName)`.
+Builder: `approvalCompletedWhatsAppParams(recordType, record, actorFullName)`.
 
 ---
 

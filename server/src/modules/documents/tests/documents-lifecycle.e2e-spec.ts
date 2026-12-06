@@ -320,4 +320,19 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
     // Iron Rule 5: another tenant asking for the same id gets nothing back.
     expect((await registry.resolve(new mongoose.Types.ObjectId().toString(), refs)).size).toBe(0);
   });
+
+  it('PLT-6: the reviewer\'s task notification names the document version by type, number, version and title', async () => {
+    const { documentId, versionId } = await createDocument('Line clearance');
+    const docNumber = (await request(server()).get(`/api/v1/documents/${documentId}`).set('Authorization', `Bearer ${authorToken}`)).body.data.docNumber as string;
+    await submit(documentId, versionId);
+
+    let notification: { title: string; body: string; entityId: string } | undefined;
+    for (let attempt = 0; attempt < 30 && !notification; attempt++) {
+      const response = await request(server()).get('/api/v1/notifications?limit=50').set('Authorization', `Bearer ${deptHeadToken}`);
+      notification = (response.body.data as Array<{ title: string; body: string; entityId: string }>).find((n) => n.entityId === versionId);
+      if (!notification) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    expect(notification?.title).toBe(`Approval task: Document version ${docNumber} v1.0 — Line clearance`);
+    expect(notification?.body).toContain('Dept Head Review');
+  });
 });
