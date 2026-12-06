@@ -168,7 +168,8 @@ export class PmService implements OnModuleInit {
     task.completedAt = new Date();
     await task.save();
 
-    const plan = await this.planModel.findById(task.planId);
+    // Iron Rule 5: tenant-scoped even though planId came from this tenant's own task.
+    const plan = await this.planModel.findOne({ _id: task.planId, tenantId });
     if (plan) {
       plan.nextDueDate = new Date(task.completedAt.getTime() + plan.frequencyMonths * 30 * MILLIS_PER_DAY);
       await plan.save();
