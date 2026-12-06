@@ -1,5 +1,6 @@
 import type { TrainingAssignmentStatus } from '../enums/training';
 import type { TrainingAssessmentStatus } from '../enums/training-assessment';
+import type { SignatureData } from './esign';
 
 // TRN-6: derived per-assignment summary of assessment progress — null when the assignment's
 // document version has no APPROVED assessment configured (the ordinary, assessment-free flow is
@@ -37,6 +38,13 @@ export interface TrainingAssignmentData {
   completedAt: string | null;
   // TRN-6: null when this version has no configured assessment.
   assessment: TrainingAssignmentAssessmentSummary | null;
+}
+
+// TRN-4 / PLT-3 (SPEC.md §5.2): one row of an employee's training record — the assignment plus
+// its read-and-understood signature (null until completed), so the on-screen record shows the
+// same signatures as the printed one.
+export interface EmployeeTrainingRecordEntry extends TrainingAssignmentData {
+  signature: SignatureData | null;
 }
 
 // TRN-6: one MCQ question as shown to a TRAINEE — never carries the answer key.

@@ -69,7 +69,7 @@ export class TrainingController {
     @Param('userId') userId: string,
   ) {
     this.assertCanViewRecord(user, userId);
-    const data = await this.trainingService.listForUser(tenantId, userId);
+    const data = await this.trainingService.employeeRecord(tenantId, userId);
     return { data };
   }
 

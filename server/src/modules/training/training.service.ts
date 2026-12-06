@@ -11,6 +11,7 @@ import {
   SignatureMeaning,
   TrainingAssignmentStatus,
   type DocumentTrainingTargetChangedEvent,
+  type EmployeeTrainingRecordEntry,
   type TrainingAssignmentData,
   type TrainingMatrixEntryData,
   type UserRoleAssignedEvent,
@@ -292,6 +293,20 @@ export class TrainingService {
     const gracePeriodDays = resolveTrainingGracePeriodDays(tenant);
     const base = assignments.map((a) => this.toAssignmentData(a, gracePeriodDays, user.fullName));
     return this.attachAssessmentSummaries(tenantId, base);
+  }
+
+  // TRN-4 / PLT-3: the on-screen employee record — each assignment with its read-and-understood
+  // signature, looked up in one tenant-scoped query (the same source the PDF prints).
+  async employeeRecord(tenantId: string, userId: string): Promise<EmployeeTrainingRecordEntry[]> {
+    const assignments = await this.listForUser(tenantId, userId);
+    const signatures = await this.esignService.findForEntities(
+      tenantId,
+      TRAINING_ASSIGNMENT_ENTITY_TYPE,
+      assignments.map((assignment) => assignment.id),
+    );
+    // findForEntities sorts oldest first, so the latest signature per assignment wins.
+    const signatureByAssignment = new Map(signatures.map((signature) => [signature.entityId, signature]));
+    return assignments.map((assignment) => ({ ...assignment, signature: signatureByAssignment.get(assignment.id) ?? null }));
   }
 
   // TRN-1: admin overview — role/department × document mapping (DOC-9), with live completion

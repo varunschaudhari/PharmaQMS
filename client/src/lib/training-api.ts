@@ -1,5 +1,6 @@
 import type {
   CreateTrainingSessionRequest,
+  EmployeeTrainingRecordEntry,
   ExternalTrainingRecordData,
   PaginationMeta,
   TrainingAssignmentData,
@@ -30,7 +31,7 @@ export async function fetchOverdueTraining(): Promise<TrainingAssignmentData[]> 
   return response.data.data;
 }
 
-export async function fetchEmployeeTrainingRecord(userId: string): Promise<TrainingAssignmentData[]> {
+export async function fetchEmployeeTrainingRecord(userId: string): Promise<EmployeeTrainingRecordEntry[]> {
   const response = await apiClient.get(`/training/employees/${userId}/record`);
   return response.data.data;
 }

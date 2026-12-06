@@ -320,4 +320,22 @@ describe('TRN-1 TRN-2 TRN-3 TRN-4 TRN-5 Training HTTP surface', () => {
     const matrix = await request(server()).get('/api/v1/training/matrix').set('Authorization', `Bearer ${outsiderToken}`);
     expect(matrix.body.data).toEqual([]);
   });
+
+  it('TRN-4 / PLT-3: the employee record shows each completed training with its read-and-understood signature; pending rows have none', async () => {
+    const response = await request(server())
+      .get(`/api/v1/training/employees/${operatorUserId}/record`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(response.status).toBe(HttpStatus.OK);
+    type Row = { versionLabel: string; status: string; signature: { userId: string; meaning: string; signedAt: string } | null };
+    const rows = (response.body.data as Row[]).filter((row) => ['1.0', '2.0'].includes(row.versionLabel));
+
+    const completed = rows.find((row) => row.versionLabel === '1.0')!;
+    expect(completed.status).toBe('completed');
+    expect(completed.signature).toMatchObject({ userId: operatorUserId, meaning: SignatureMeaning.TRAINED_READ_AND_UNDERSTOOD });
+    expect(Date.parse(completed.signature!.signedAt)).not.toBeNaN();
+
+    const pending = rows.find((row) => row.versionLabel === '2.0')!;
+    expect(pending.status).toBe('pending');
+    expect(pending.signature).toBeNull();
+  });
 });
