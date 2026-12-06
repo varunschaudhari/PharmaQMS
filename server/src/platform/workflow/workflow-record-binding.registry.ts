@@ -24,6 +24,8 @@ export interface WorkflowRecordChange {
 //   instance is saved. Throw (an AppException) to refuse the step; nothing has changed yet.
 // - apply runs after the instance is saved and before the step-changed event is emitted; an error
 //   reaches the caller instead of being logged and lost.
+// A record type with a binding is submitted only through its own module, which checks the record
+// first; the generic submit endpoint refuses it (see WorkflowController.submit).
 // Contract for implementations: query ONLY within change.tenantId (Iron Rule 5).
 export interface WorkflowRecordBinding {
   assertCanApply(change: WorkflowRecordChange): Promise<void>;

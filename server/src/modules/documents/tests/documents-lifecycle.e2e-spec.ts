@@ -286,6 +286,24 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
     expect(version!.state).toBe(DocumentVersionState.DRAFT);
   });
 
+  it('PLT-4 / DOC-3 / CHG-6: even a user with documents:edit cannot submit a DocumentVersion through the generic workflow endpoint — only the documents module submits it', async () => {
+    const { documentId, versionId } = await createDocument('Hold time study protocol');
+    // The author holds every permission, documents:edit included.
+    const attempt = await request(server())
+      .post('/api/v1/workflow/instances/submit')
+      .set('Authorization', `Bearer ${authorToken}`)
+      .send({ entityType: 'DocumentVersion', entityId: versionId });
+    expect(attempt.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(attempt.body.error.message).toContain('submitted for approval from their own page');
+
+    // No workflow instance was started and the version is untouched.
+    const workflow = await request(server())
+      .get(`/api/v1/documents/${documentId}/versions/${versionId}/workflow`)
+      .set('Authorization', `Bearer ${authorToken}`);
+    expect(workflow.body.data).toBeNull();
+    expect(await versionState(documentId, versionId)).toBe(DocumentVersionState.DRAFT);
+  });
+
   it('DOC-7: obsolescence requires a fresh e-signature, hides the document from default search, and retains it auditable', async () => {
     const { documentId, versionId } = await createDocument('Legacy gowning SOP');
     const instanceId = await submit(documentId, versionId);
