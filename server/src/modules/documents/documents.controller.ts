@@ -234,8 +234,6 @@ export class DocumentsController {
     return { data };
   }
 
-  // DOC-6: QA dashboard widget — declared before ':id' so the literal route wins.
-  @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.VIEW)
   // CHG-6: approved change requests a new version may reference.
   @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.EDIT)
   @Get('change-requests')
@@ -243,6 +241,9 @@ export class DocumentsController {
     return { data: await this.changeRequestDirectory.listLinkable(tenantId) };
   }
 
+  // DOC-6: QA dashboard widget — declared before ':id' so the literal route wins.
+  // PLT-1: one @RequirePermission per handler — when two stack, the top one silently wins.
+  @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.VIEW)
   @Get('review-due')
   async reviewDue(@CurrentTenant() tenantId: string) {
     const data = await this.documentsService.listReviewDue(tenantId);

@@ -24,6 +24,7 @@ describe('DOC-1 DOC-2 DOC-8 Documents HTTP surface', () => {
   let departmentId: string;
   let authorToken: string;
   let operatorToken: string;
+  let readerToken: string;
   let documentId: string;
   let versionId: string;
 
@@ -58,6 +59,8 @@ describe('DOC-1 DOC-2 DOC-8 Documents HTTP surface', () => {
     await userModel.create({ tenantId, email: 'author@example.com', fullName: 'QA Executive', passwordHash, roleId: authorRole._id });
     const operatorRole = await roleModel.create({ tenantId, name: 'Operator', permissions: [] });
     await userModel.create({ tenantId, email: 'operator@example.com', fullName: 'Operator', passwordHash, roleId: operatorRole._id });
+    const readerRole = await roleModel.create({ tenantId, name: 'Document Reader', permissions: ['documents:view'] });
+    await userModel.create({ tenantId, email: 'reader@example.com', fullName: 'Document Reader', passwordHash, roleId: readerRole._id });
 
     const department = await departmentModel.create({ tenantId, name: 'Quality Assurance', code: 'QA' });
     departmentId = department._id.toString();
@@ -65,6 +68,7 @@ describe('DOC-1 DOC-2 DOC-8 Documents HTTP surface', () => {
 
     authorToken = await login('author@example.com');
     operatorToken = await login('operator@example.com');
+    readerToken = await login('reader@example.com');
   });
 
   afterAll(async () => {
@@ -121,6 +125,20 @@ describe('DOC-1 DOC-2 DOC-8 Documents HTTP surface', () => {
       .field('reviewFrequencyMonths', '12')
       .attach('file', Buffer.from('%PDF-'), { filename: 'x.pdf', contentType: 'application/pdf' });
     expect(response.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it('PLT-1 / DOC-6: the documents-due-for-review list needs documents:view', async () => {
+    const denied = await request(app.getHttpServer()).get('/api/v1/documents/review-due').set('Authorization', `Bearer ${operatorToken}`);
+    expect(denied.status).toBe(HttpStatus.FORBIDDEN);
+    const allowed = await request(app.getHttpServer()).get('/api/v1/documents/review-due').set('Authorization', `Bearer ${readerToken}`);
+    expect(allowed.status).toBe(HttpStatus.OK);
+  });
+
+  it('PLT-1 / CHG-6: the change requests a new version may reference need documents:edit — documents:view alone is not enough', async () => {
+    const denied = await request(app.getHttpServer()).get('/api/v1/documents/change-requests').set('Authorization', `Bearer ${readerToken}`);
+    expect(denied.status).toBe(HttpStatus.FORBIDDEN);
+    const allowed = await request(app.getHttpServer()).get('/api/v1/documents/change-requests').set('Authorization', `Bearer ${authorToken}`);
+    expect(allowed.status).toBe(HttpStatus.OK);
   });
 
   it('DOC-8: creating a new version without a change summary is rejected at the edge', async () => {
