@@ -103,7 +103,7 @@ export function CalibrationAgencyDetailPage() {
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {expired && (
-        <div className="rounded border border-danger-300 bg-danger-50 p-3 text-sm font-medium text-danger-700">
+        <div className="rounded-md border border-danger-300 bg-danger-50 p-3 text-sm font-medium text-danger-700">
           Accreditation expired {formatDate(agency.accreditationValidUntil)} — this is a warning only; recording calibrations remains possible, but is audited while this flag is present.
         </div>
       )}
@@ -113,7 +113,7 @@ export function CalibrationAgencyDetailPage() {
         <form onSubmit={handleAccreditationSubmit} className="mt-2 grid grid-cols-2 gap-2 text-sm">
           <Input name="accreditationNumber" placeholder="Accreditation no." defaultValue={agency.accreditationNumber ?? ''} />
           <Input name="accreditationValidUntil" type="date" defaultValue={formatDate(agency.accreditationValidUntil, '')} />
-          <Button type="submit" variant="primary" isLoading={updateMutation.isPending} className="col-span-2">
+          <Button type="submit" variant="primary" isLoading={updateMutation.isPending} className="col-span-2 justify-self-end">
             Save
           </Button>
         </form>

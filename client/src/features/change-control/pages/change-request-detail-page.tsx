@@ -154,7 +154,7 @@ export function ChangeRequestDetailPage() {
 
       {error && <p className="text-sm text-danger-600">{error}</p>}
       {status === ChangeRequestStatus.REJECTED && change.rejectionComment && (
-        <p role="status" className="rounded border border-danger-300 bg-danger-50 px-3 py-2 text-sm text-danger-700">
+        <p role="status" className="rounded-md border border-danger-300 bg-danger-50 px-3 py-2 text-sm text-danger-700">
           Rejected: {change.rejectionComment}
         </p>
       )}
@@ -169,9 +169,9 @@ export function ChangeRequestDetailPage() {
           <Field label="Approved">{change.approvedAt ? formatDateTime(change.approvedAt) : '—'}</Field>
           <Field label="Closed">{change.closedAt ? formatDateTime(change.closedAt) : '—'}</Field>
         </dl>
-        <h3 className="mt-4 text-xs font-semibold uppercase text-neutral-500">Description</h3>
+        <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Description</h3>
         <p className="whitespace-pre-wrap text-sm text-neutral-800">{change.description}</p>
-        <h3 className="mt-3 text-xs font-semibold uppercase text-neutral-500">Justification</h3>
+        <h3 className="mt-3 text-xs font-semibold uppercase tracking-wider text-neutral-500">Justification</h3>
         <p className="whitespace-pre-wrap text-sm text-neutral-800">{change.justification}</p>
       </Card>
 
@@ -487,7 +487,7 @@ function TasksCard({ change, canPlan, userId, lookups, run }: { change: ChangeRe
           const mine = task.ownerUserId === userId;
           const open = task.status === ChangeTaskStatus.OPEN;
           return (
-            <li key={task.id} className="rounded border border-neutral-200 p-2">
+            <li key={task.id} className="rounded-md border border-neutral-200 bg-surface px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{task.description}</span>
                 <span className="text-neutral-500">— {task.ownerName}, due</span>

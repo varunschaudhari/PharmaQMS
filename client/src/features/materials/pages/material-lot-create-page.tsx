@@ -36,7 +36,7 @@ export function MaterialLotCreatePage() {
   return (
     <div className="max-w-lg space-y-6">
       <PageHeader backTo={{ to: '/materials', label: 'Material Lots' }} title="New material lot" />
-      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <FormField label="Material name" htmlFor="lot-material-name" required>
           <Input id="lot-material-name" required value={materialName} onChange={(event) => setMaterialName(event.target.value)} />
         </FormField>

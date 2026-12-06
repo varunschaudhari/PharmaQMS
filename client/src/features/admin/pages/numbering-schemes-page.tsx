@@ -54,7 +54,7 @@ export function NumberingSchemesPage() {
         description="Formats as prefix[-department][-year]-number, e.g. SOP-QA-001, EQP-0042, TRN-2026-0113."
       />
 
-      <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <FormField label="Entity type" htmlFor="scheme-entity-type">
           <Input id="scheme-entity-type" required placeholder="SOP" value={entityType} onChange={(event) => setEntityType(event.target.value)} className="uppercase" />
         </FormField>

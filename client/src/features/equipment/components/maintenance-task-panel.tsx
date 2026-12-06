@@ -67,8 +67,8 @@ export function MaintenanceTaskPanel({ equipmentId }: { equipmentId: string }) {
   }
 
   return (
-    <section className="space-y-3 rounded border border-neutral-200 bg-surface p-4">
-      <h2 className="text-sm font-semibold text-neutral-900">Maintenance tasks (EQP-7)</h2>
+    <section className="space-y-3 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
+      <h2 className="text-sm font-semibold text-neutral-900">Maintenance tasks</h2>
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {!tasks || tasks.length === 0 ? (
@@ -76,7 +76,7 @@ export function MaintenanceTaskPanel({ equipmentId }: { equipmentId: string }) {
       ) : (
         <ul className="space-y-2 text-sm">
           {tasks.map((task) => (
-            <li key={task.id} className="rounded border border-neutral-200 p-2">
+            <li key={task.id} className="rounded-md border border-neutral-200 bg-surface px-3 py-2">
               <p className="flex items-center gap-2">
                 <StatusBadge {...toneFor(MAINTENANCE_TASK_STATUS_TONE, task.status)} /> — created {formatDate(task.createdAt)}
               </p>

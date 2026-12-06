@@ -129,7 +129,7 @@ function Register() {
 function TrendList({ title, counts }: { title: string; counts: Record<string, number> }) {
   return (
     <div>
-      <p className="text-xs font-semibold uppercase text-neutral-500">{title}</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">{title}</p>
       <ul className="mt-1 space-y-0.5">
         {Object.entries(counts).map(([key, count]) => (
           <li key={key} className="flex justify-between gap-2">

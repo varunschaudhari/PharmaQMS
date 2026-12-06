@@ -107,7 +107,7 @@ export function RolesPage() {
       <PageHeader title="Roles & permissions" description="Each role's access per module. Changes apply at users' next sign-in or token refresh (within 15 minutes)." />
 
       {roles && modulesOnlyAdminsHold(roles).length > 0 && (
-        <p role="status" className="rounded border border-warning-300 bg-warning-100 px-3 py-2 text-sm text-warning-700">
+        <p role="status" className="rounded-md border border-warning-300 bg-warning-100 px-3 py-2 text-sm text-warning-700">
           No role other than administrators has access to{' '}
           <strong>{modulesOnlyAdminsHold(roles).map((module) => MODULE_LABELS[module]).join(', ')}</strong>. Grant these modules to the roles
           that need them below.

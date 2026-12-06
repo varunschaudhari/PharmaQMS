@@ -42,7 +42,7 @@ export function DepartmentsPage() {
     <div className="space-y-6">
       <PageHeader title="Departments" />
 
-      <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <FormField label="Name" htmlFor="dept-name">
           <Input id="dept-name" required value={name} onChange={(event) => setName(event.target.value)} />
         </FormField>

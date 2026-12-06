@@ -41,7 +41,7 @@ export function SparePartCreatePage() {
   return (
     <div className="max-w-lg space-y-6">
       <PageHeader backTo={{ to: '/equipment/spare-parts', label: 'Spare parts' }} title="New spare part" />
-      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <FormField label="Part number" htmlFor="spare-part-number" required>
           <Input id="spare-part-number" required value={partNumber} onChange={(event) => setPartNumber(event.target.value)} placeholder="e.g. SKF-6205-2RS" />
         </FormField>

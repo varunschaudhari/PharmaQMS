@@ -44,7 +44,7 @@ export function ChangeLinkPicker({ onAdd }: { onAdd: (link: PendingChangeLink) =
   }
 
   return (
-    <div className="space-y-2 rounded border border-neutral-200 p-3">
+    <div className="space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Select aria-label="Link type" value={kind} onChange={(e) => setKind(e.target.value as EntityKind)} className="w-40">
           {(Object.keys(KIND_LABELS) as EntityKind[])
@@ -86,7 +86,7 @@ export function ChangeLinkPicker({ onAdd }: { onAdd: (link: PendingChangeLink) =
         <>
           <Input aria-label={`Search ${KIND_LABELS[kind].toLowerCase()}`} placeholder="Type a code or name…" value={search} onChange={(e) => setSearch(e.target.value)} />
           {search.trim().length >= 2 && (
-            <ul className="max-h-48 overflow-y-auto rounded border border-neutral-200 bg-surface text-sm" role="listbox" aria-label="Matching records">
+            <ul className="max-h-48 overflow-y-auto rounded-md border border-neutral-200 bg-surface text-sm shadow-raised" role="listbox" aria-label="Matching records">
               {!isFetching && results.length === 0 && <li className="px-3 py-2 text-neutral-500">Nothing matches.</li>}
               {results.map((option) => (
                 <li key={option.entityId}>

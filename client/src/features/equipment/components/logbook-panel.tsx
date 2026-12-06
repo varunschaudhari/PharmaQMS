@@ -39,8 +39,8 @@ export function LogbookPanel({ equipmentId }: { equipmentId: string }) {
   });
 
   return (
-    <section className="space-y-3 rounded border border-neutral-200 bg-surface p-4">
-      <h2 className="text-sm font-semibold text-neutral-900">Digital logbook (EQP-6)</h2>
+    <section className="space-y-3 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
+      <h2 className="text-sm font-semibold text-neutral-900">Digital logbook</h2>
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {!entries || entries.length === 0 ? (
@@ -48,7 +48,7 @@ export function LogbookPanel({ equipmentId }: { equipmentId: string }) {
       ) : (
         <ul className="space-y-2 text-sm">
           {entries.map((entry) => (
-            <li key={entry.id} className="rounded border border-neutral-200 p-2">
+            <li key={entry.id} className="rounded-md border border-neutral-200 bg-surface px-3 py-2">
               <p className={entry.entryType === 'amendment' ? 'italic text-neutral-700' : 'text-neutral-800'}>
                 <span className="font-medium">{ENTRY_TYPE_LABELS[entry.entryType] ?? entry.entryType}</span>
                 {' — '}

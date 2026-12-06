@@ -38,7 +38,7 @@ export function DocumentVersionPicker({
     <div className="space-y-1">
       <Input id={id} placeholder="Type a document number or title…" value={search} onChange={(event) => setSearch(event.target.value)} />
       {search.trim().length >= 2 && (
-        <ul className="max-h-48 overflow-y-auto rounded border border-neutral-200 bg-surface text-sm" role="listbox" aria-label="Matching documents">
+        <ul className="max-h-48 overflow-y-auto rounded-md border border-neutral-200 bg-surface text-sm shadow-raised" role="listbox" aria-label="Matching documents">
           {!isFetching && results.length === 0 && <li className="px-3 py-2 text-neutral-500">No current document matches.</li>}
           {results.map((version) => (
             <li key={version.versionId}>

@@ -187,14 +187,14 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded border border-neutral-200 bg-surface p-3">
+        <div className="rounded-lg border border-neutral-200 bg-surface p-4 shadow-card">
           <p className="text-xs uppercase text-neutral-400">Qualification</p>
           <p className={`text-sm ${TONE_TEXT_CLASSES[qualificationTone.tone]}`}>
             {qualificationTone.label}
           </p>
           {card.qualificationNextDueDate && <p className="text-xs text-neutral-500">Requal. due {formatDate(card.qualificationNextDueDate)}</p>}
         </div>
-        <div className="rounded border border-neutral-200 bg-surface p-3">
+        <div className="rounded-lg border border-neutral-200 bg-surface p-4 shadow-card">
           <p className="text-xs uppercase text-neutral-400">PM due</p>
           <p className={`text-sm ${TONE_TEXT_CLASSES[pmTone.tone]}`}>
             {card.pmDueDate ? formatDate(card.pmDueDate) : 'Not scheduled'}
@@ -202,7 +202,7 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
         </div>
       </div>
 
-      <div className="rounded border border-neutral-200 bg-surface p-3">
+      <div className="rounded-lg border border-neutral-200 bg-surface p-4 shadow-card">
         <p className="text-xs uppercase text-neutral-400">Last 5 logbook entries</p>
         {card.recentLogbookEntries.length === 0 ? (
           <p className="mt-1 text-sm text-neutral-500">No logbook entries yet.</p>
@@ -240,21 +240,21 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
         {card.availableActions.map((action) => {
           if (action === 'log_usage') {
             return (
-              <button key={action} type="button" onClick={handleLogUsageClick} className="min-h-[44px] rounded border border-neutral-300 bg-surface px-3 py-3 text-sm font-medium text-neutral-900">
+              <button key={action} type="button" onClick={handleLogUsageClick} className="min-h-[44px] rounded-lg border border-neutral-300 bg-surface px-3 py-3 text-sm font-medium text-neutral-900">
                 {isUsageOpen ? 'Stop Usage' : 'Start Usage'}
               </button>
             );
           }
           if (action === 'log_cleaning') {
             return (
-              <button key={action} type="button" onClick={() => { setError(null); setActiveForm('cleaning'); }} className="min-h-[44px] rounded border border-neutral-300 bg-surface px-3 py-3 text-sm font-medium text-neutral-900">
+              <button key={action} type="button" onClick={() => { setError(null); setActiveForm('cleaning'); }} className="min-h-[44px] rounded-lg border border-neutral-300 bg-surface px-3 py-3 text-sm font-medium text-neutral-900">
                 Log Cleaning
               </button>
             );
           }
           if (action === 'report_breakdown') {
             return (
-              <button key={action} type="button" onClick={() => { setError(null); setActiveForm('breakdown'); }} className="min-h-[44px] rounded border border-danger-300 bg-surface px-3 py-3 text-sm font-medium text-danger-700">
+              <button key={action} type="button" onClick={() => { setError(null); setActiveForm('breakdown'); }} className="min-h-[44px] rounded-lg border border-danger-300 bg-surface px-3 py-3 text-sm font-medium text-danger-700">
                 Report Breakdown
               </button>
             );
@@ -265,7 +265,7 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
               type="button"
               disabled
               title="Available on the desktop equipment detail page / a future session"
-              className="min-h-[44px] rounded border border-neutral-300 bg-neutral-50 px-3 py-3 text-sm text-neutral-500"
+              className="min-h-[44px] rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-3 text-sm text-neutral-500"
             >
               {action === 'record_calibration' ? 'Record Calibration' : action === 'complete_pm' ? 'Complete PM' : action}
             </button>
@@ -276,9 +276,9 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
       {activeForm === 'usage' && (
         <form onSubmit={handleUsageStartSubmit} className="space-y-2 rounded-lg border border-neutral-200 bg-surface p-4">
           <p className="text-sm font-medium text-neutral-900">Start usage</p>
-          <input name="productBatchRef" required placeholder="Product / batch reference" className="w-full rounded border border-neutral-300 px-3 py-2 text-sm" />
+          <input name="productBatchRef" required placeholder="Product / batch reference" className="w-full rounded-md border border-neutral-300 px-3 py-2 shadow-sm text-sm" />
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setActiveForm(null)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Cancel</button>
+            <button type="button" onClick={() => setActiveForm(null)} className="rounded-md border border-neutral-300 px-3 py-1.5 shadow-sm text-sm">Cancel</button>
             <button type="submit" disabled={usageStartMutation.isPending} className="rounded bg-neutral-950 px-3 py-1.5 text-sm text-white disabled:opacity-50">Start</button>
           </div>
         </form>
@@ -288,11 +288,11 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
         <div className="space-y-2 rounded-lg border border-neutral-200 bg-surface p-4">
           <p className="text-sm font-medium text-neutral-900">Log cleaning</p>
           <div className="flex gap-2">
-            <button type="button" disabled={cleaningMutation.isPending} onClick={() => cleaningMutation.mutate('routine')} className="flex-1 rounded border border-neutral-300 px-3 py-2 text-sm">Routine</button>
-            <button type="button" disabled={cleaningMutation.isPending} onClick={() => cleaningMutation.mutate('full')} className="flex-1 rounded border border-neutral-300 px-3 py-2 text-sm">Full</button>
+            <button type="button" disabled={cleaningMutation.isPending} onClick={() => cleaningMutation.mutate('routine')} className="flex-1 rounded-md border border-neutral-300 px-3 py-2 shadow-sm text-sm">Routine</button>
+            <button type="button" disabled={cleaningMutation.isPending} onClick={() => cleaningMutation.mutate('full')} className="flex-1 rounded-md border border-neutral-300 px-3 py-2 shadow-sm text-sm">Full</button>
           </div>
           <div className="flex justify-end">
-            <button type="button" onClick={() => setActiveForm(null)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Cancel</button>
+            <button type="button" onClick={() => setActiveForm(null)} className="rounded-md border border-neutral-300 px-3 py-1.5 shadow-sm text-sm">Cancel</button>
           </div>
         </div>
       )}
@@ -300,10 +300,10 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
       {activeForm === 'breakdown' && (
         <form onSubmit={handleBreakdownSubmit} className="space-y-2 rounded-lg border border-neutral-200 bg-surface p-4">
           <p className="text-sm font-medium text-neutral-900">Report breakdown</p>
-          <textarea name="description" required rows={3} placeholder="What happened?" className="w-full rounded border border-neutral-300 px-3 py-2 text-sm" />
+          <textarea name="description" required rows={3} placeholder="What happened?" className="w-full rounded-md border border-neutral-300 px-3 py-2 shadow-sm text-sm" />
           <input name="photo" type="file" accept="image/jpeg,image/png" className="w-full text-xs" />
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setActiveForm(null)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Cancel</button>
+            <button type="button" onClick={() => setActiveForm(null)} className="rounded-md border border-neutral-300 px-3 py-1.5 shadow-sm text-sm">Cancel</button>
             <button type="submit" disabled={breakdownMutation.isPending} className="rounded bg-danger-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">Submit</button>
           </div>
         </form>
@@ -326,10 +326,10 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
               required
               rows={3}
               placeholder="What was wrong, and what is the correction?"
-              className="w-full rounded border border-neutral-300 px-3 py-2 text-sm"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2 shadow-sm text-sm"
             />
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setAmendingEntryId(null)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Cancel</button>
+              <button type="button" onClick={() => setAmendingEntryId(null)} className="rounded-md border border-neutral-300 px-3 py-1.5 shadow-sm text-sm">Cancel</button>
               <button type="submit" disabled={amendMutation.isPending || !amendmentNote.trim()} className="rounded bg-neutral-950 px-3 py-1.5 text-sm text-white disabled:opacity-50">Log correction</button>
             </div>
           </form>

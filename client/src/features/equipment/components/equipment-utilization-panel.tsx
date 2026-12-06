@@ -25,8 +25,8 @@ export function EquipmentUtilizationPanel({ equipmentId }: { equipmentId: string
   });
 
   return (
-    <section className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
-      <h2 className="text-sm font-semibold text-neutral-900">Utilization & spare parts (EQP-12)</h2>
+    <section className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
+      <h2 className="text-sm font-semibold text-neutral-900">Utilization & spare parts</h2>
 
       {utilization && (
         <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">

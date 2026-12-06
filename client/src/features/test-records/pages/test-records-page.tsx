@@ -39,7 +39,7 @@ export function TestRecordsPage() {
     <div className="space-y-6">
       <PageHeader title="Test records (Phase 0 demo)" />
 
-      <form onSubmit={handleSubmit} className="space-y-3 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <FormField label="Title" htmlFor="tr-title" required>
           <Input id="tr-title" required value={title} onChange={(event) => setTitle(event.target.value)} />
         </FormField>

@@ -153,7 +153,7 @@ export function DeviationDetailPage() {
           </Field>
         </dl>
         <p className="mt-3 whitespace-pre-wrap text-sm text-neutral-800">{deviation.description}</p>
-        {deviation.calibrationRecordId && <p className="mt-2 text-xs text-neutral-500">Raised from a failed calibration record (DEV-8).</p>}
+        {deviation.calibrationRecordId && <p className="mt-2 text-xs text-neutral-500">Raised from a failed calibration record.</p>}
       </Card>
 
       {status === DeviationStatus.LOGGED && canApprove && <TriageCard deviation={deviation} lookups={lookups} onDone={refresh} />}
@@ -426,7 +426,7 @@ function InvestigationCard({
       {message && <p className="mt-2 text-sm text-neutral-700">{message}</p>}
 
       <div className="mt-4 border-t border-neutral-100 pt-3">
-        <p className="text-xs font-semibold uppercase text-neutral-500">Attachments</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Attachments</p>
         <ul className="mt-1 space-y-1 text-sm">
           {deviation.attachments.length === 0 && <li className="text-neutral-500">None yet.</li>}
           {deviation.attachments.map((attachment) => (

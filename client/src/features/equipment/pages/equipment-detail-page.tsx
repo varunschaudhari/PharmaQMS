@@ -89,7 +89,7 @@ export function EquipmentDetailPage() {
 
       <div className="flex justify-end">
         <Button type="button" variant="secondary" onClick={() => void downloadEquipmentHistoryReport(equipment.id)}>
-          Download history report (EQP-10)
+          Download history report
         </Button>
       </div>
 

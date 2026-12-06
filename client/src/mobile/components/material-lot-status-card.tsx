@@ -79,7 +79,7 @@ export function MaterialLotStatusCard({ lotId }: { lotId: string }) {
         <p className="text-sm text-neutral-600">Received {formatDate(card.receivedDate)}</p>
       </div>
 
-      <div className="rounded border border-neutral-200 bg-surface p-3">
+      <div className="rounded-lg border border-neutral-200 bg-surface p-4 shadow-card">
         <p className="text-xs uppercase text-neutral-400">Disposition</p>
         {card.lastDisposition ? (
           <p className="mt-1 text-sm text-neutral-700">
@@ -103,7 +103,7 @@ export function MaterialLotStatusCard({ lotId }: { lotId: string }) {
                 setError(null);
                 setDisposition({ toStatus, step: 'note' });
               }}
-              className="min-h-[44px] rounded border border-neutral-300 bg-surface px-3 py-3 text-sm font-medium text-neutral-900"
+              className="min-h-[44px] rounded-lg border border-neutral-300 bg-surface px-3 py-3 text-sm font-medium text-neutral-900"
             >
               Move to {toneFor(MATERIAL_LOT_STATUS_TONE, toStatus).label}
             </button>

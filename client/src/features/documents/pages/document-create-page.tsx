@@ -41,7 +41,7 @@ export function DocumentCreatePage() {
   return (
     <div className="max-w-lg space-y-6">
       <PageHeader backTo={{ to: '/documents', label: 'Documents' }} title="New document" />
-      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <FormField label="Title" htmlFor="doc-title" required>
           <Input id="doc-title" required value={title} onChange={(event) => setTitle(event.target.value)} />
         </FormField>

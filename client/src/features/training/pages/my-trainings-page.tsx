@@ -90,7 +90,7 @@ export function MyTrainingsPage() {
       )}
 
       {completed.length > 0 && (
-        <details className="rounded border border-neutral-200 bg-surface p-3">
+        <details className="rounded-lg border border-neutral-200 bg-surface p-4 shadow-card">
           <summary className="cursor-pointer text-sm font-medium text-neutral-700">
             Completed ({completed.length})
           </summary>

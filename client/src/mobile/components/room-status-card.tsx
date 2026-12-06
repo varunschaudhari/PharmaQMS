@@ -115,7 +115,7 @@ export function RoomStatusCard({ roomId }: { roomId: string }) {
 
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
-      <div className="rounded border border-neutral-200 bg-surface p-3">
+      <div className="rounded-lg border border-neutral-200 bg-surface p-4 shadow-card">
         <p className="text-xs uppercase text-neutral-400">Recent cleaning entries</p>
         {card.recentCleaningEntries.length === 0 ? (
           <p className="mt-1 text-sm text-neutral-500">No cleaning entries yet.</p>
@@ -150,7 +150,7 @@ export function RoomStatusCard({ roomId }: { roomId: string }) {
               setError(null);
               setActiveForm('cleaning');
             }}
-            className="min-h-[44px] rounded border border-neutral-300 bg-surface px-3 py-3 text-sm font-medium text-neutral-900"
+            className="min-h-[44px] rounded-lg border border-neutral-300 bg-surface px-3 py-3 text-sm font-medium text-neutral-900"
           >
             Log Cleaning
           </button>
@@ -165,14 +165,14 @@ export function RoomStatusCard({ roomId }: { roomId: string }) {
             onChange={(event) => setRemarks(event.target.value)}
             rows={2}
             placeholder="Remarks (optional)"
-            className="w-full rounded border border-neutral-300 px-3 py-2 text-sm"
+            className="w-full rounded-md border border-neutral-300 px-3 py-2 shadow-sm text-sm"
           />
           <div className="flex gap-2">
             <button
               type="button"
               disabled={cleaningMutation.isPending}
               onClick={() => cleaningMutation.mutate({ cleaningType: 'routine', remarks: remarks.trim() || undefined })}
-              className="flex-1 rounded border border-neutral-300 px-3 py-2 text-sm"
+              className="flex-1 rounded-md border border-neutral-300 px-3 py-2 shadow-sm text-sm"
             >
               Routine
             </button>
@@ -180,13 +180,13 @@ export function RoomStatusCard({ roomId }: { roomId: string }) {
               type="button"
               disabled={cleaningMutation.isPending}
               onClick={() => cleaningMutation.mutate({ cleaningType: 'full', remarks: remarks.trim() || undefined })}
-              className="flex-1 rounded border border-neutral-300 px-3 py-2 text-sm"
+              className="flex-1 rounded-md border border-neutral-300 px-3 py-2 shadow-sm text-sm"
             >
               Full
             </button>
           </div>
           <div className="flex justify-end">
-            <button type="button" onClick={() => setActiveForm(null)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">
+            <button type="button" onClick={() => setActiveForm(null)} className="rounded-md border border-neutral-300 px-3 py-1.5 shadow-sm text-sm">
               Cancel
             </button>
           </div>
@@ -210,10 +210,10 @@ export function RoomStatusCard({ roomId }: { roomId: string }) {
               required
               rows={3}
               placeholder="What was wrong, and what is the correction?"
-              className="w-full rounded border border-neutral-300 px-3 py-2 text-sm"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2 shadow-sm text-sm"
             />
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setAmendingEntryId(null)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">
+              <button type="button" onClick={() => setAmendingEntryId(null)} className="rounded-md border border-neutral-300 px-3 py-1.5 shadow-sm text-sm">
                 Cancel
               </button>
               <button

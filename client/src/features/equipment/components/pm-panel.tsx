@@ -67,12 +67,12 @@ export function PmPanel({ equipmentId }: { equipmentId: string }) {
   }
 
   return (
-    <section className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
-      <h2 className="text-sm font-semibold text-neutral-900">Preventive Maintenance (EQP-9)</h2>
+    <section className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
+      <h2 className="text-sm font-semibold text-neutral-900">Preventive maintenance</h2>
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
-      <div className="rounded border border-neutral-200 p-3">
-        <h3 className="text-xs font-semibold uppercase text-neutral-500">Plan</h3>
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Plan</h3>
         {plan ? (
           <p className="mt-1 text-sm text-neutral-700">
             Every {plan.frequencyMonths} month(s) — {plan.checklistText}. Next due {formatDate(plan.nextDueDate)}.
@@ -83,24 +83,24 @@ export function PmPanel({ equipmentId }: { equipmentId: string }) {
 
         {canEdit && (
           <form onSubmit={handlePlanSubmit} className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <input name="frequencyMonths" type="number" min={1} placeholder="Frequency (months)" required defaultValue={plan?.frequencyMonths} className="rounded border border-neutral-300 px-2 py-1" />
-            <input name="nextDueDate" aria-label="Next due date" type="date" required defaultValue={formatDate(plan?.nextDueDate, '')} className="rounded border border-neutral-300 px-2 py-1" />
-            <textarea name="checklistText" placeholder="Checklist (what to check)" required defaultValue={plan?.checklistText} rows={2} className="col-span-2 rounded border border-neutral-300 px-2 py-1" />
-            <Button type="submit" variant="primary" isLoading={planMutation.isPending} className="col-span-2">
+            <input name="frequencyMonths" type="number" min={1} placeholder="Frequency (months)" required defaultValue={plan?.frequencyMonths} className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
+            <input name="nextDueDate" aria-label="Next due date" type="date" required defaultValue={formatDate(plan?.nextDueDate, '')} className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
+            <textarea name="checklistText" placeholder="Checklist (what to check)" required defaultValue={plan?.checklistText} rows={2} className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
+            <Button type="submit" variant="primary" isLoading={planMutation.isPending} className="col-span-2 justify-self-end">
               {plan ? 'Update plan' : 'Create plan'}
             </Button>
           </form>
         )}
       </div>
 
-      <div className="rounded border border-neutral-200 p-3">
-        <h3 className="text-xs font-semibold uppercase text-neutral-500">Tasks</h3>
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Tasks</h3>
         {!tasks || tasks.length === 0 ? (
           <p className="mt-1 text-sm text-neutral-500">No PM tasks yet.</p>
         ) : (
           <ul className="mt-2 space-y-2 text-sm">
             {tasks.map((task) => (
-              <li key={task.id} className="rounded border border-neutral-200 p-2">
+              <li key={task.id} className="rounded-md border border-neutral-200 bg-surface px-3 py-2">
                 <p>
                   Due {formatDate(task.dueDate)} — <span className="font-medium">{task.status === 'open' ? 'Open' : 'Completed'}</span>
                 </p>

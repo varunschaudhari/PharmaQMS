@@ -74,12 +74,12 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
   }
 
   return (
-    <section className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+    <section className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
       <h2 className="text-sm font-semibold text-neutral-900">Cleaning schedule &amp; log (QRX-1)</h2>
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
-      <div className="rounded border border-neutral-200 p-3">
-        <h3 className="text-xs font-semibold uppercase text-neutral-500">Schedule</h3>
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Schedule</h3>
         {schedule ? (
           <p className="mt-1 text-sm text-neutral-700">
             Routine: {FREQUENCY_LABELS[schedule.routineFrequency] ?? schedule.routineFrequency} (next due{' '}
@@ -103,7 +103,7 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
             placeholder="Full-clean interval (days)"
             required
             defaultValue={schedule?.fullCleaningIntervalDays}
-            className="rounded border border-neutral-300 px-2 py-1"
+            className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm"
           />
           <div>
             <label htmlFor="next-routine-due" className="block text-xs text-neutral-500">
@@ -115,7 +115,7 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
               type="date"
               required
               defaultValue={formatDate(schedule?.nextRoutineDueDate, '')}
-              className="w-full rounded border border-neutral-300 px-2 py-1"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2 shadow-sm"
             />
           </div>
           <div>
@@ -128,23 +128,23 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
               type="date"
               required
               defaultValue={formatDate(schedule?.nextFullDueDate, '')}
-              className="w-full rounded border border-neutral-300 px-2 py-1"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2 shadow-sm"
             />
           </div>
-          <Button type="submit" variant="primary" isLoading={scheduleMutation.isPending} className="col-span-2">
+          <Button type="submit" variant="primary" isLoading={scheduleMutation.isPending} className="col-span-2 justify-self-end">
             {schedule ? 'Update schedule' : 'Create schedule'}
           </Button>
         </form>
       </div>
 
-      <div className="rounded border border-neutral-200 p-3">
-        <h3 className="text-xs font-semibold uppercase text-neutral-500">Cleaning log</h3>
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Cleaning log</h3>
         {!entries || entries.length === 0 ? (
           <p className="mt-1 text-sm text-neutral-500">No cleaning entries yet — logged from the QR scan view.</p>
         ) : (
           <ul className="mt-2 space-y-2 text-sm">
             {entries.map((entry) => (
-              <li key={entry.id} className="rounded border border-neutral-200 p-2">
+              <li key={entry.id} className="rounded-md border border-neutral-200 bg-surface px-3 py-2">
                 <p className={entry.entryType === 'amendment' ? 'italic text-neutral-700' : 'text-neutral-800'}>
                   <span className="font-medium">
                     {entry.entryType === 'amendment' ? 'Correction' : entry.cleaningType === 'full' ? 'Full clean' : 'Routine clean'}

@@ -23,7 +23,7 @@ export function DeviationCreatePage() {
   return (
     <div className="max-w-2xl space-y-6">
       <PageHeader backTo={{ to: '/quality/deviations', label: 'Deviations' }} title="Report a deviation" />
-      <div className="rounded border border-neutral-200 bg-surface p-4">
+      <div className="rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <DeviationReportForm
           link={link}
           calibrationRecordId={searchParams.get('calibrationRecordId') ?? undefined}

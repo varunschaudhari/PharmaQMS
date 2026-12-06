@@ -89,12 +89,12 @@ export function QualificationPanel({ equipmentId }: { equipmentId: string }) {
   }
 
   return (
-    <section className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
-      <h2 className="text-sm font-semibold text-neutral-900">Qualification (EQP-8)</h2>
+    <section className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
+      <h2 className="text-sm font-semibold text-neutral-900">Qualification</h2>
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {canEdit && (
-        <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-2 rounded border border-neutral-200 p-3 text-sm">
+        <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm">
           <Select name="qualificationType">
             <option value={QualificationType.IQ}>IQ</option>
             <option value={QualificationType.OQ}>OQ</option>
@@ -105,9 +105,9 @@ export function QualificationPanel({ equipmentId }: { equipmentId: string }) {
             <option value={QualificationResult.PASS}>Pass</option>
             <option value={QualificationResult.FAIL}>Fail</option>
           </Select>
-          <input name="performedDate" aria-label="Performed date" type="date" required className="rounded border border-neutral-300 px-2 py-1" />
-          <input name="requalificationFrequencyMonths" type="number" min={1} placeholder="Requal. frequency (months, PQ only)" className="rounded border border-neutral-300 px-2 py-1" />
-          <input name="notes" placeholder="Notes (optional)" className="col-span-2 rounded border border-neutral-300 px-2 py-1" />
+          <input name="performedDate" aria-label="Performed date" type="date" required className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
+          <input name="requalificationFrequencyMonths" type="number" min={1} placeholder="Requal. frequency (months, PQ only)" className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
+          <input name="notes" placeholder="Notes (optional)" className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
           <label className="col-span-2 text-xs text-neutral-500">
             Protocol (required)
             {/* Not HTML-`required`: file-input constraint validation is unreliable across
@@ -118,7 +118,7 @@ export function QualificationPanel({ equipmentId }: { equipmentId: string }) {
             Report (optional — can be attached later)
             <input name="report" type="file" className="mt-1 block w-full text-xs" />
           </label>
-          <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="col-span-2">
+          <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="col-span-2 justify-self-end">
             Record qualification
           </Button>
         </form>
@@ -129,7 +129,7 @@ export function QualificationPanel({ equipmentId }: { equipmentId: string }) {
       ) : (
         <ul className="space-y-2 text-sm">
           {records.map((record) => (
-            <li key={record.id} className="rounded border border-neutral-200 p-2">
+            <li key={record.id} className="rounded-md border border-neutral-200 bg-surface px-3 py-2">
               <p>
                 <span className="font-medium uppercase">{record.qualificationType}</span> — {formatDate(record.performedDate)} —{' '}
                 <span className={record.result === 'fail' ? 'font-semibold text-danger-600' : 'text-success-700'}>{record.result.toUpperCase()}</span>

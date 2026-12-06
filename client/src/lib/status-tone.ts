@@ -44,12 +44,12 @@ export const WORKFLOW_INSTANCE_STATUS_TONE: Record<WorkflowInstanceStatus, ToneE
 // draft=grey, obsolete=red) — labels stay lowercase/space-separated (not Title Case) to match
 // documents-page.test.tsx's existing `getByText('effective')`-style assertions exactly.
 export const DOCUMENT_STATUS_TONE: Record<DocumentStatus, ToneEntry> = {
-  [DocumentStatus.DRAFT]: { tone: 'neutral', label: 'draft' },
-  [DocumentStatus.UNDER_REVIEW]: { tone: 'info', label: 'under review' },
-  [DocumentStatus.UNDER_APPROVAL]: { tone: 'info', label: 'under approval' },
-  [DocumentStatus.EFFECTIVE]: { tone: 'success', label: 'effective' },
-  [DocumentStatus.UNDER_REVISION]: { tone: 'warning', label: 'under revision' },
-  [DocumentStatus.OBSOLETE]: { tone: 'danger', label: 'obsolete' },
+  [DocumentStatus.DRAFT]: { tone: 'neutral', label: 'Draft' },
+  [DocumentStatus.UNDER_REVIEW]: { tone: 'info', label: 'Under review' },
+  [DocumentStatus.UNDER_APPROVAL]: { tone: 'info', label: 'Under approval' },
+  [DocumentStatus.EFFECTIVE]: { tone: 'success', label: 'Effective' },
+  [DocumentStatus.UNDER_REVISION]: { tone: 'warning', label: 'Under revision' },
+  [DocumentStatus.OBSOLETE]: { tone: 'danger', label: 'Obsolete' },
 };
 
 // Preserves the exact tone meanings/label text of equipment-list-page.tsx's/equipment-detail-

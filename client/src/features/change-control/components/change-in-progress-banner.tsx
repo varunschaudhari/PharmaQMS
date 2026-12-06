@@ -14,7 +14,7 @@ export function ChangeInProgressBanner({ entityType, entityId, linkToRequests = 
   });
   if (open.length === 0) return null;
   return (
-    <div role="status" className="rounded border border-warning-300 bg-warning-100 px-3 py-2 text-sm text-warning-700">
+    <div role="status" className="rounded-md border border-warning-300 bg-warning-100 px-3 py-2 text-sm text-warning-700">
       <strong>Change in progress:</strong>{' '}
       {open.map((change, index) => (
         <span key={change.id}>

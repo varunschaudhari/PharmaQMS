@@ -45,7 +45,8 @@ describe('DOC-1 DOC-7 DocumentsPage', () => {
 
     await waitFor(() => expect(screen.getByText('SOP-QA-001')).toBeInTheDocument());
     expect(screen.getByText('Cleaning of pH meters')).toBeInTheDocument();
-    expect(screen.getByText('effective')).toBeInTheDocument();
+    // The status badge (a span), not the "Effective" column header.
+    expect(screen.getByText('Effective', { selector: 'span' })).toBeInTheDocument();
     expect(screen.getByText('2.0')).toBeInTheDocument();
     expect(screen.getByText('2027-07-11')).toBeInTheDocument();
     // DOC-7: obsolete documents are excluded from the default query.

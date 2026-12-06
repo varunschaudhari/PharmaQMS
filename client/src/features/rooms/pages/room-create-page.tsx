@@ -41,7 +41,7 @@ export function RoomCreatePage() {
   return (
     <div className="max-w-lg space-y-6">
       <PageHeader backTo={{ to: '/rooms', label: 'Rooms / Areas' }} title="New room / area" />
-      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <FormField label="Name" htmlFor="room-name" required>
           <Input id="room-name" required value={name} onChange={(event) => setName(event.target.value)} />
         </FormField>

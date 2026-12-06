@@ -2,10 +2,13 @@ import { clsx } from 'clsx';
 import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 const CONTROL_BASE =
-  'block w-full rounded-md border px-3 py-2 text-sm text-neutral-900 shadow-sm transition-colors placeholder:text-neutral-400 hover:border-neutral-400 focus:border-brand-500 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500';
+  'block rounded-md border px-3 py-2 text-sm text-neutral-900 shadow-sm transition-colors placeholder:text-neutral-400 hover:border-neutral-400 focus:border-brand-500 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500';
 
 function controlClassName(invalid: boolean | undefined, className: string | undefined): string {
-  return clsx(CONTROL_BASE, invalid ? 'border-danger-400' : 'border-neutral-300', className);
+  // Full width unless the caller sets its own width (e.g. `w-64` on a filter bar). Both classes
+  // together would not work: Tailwind emits `w-full` after `w-64`, so `w-full` always won.
+  const hasOwnWidth = (className ?? '').split(/\s+/).some((token) => token.startsWith('w-'));
+  return clsx(CONTROL_BASE, !hasOwnWidth && 'w-full', invalid ? 'border-danger-400' : 'border-neutral-300', className);
 }
 
 // Replaces the `mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm` input className

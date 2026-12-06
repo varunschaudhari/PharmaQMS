@@ -110,7 +110,7 @@ function ResolvedEntity({ code }: { code: string }) {
   }
   if (error || !data) {
     return (
-      <div className="rounded border border-danger-200 bg-danger-50 p-4">
+      <div className="rounded-md border border-danger-200 bg-danger-50 p-4">
         <p className="text-sm font-medium text-danger-700">
           {extractErrorMessage(error) ?? 'This code could not be resolved.'}
         </p>

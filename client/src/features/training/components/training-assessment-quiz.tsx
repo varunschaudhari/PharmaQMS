@@ -54,7 +54,7 @@ export function TrainingAssessmentQuiz({ assignmentId, onPassed, onCancel }: { a
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {lastResult && !lastResult.passed && (
-        <div className="rounded border border-danger-300 bg-danger-50 p-3 text-sm text-danger-700">
+        <div className="rounded-md border border-danger-300 bg-danger-50 p-3 text-sm text-danger-700">
           <p className="font-medium">Score: {lastResult.scorePercentage}% — not enough to pass.</p>
           {lastResult.maxAttemptsReached ? (
             <p className="mt-1">No attempts remain — your department head has been notified.</p>

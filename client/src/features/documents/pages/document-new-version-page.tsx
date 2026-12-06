@@ -45,7 +45,7 @@ export function DocumentNewVersionPage() {
         backTo={{ to: document ? `/documents/${document.id}` : '/documents', label: 'Back' }}
         title={`New version${document ? ` — ${document.docNumber}` : ''}`}
       />
-      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <fieldset>
           <legend className="text-sm font-medium text-neutral-700">Version bump</legend>
           <label className="mr-4 mt-1 inline-flex items-center gap-2 text-sm">

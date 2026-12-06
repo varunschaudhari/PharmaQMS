@@ -57,7 +57,7 @@ export function UsersPage() {
     <div className="space-y-6">
       <PageHeader title="Users" />
 
-      <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <FormField label="Email" htmlFor="user-email">
           <Input id="user-email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         </FormField>

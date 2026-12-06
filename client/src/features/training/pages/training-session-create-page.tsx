@@ -41,7 +41,7 @@ export function TrainingSessionCreatePage() {
   return (
     <div className="max-w-lg space-y-6">
       <PageHeader backTo={{ to: '/training/sessions', label: 'Trainer-led sessions' }} title="Schedule a session" />
-      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <FormField label="Title / topic" htmlFor="session-title" required>
           <Input id="session-title" required value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. GMP Awareness Refresher" />
         </FormField>

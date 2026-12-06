@@ -18,7 +18,10 @@ vi.mock('../../lib/audit-api', () => ({
         entityType: 'Document',
         entityId: 'doc-1',
         action: 'update',
-        changes: [{ field: 'title', oldValue: 'Old Title', newValue: 'New Title' }],
+        changes: [
+          { field: 'title', oldValue: 'Old Title', newValue: 'New Title' },
+          { field: 'nextDueDate', oldValue: undefined, newValue: '2026-06-01' },
+        ],
         reason: 'Corrected typo',
         occurredAt: '2026-01-01T00:00:00.000Z',
       },
@@ -39,10 +42,16 @@ describe('PLT-2 HistoryTab', () => {
     renderWithQueryClient(<HistoryTab entityType="Document" entityId="doc-1" />);
 
     await waitFor(() => expect(screen.getByText('QA Head')).toBeInTheDocument());
-    expect(screen.getByText('update')).toBeInTheDocument();
+    // Readable labels on screen, with the raw audit codes kept as titles.
+    expect(screen.getByText('Update')).toHaveAttribute('title', 'update');
     expect(screen.getByText('Corrected typo')).toBeInTheDocument();
-    expect(screen.getByText(/title/)).toBeInTheDocument();
-    expect(screen.getByText(/Old Title.*New Title/)).toBeInTheDocument();
+    expect(screen.getByText('Title')).toHaveAttribute('title', 'title');
+    expect(screen.getByText('Old Title')).toBeInTheDocument();
+    expect(screen.getByText('New Title')).toBeInTheDocument();
+    // A field that had no value before reads "empty", never "undefined".
+    expect(screen.getByText('Next due date')).toHaveAttribute('title', 'nextDueDate');
+    expect(screen.getByText('empty')).toBeInTheDocument();
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
   });
 
   it('PLT-2: the Export (CSV) button downloads this record\'s history for this entityType/entityId', async () => {

@@ -234,8 +234,8 @@ export function DocumentDetailPage() {
         // className string is a CSS-specificity gamble (source order in Tailwind's generated
         // stylesheet decides the winner, not class-list order), not worth it for this one
         // rare danger-tinted section.
-        <div className="rounded border border-danger-200 bg-surface p-4">
-          <h2 className="text-sm font-semibold text-danger-700">Obsolete this document (DOC-7)</h2>
+        <div className="rounded-md border border-danger-200 bg-surface p-4">
+          <h2 className="text-sm font-semibold text-danger-700">Obsolete this document</h2>
           <p className="mt-1 text-xs text-neutral-500">
             This cannot be undone — an obsoleted document cannot be reactivated; a superseding version is a new record.
             Requires QA disposition e-signature. The document leaves user-facing search but is retained and auditable.
@@ -255,7 +255,7 @@ export function DocumentDetailPage() {
       )}
 
       <Card>
-        <CardHeader title="Training distribution (DOC-9)" description="Roles/departments checked here must read-and-understand this document (TRN-1)." />
+        <CardHeader title="Training distribution" description="Roles and departments checked here must read and understand this document." />
         <div className="mt-3 grid grid-cols-2 gap-4">
           <div>
             <p className="text-xs font-medium uppercase text-neutral-400">Roles</p>

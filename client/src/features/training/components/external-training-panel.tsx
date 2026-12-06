@@ -57,23 +57,23 @@ export function ExternalTrainingPanel({ userId }: { userId: string }) {
   }
 
   return (
-    <section className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
-      <h2 className="text-sm font-semibold text-neutral-900">Classroom / external training (TRN-7)</h2>
+    <section className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
+      <h2 className="text-sm font-semibold text-neutral-900">Classroom and external training</h2>
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {canEdit && (
-        <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-2 rounded border border-neutral-200 p-3 text-sm">
-          <input name="title" placeholder="Title (e.g. GMP Induction Training)" required className="col-span-2 rounded border border-neutral-300 px-2 py-1" />
-          <input name="trainingProvider" placeholder="Provider / institute" required className="rounded border border-neutral-300 px-2 py-1" />
-          <input name="trainingDate" aria-label="Training date" type="date" required className="rounded border border-neutral-300 px-2 py-1" />
-          <input name="notes" placeholder="Notes (optional)" className="col-span-2 rounded border border-neutral-300 px-2 py-1" />
+        <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm">
+          <input name="title" placeholder="Title (e.g. GMP Induction Training)" required className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
+          <input name="trainingProvider" placeholder="Provider / institute" required className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
+          <input name="trainingDate" aria-label="Training date" type="date" required className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
+          <input name="notes" placeholder="Notes (optional)" className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
           <label className="col-span-2 text-xs text-neutral-500">
             Certificate (required)
             {/* Not HTML-`required`: file-input constraint validation is unreliable across
                 environments; the mandatory check is enforced in handleSubmit above instead. */}
             <input name="certificate" type="file" className="mt-1 block w-full text-xs" />
           </label>
-          <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="col-span-2">
+          <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="col-span-2 justify-self-end">
             Record training event
           </Button>
         </form>
@@ -84,7 +84,7 @@ export function ExternalTrainingPanel({ userId }: { userId: string }) {
       ) : (
         <ul className="space-y-2 text-sm">
           {records.map((record) => (
-            <li key={record.id} className="rounded border border-neutral-200 p-2">
+            <li key={record.id} className="rounded-md border border-neutral-200 bg-surface px-3 py-2">
               <p>
                 <span className="font-medium">{record.title}</span> — {record.trainingProvider} — {formatDate(record.trainingDate)}
               </p>

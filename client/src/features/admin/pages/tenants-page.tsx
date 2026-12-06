@@ -49,7 +49,7 @@ export function TenantsPage() {
     <div className="space-y-6">
       <PageHeader title="Tenants" description="Platform administrator only." />
 
-      <form onSubmit={handleSubmit} className="space-y-3 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <div className="flex flex-wrap gap-3">
           <FormField label="Tenant name" htmlFor="tenant-name">
             <Input id="tenant-name" required value={name} onChange={(event) => setName(event.target.value)} />

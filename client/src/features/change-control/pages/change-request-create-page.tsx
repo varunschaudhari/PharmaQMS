@@ -48,7 +48,7 @@ export function ChangeRequestCreatePage() {
   return (
     <div className="max-w-2xl space-y-6">
       <PageHeader backTo={{ to: '/quality/change-control', label: 'Change control' }} title="Raise a change request" />
-      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         <FormField label="Title" htmlFor="change-title" required>
           <Input id="change-title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </FormField>

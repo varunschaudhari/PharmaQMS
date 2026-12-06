@@ -59,7 +59,7 @@ export function CapaCreatePage() {
   return (
     <div className="max-w-2xl space-y-6">
       <PageHeader backTo={{ to: deviationId ? `/quality/deviations/${deviationId}` : '/quality/capa', label: deviationId ? 'Deviation' : 'CAPA' }} title="New CAPA" />
-      <form onSubmit={handleSubmit} className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
         {deviationId && (
           <div className="rounded bg-neutral-100 px-3 py-2 text-sm text-neutral-700">
             Raised from <strong>{deviationNumber ?? 'deviation'}</strong>

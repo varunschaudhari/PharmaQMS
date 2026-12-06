@@ -104,9 +104,9 @@ export function TrainingAssessmentPanel({
   }
 
   return (
-    <section className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
+    <section className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-neutral-900">Assessment (TRN-6) — v{versionLabel}</h2>
+        <h2 className="text-sm font-semibold text-neutral-900">Assessment — v{versionLabel}</h2>
         {assessment && <StatusBadge {...toneFor(TRAINING_ASSESSMENT_STATUS_TONE, assessment.status)} />}
       </div>
       {error && <p className="text-sm text-danger-600">{error}</p>}
@@ -114,7 +114,7 @@ export function TrainingAssessmentPanel({
       {canEdit && (
         <div className="space-y-3">
           {questions.map((question, qIndex) => (
-            <div key={qIndex} className="rounded border border-neutral-200 p-3">
+            <div key={qIndex} className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
               <div className="flex items-center justify-between gap-2">
                 <Input
                   aria-label={`Question ${qIndex + 1} text`}

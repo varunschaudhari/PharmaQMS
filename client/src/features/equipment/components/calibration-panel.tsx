@@ -154,12 +154,12 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
   }
 
   return (
-    <section className="space-y-4 rounded border border-neutral-200 bg-surface p-4">
-      <h2 className="text-sm font-semibold text-neutral-900">Calibration (EQP-4/EQP-5)</h2>
+    <section className="space-y-4 rounded-lg border border-neutral-200 bg-surface p-5 shadow-card">
+      <h2 className="text-sm font-semibold text-neutral-900">Calibration</h2>
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
-      <div className="rounded border border-neutral-200 p-3">
-        <h3 className="text-xs font-semibold uppercase text-neutral-500">Schedule</h3>
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Schedule</h3>
         {schedule ? (
           <p className="mt-1 text-sm text-neutral-700">
             Every {schedule.frequencyMonths} month(s) — {schedule.parameters} ({schedule.toleranceClass}),{' '}
@@ -172,15 +172,15 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
 
         {canEdit && (
           <form onSubmit={handleScheduleSubmit} className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <input name="frequencyMonths" type="number" min={1} placeholder="Frequency (months)" required defaultValue={schedule?.frequencyMonths} className="rounded border border-neutral-300 px-2 py-1" />
-            <input name="toleranceClass" placeholder="Tolerance class" required defaultValue={schedule?.toleranceClass} className="rounded border border-neutral-300 px-2 py-1" />
-            <input name="parameters" placeholder="Parameters" required defaultValue={schedule?.parameters} className="col-span-2 rounded border border-neutral-300 px-2 py-1" />
+            <input name="frequencyMonths" type="number" min={1} placeholder="Frequency (months)" required defaultValue={schedule?.frequencyMonths} className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
+            <input name="toleranceClass" placeholder="Tolerance class" required defaultValue={schedule?.toleranceClass} className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
+            <input name="parameters" placeholder="Parameters" required defaultValue={schedule?.parameters} className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
             <Select name="agencyType" defaultValue={schedule?.agencyType ?? 'internal'}>
               <option value="internal">Internal</option>
               <option value="external">External</option>
             </Select>
-            <input name="agencyName" placeholder="Agency name (free-text, if external)" defaultValue={schedule?.agencyName ?? ''} className="rounded border border-neutral-300 px-2 py-1" />
-            <Select name="agencyId" aria-label="Calibration agency (EQP-11)" defaultValue={schedule?.agencyId ?? ''} className="col-span-2">
+            <input name="agencyName" placeholder="Agency name (free-text, if external)" defaultValue={schedule?.agencyName ?? ''} className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
+            <Select name="agencyId" aria-label="Calibration agency" defaultValue={schedule?.agencyId ?? ''} className="col-span-2">
               <option value="">No linked agency master record</option>
               {(agencies ?? []).map((agency) => (
                 <option key={agency.id} value={agency.id}>
@@ -194,9 +194,9 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
               type="date"
               required
               defaultValue={formatDate(schedule?.nextDueDate, '')}
-              className="col-span-2 rounded border border-neutral-300 px-2 py-1"
+              className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm"
             />
-            <Button type="submit" variant="primary" isLoading={scheduleMutation.isPending} className="col-span-2">
+            <Button type="submit" variant="primary" isLoading={scheduleMutation.isPending} className="col-span-2 justify-self-end">
               {schedule ? 'Update schedule' : 'Create schedule'}
             </Button>
           </form>
@@ -204,37 +204,37 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
       </div>
 
       {canEdit && (
-        <div className="rounded border border-neutral-200 p-3">
-          <h3 className="text-xs font-semibold uppercase text-neutral-500">Record a calibration result</h3>
+        <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Record a calibration result</h3>
           <form onSubmit={handleRecordSubmit} className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <input name="performedDate" aria-label="Performed date" type="date" required className="rounded border border-neutral-300 px-2 py-1" />
+            <input name="performedDate" aria-label="Performed date" type="date" required className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
             <Select name="result">
               <option value={CalibrationResult.PASS}>Pass</option>
               <option value={CalibrationResult.FAIL}>Fail (out-of-tolerance)</option>
             </Select>
-            <input name="toleranceNotes" placeholder="Tolerance notes (optional)" className="col-span-2 rounded border border-neutral-300 px-2 py-1" />
+            <input name="toleranceNotes" placeholder="Tolerance notes (optional)" className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
             <textarea
               name="impactAssessmentNote"
               placeholder="Impact-assessment note — required if the result is Fail"
               rows={2}
-              className="col-span-2 rounded border border-neutral-300 px-2 py-1"
+              className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm"
             />
             <input name="file" type="file" required className="col-span-2 text-xs" />
-            <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="col-span-2">
+            <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="col-span-2 justify-self-end">
               Record result
             </Button>
           </form>
         </div>
       )}
 
-      <div className="rounded border border-neutral-200 p-3">
-        <h3 className="text-xs font-semibold uppercase text-neutral-500">Records</h3>
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Records</h3>
         {!records || records.length === 0 ? (
           <p className="mt-1 text-sm text-neutral-500">No calibration records yet.</p>
         ) : (
           <ul className="mt-2 space-y-2">
             {records.map((record) => (
-              <li key={record.id} className="rounded border border-neutral-200 p-2 text-sm">
+              <li key={record.id} className="rounded-md border border-neutral-200 bg-surface px-3 py-2 text-sm">
                 <p>
                   {formatDate(record.performedDate)} —{' '}
                   <span className={record.result === 'fail' ? 'font-semibold text-danger-600' : 'font-medium text-success-700'}>
