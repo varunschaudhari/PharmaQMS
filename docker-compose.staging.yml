@@ -1,0 +1,63 @@
+# Overlay for the STAGING environment (SPEC.md §6 "Environments: dev / staging / prod"): one Linux
+# server, public HTTPS, demo data only. Never load real GMP records here, and never promote this
+# database to production — its audit trail is append-only, so demo data can't be removed later.
+#
+# ops/staging/setup-env.sh writes the project .env, which sets COMPOSE_FILE to the base file plus
+# this one, so plain `docker compose ...` commands on the server include it. Runbook:
+# ops/staging/README.md.
+services:
+  server:
+    environment:
+      # PLT-7: QR codes encode https://{host}/s/{code}.
+      APP_BASE_URL: https://${STAGING_HOST:?set STAGING_HOST in .env}
+
+  client:
+    build:
+      args:
+        # Same-origin: the client's nginx proxies /api/* to the server (client/nginx.conf).
+        VITE_API_URL: /api/v1
+
+  # The only public entry point. Caddy obtains and renews a Let's Encrypt certificate for
+  # STAGING_HOST and forwards everything to the client container. server, mongo and redis stay
+  # bound to 127.0.0.1 (docker-compose.yml).
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      STAGING_HOST: ${STAGING_HOST}
+      STAGING_ALIASES: ${STAGING_ALIASES:-}
+    volumes:
+      - ./ops/staging/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - client
+
+  # One-off demo data load: `docker compose run --rm seed`. Runs the dev seed from the server
+  # image's build stage (which still has the TypeScript sources), with its own NODE_ENV — the
+  # seed refuses to run in a production-mode process.
+  seed:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+      target: build
+    profiles: ['seed']
+    env_file:
+      - server/.env
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://mongo:27017/pharmaqms
+      REDIS_URL: redis://redis:6379
+      APP_BASE_URL: https://${STAGING_HOST}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:?set SEED_DEMO_PASSWORD in .env}
+    command: ['npm', 'run', 'seed', '-w', 'server']
+    depends_on:
+      - mongo
+      - redis
+
+volumes:
+  caddy-data:
+  caddy-config:

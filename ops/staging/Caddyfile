@@ -1,0 +1,8 @@
+# Staging HTTPS entry point (docker-compose.staging.yml). Caddy gets a Let's Encrypt certificate
+# for each host name automatically; ports 80 and 443 must be reachable and DNS must point here.
+# STAGING_ALIASES (optional, space-separated) adds host names, e.g. a temporary <ip>.sslip.io
+# name while the real domain's DNS is being set up.
+{$STAGING_HOST} {$STAGING_ALIASES} {
+	encode gzip
+	reverse_proxy client:80
+}
