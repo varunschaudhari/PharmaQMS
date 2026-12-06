@@ -1,6 +1,7 @@
 import type {
   ActOnWorkflowStepRequest,
   CreateWorkflowTemplateRequest,
+  PendingWorkflowTaskData,
   SubmitWorkflowRequest,
   UpdateWorkflowTemplateRequest,
   WorkflowInstanceData,
@@ -36,7 +37,7 @@ export async function fetchWorkflowInstance(id: string): Promise<WorkflowInstanc
   return response.data.data;
 }
 
-export async function fetchMyPendingTasks(): Promise<WorkflowInstanceData[]> {
+export async function fetchMyPendingTasks(): Promise<PendingWorkflowTaskData[]> {
   const response = await apiClient.get('/workflow/my-pending-tasks');
   return response.data.data;
 }

@@ -51,6 +51,7 @@ describe('PLT-4 PendingTasksPage', () => {
         },
         overrideAssigneeUserId: null,
         totalSteps: 2,
+        entityLabel: null,
       },
     ]);
 
@@ -59,5 +60,36 @@ describe('PLT-4 PendingTasksPage', () => {
     await waitFor(() => expect(screen.getByText('DR-0001')).toBeInTheDocument());
     expect(screen.getByText('Dept Head Review')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /review/i })).toHaveAttribute('href', '/workflow/instances/instance-1');
+  });
+
+  it('PLT-4: names each record by its number and title, with a readable record type', async () => {
+    fetchMyPendingTasks.mockResolvedValue([
+      {
+        id: 'instance-2',
+        tenantId: 'tenant-1',
+        templateId: 'template-1',
+        entityType: 'DocumentVersion',
+        entityId: '6650f1c2a1b2c3d4e5f60718',
+        status: WorkflowInstanceStatus.IN_PROGRESS,
+        currentStepIndex: 1,
+        currentStep: {
+          name: 'QA Head Approval',
+          roleId: 'role-2',
+          signatureMeaning: SignatureMeaning.APPROVED_BY,
+          rejectToStepIndex: 0,
+        },
+        overrideAssigneeUserId: null,
+        totalSteps: 2,
+        entityLabel: 'SOP-QA-001 v1.0 — Gowning Procedure',
+      },
+    ]);
+
+    renderPage();
+
+    const label = await screen.findByText('SOP-QA-001 v1.0 — Gowning Procedure');
+    // The raw id stays available on hover, to match the record to the audit trail.
+    expect(label).toHaveAttribute('title', '6650f1c2a1b2c3d4e5f60718');
+    expect(screen.getByText('Document version')).toBeInTheDocument();
+    expect(screen.queryByText('6650f1c2a1b2c3d4e5f60718')).not.toBeInTheDocument();
   });
 });

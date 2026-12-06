@@ -21,6 +21,7 @@ import { Role, RoleDocument } from '../../../platform/auth/schemas/role.schema';
 import { User, UserDocument } from '../../../platform/auth/schemas/user.schema';
 import { Department, DepartmentDocument } from '../../../platform/tenant/schemas/department.schema';
 import { NumberingScheme, NumberingSchemeDocument } from '../../../platform/numbering/schemas/numbering-scheme.schema';
+import { WorkflowEntityLabelRegistry } from '../../../platform/workflow/workflow-entity-label.registry';
 
 describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
   let app: INestApplication;
@@ -302,5 +303,21 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
       .set('Authorization', `Bearer ${authorToken}`);
     const v10 = (versions.body.data as Array<{ versionLabel: string; state: string }>).find((v) => v.versionLabel === '1.0');
     expect(v10!.state).toBe(DocumentVersionState.SUPERSEDED);
+  });
+
+  it('PLT-4: the reviewer\'s pending task names the document version by number, version and title; the label resolves only inside the caller\'s tenant', async () => {
+    const { documentId, versionId } = await createDocument('Calibration of balances');
+    const docNumber = (await request(server()).get(`/api/v1/documents/${documentId}`).set('Authorization', `Bearer ${authorToken}`)).body.data.docNumber as string;
+    await submit(documentId, versionId);
+
+    const tasks = await request(server()).get('/api/v1/workflow/my-pending-tasks').set('Authorization', `Bearer ${deptHeadToken}`);
+    const task = (tasks.body.data as Array<{ entityType: string; entityId: string; entityLabel: string | null }>).find((t) => t.entityId === versionId);
+    expect(task).toMatchObject({ entityType: 'DocumentVersion', entityLabel: `${docNumber} v1.0 — Calibration of balances` });
+
+    const registry = app.get(WorkflowEntityLabelRegistry);
+    const refs = [{ entityType: 'DocumentVersion', entityId: versionId }];
+    expect((await registry.resolve(tenantId, refs)).get(`DocumentVersion:${versionId}`)).toBe(`${docNumber} v1.0 — Calibration of balances`);
+    // Iron Rule 5: another tenant asking for the same id gets nothing back.
+    expect((await registry.resolve(new mongoose.Types.ObjectId().toString(), refs)).size).toBe(0);
   });
 });

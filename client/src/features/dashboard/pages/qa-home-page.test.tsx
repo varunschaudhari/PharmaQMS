@@ -39,13 +39,16 @@ function renderPage(permissions: PermissionKey[]) {
 describe('QA home dashboard', () => {
   it('PLT-4: shows pending approvals with no permission gate, even with no other module access', async () => {
     fetchMyPendingTasks.mockResolvedValue([
-      { id: 'wf-1', entityType: 'Document', entityId: 'doc-1', currentStep: { name: 'QA Review' } },
+      { id: 'wf-1', entityType: 'DocumentVersion', entityId: 'v-1', entityLabel: 'SOP-QA-001 v1.0 — Gowning Procedure', currentStep: { name: 'QA Review' } },
+      { id: 'wf-2', entityType: 'Deviation', entityId: 'dev-2', entityLabel: null, currentStep: { name: 'QA Closure' } },
     ]);
 
     renderPage([]);
 
-    expect(await screen.findByText(/Document — doc-1/)).toBeInTheDocument();
-    expect(screen.getByText('(1)')).toBeInTheDocument();
+    // PLT-4: each approval names its record; one the server could not label shows type and id.
+    expect(await screen.findByRole('link', { name: 'SOP-QA-001 v1.0 — Gowning Procedure' })).toHaveAttribute('href', '/workflow/instances/wf-1');
+    expect(screen.getByRole('link', { name: 'Deviation dev-2' })).toBeInTheDocument();
+    expect(screen.getByText('(2)')).toBeInTheDocument();
 
     // No equipment:view/training:view/documents:view — those widgets must not render at all.
     expect(screen.queryByText(/Overdue calibrations/)).not.toBeInTheDocument();

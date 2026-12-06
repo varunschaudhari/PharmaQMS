@@ -18,6 +18,7 @@ import { NumberingScheme, NumberingSchemeDocument } from '../../../platform/numb
 import { QrService } from '../../../platform/qr/qr.service';
 import { Department, DepartmentDocument } from '../../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
+import { WorkflowEntityLabelRegistry } from '../../../platform/workflow/workflow-entity-label.registry';
 import { QualificationMirror, QualificationMirrorDocument } from '../mirrors/qualification-mirror.schema';
 import { RecordDirectoryService } from '../mirrors/record-directory.service';
 
@@ -611,5 +612,41 @@ describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
     // Iron Rule 5: the event carries its tenant; nothing lands in another tenant's view.
     expect(await recordDirectory.passingQualificationSince(otherTenantId, realEquipmentId, since)).toBeNull();
     expect(await qualificationMirror.countDocuments({ tenantId: otherTenantId })).toBe(0);
+  });
+
+  it('PLT-4: the approver\'s pending task names the change request by number and title; the label resolves only inside the caller\'s tenant', async () => {
+    const created = await request(server())
+      .post(cr())
+      .set(auth(initiatorToken))
+      .send({
+        title: 'Relabel dryer HMI alarm texts',
+        description: 'Correct two alarm texts on the dryer HMI.',
+        justification: 'Operators misread the current wording.',
+        changeType: 'computerized_system',
+        duration: 'permanent',
+        proposedImplementationDate: '2027-03-01',
+        links: [],
+      });
+    expect(created.status).toBe(HttpStatus.CREATED);
+    const id = created.body.data.id as string;
+    const changeNumber = created.body.data.changeNumber as string;
+    await request(server()).post(cr(`/${id}/submit-assessment`)).set(auth(initiatorToken)).expect(HttpStatus.CREATED);
+    await assignAssessor(id);
+    await signAllAssessments(id);
+    await request(server()).post(cr(`/${id}/risk`)).set(auth(qaToken)).send({ risk: 'minor', rationale: 'Text only.' }).expect(HttpStatus.CREATED);
+    await request(server()).post(cr(`/${id}/submit-approval`)).set(auth(qaToken)).expect(HttpStatus.CREATED);
+
+    const tasks = await poll(
+      async () => (await request(server()).get('/api/v1/workflow/my-pending-tasks').set(auth(qaToken))).body.data as Array<{ entityId: string; entityLabel: string | null }>,
+      (list) => list.some((task) => task.entityId === id),
+      `a workflow task for ${id}`,
+    );
+    expect(tasks.find((task) => task.entityId === id)?.entityLabel).toBe(`${changeNumber} — Relabel dryer HMI alarm texts`);
+
+    const registry = app.get(WorkflowEntityLabelRegistry);
+    const refs = [{ entityType: 'ChangeRequest', entityId: id }];
+    expect((await registry.resolve(tenantId, refs)).get(`ChangeRequest:${id}`)).toBe(`${changeNumber} — Relabel dryer HMI alarm texts`);
+    // Iron Rule 5: another tenant asking for the same id gets nothing back.
+    expect((await registry.resolve(otherTenantId, refs)).size).toBe(0);
   });
 });

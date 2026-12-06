@@ -18,6 +18,7 @@ import { NumberingScheme, NumberingSchemeDocument } from '../../../platform/numb
 import { QrService } from '../../../platform/qr/qr.service';
 import { Department, DepartmentDocument } from '../../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
+import { WorkflowEntityLabelRegistry } from '../../../platform/workflow/workflow-entity-label.registry';
 import { DocumentDirectoryService } from '../mirrors/document-directory.service';
 
 const PASSWORD = 'Correct1!';
@@ -659,5 +660,40 @@ describe('DEV CAPA Quality module HTTP surface', () => {
     );
     // Iron Rule 5: never another tenant's people.
     expect(qa.body.data.users.map((u: { fullName: string }) => u.fullName)).not.toContain('Other QA');
+  });
+
+  it('PLT-4: the approver\'s pending task names the CAPA by number and title; deviation and CAPA labels resolve only inside the caller\'s tenant', async () => {
+    const created = await request(server())
+      .post('/api/v1/quality/capas')
+      .set(auth(qaHeadToken))
+      .send({
+        title: 'Add a second inlet temperature probe',
+        source: 'audit',
+        problemStatement: 'A single probe gives no cross-check on inlet temperature.',
+        ownerUserId: ownerId,
+        departmentId,
+        targetDate: '2027-03-01',
+        effectivenessCriteria: 'Probe readings agree within 1 °C over 10 batches.',
+        effectivenessCheckDate: '2027-05-01',
+        actions: [{ type: 'preventive', description: 'Install and qualify the second probe.', ownerUserId: ownerId, dueDate: '2027-02-15' }],
+      });
+    expect(created.status).toBe(HttpStatus.CREATED);
+    const newCapaId = created.body.data.id as string;
+    const capaNumber = created.body.data.capaNumber as string;
+    await request(server()).post(`/api/v1/quality/capas/${newCapaId}/submit`).set(auth(qaHeadToken)).expect(HttpStatus.CREATED);
+
+    const tasks = (await request(server()).get('/api/v1/workflow/my-pending-tasks').set(auth(qaHeadToken))).body.data as Array<{ entityId: string; entityLabel: string | null }>;
+    expect(tasks.find((task) => task.entityId === newCapaId)?.entityLabel).toBe(`${capaNumber} — Add a second inlet temperature probe`);
+
+    const registry = app.get(WorkflowEntityLabelRegistry);
+    const refs = [
+      { entityType: 'Deviation', entityId: deviationId },
+      { entityType: 'Capa', entityId: newCapaId },
+    ];
+    const own = await registry.resolve(tenantId, refs);
+    expect(own.get(`Deviation:${deviationId}`)).toBe('DEV-0001 — Granulator temperature excursion');
+    expect(own.get(`Capa:${newCapaId}`)).toBe(`${capaNumber} — Add a second inlet temperature probe`);
+    // Iron Rule 5: another tenant asking for the same ids gets nothing back.
+    expect((await registry.resolve(otherTenantId, refs)).size).toBe(0);
   });
 });

@@ -6,6 +6,7 @@ import { EsignModule } from '../esign/esign.module';
 import { WorkflowInstance, WorkflowInstanceSchema } from './schemas/workflow-instance.schema';
 import { WorkflowTemplate, WorkflowTemplateSchema } from './schemas/workflow-template.schema';
 import { WorkflowController } from './workflow.controller';
+import { WorkflowEntityLabelRegistry } from './workflow-entity-label.registry';
 import { WorkflowService } from './workflow.service';
 
 @Module({
@@ -23,7 +24,8 @@ import { WorkflowService } from './workflow.service';
     AuditModule,
   ],
   controllers: [WorkflowController],
-  providers: [WorkflowService],
-  exports: [WorkflowService],
+  // PLT-4: business modules register record-label resolvers into WorkflowEntityLabelRegistry.
+  providers: [WorkflowService, WorkflowEntityLabelRegistry],
+  exports: [WorkflowService, WorkflowEntityLabelRegistry],
 })
 export class WorkflowModule {}

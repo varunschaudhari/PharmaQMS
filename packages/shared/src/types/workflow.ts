@@ -34,6 +34,14 @@ export interface WorkflowInstanceData {
   totalSteps: number;
 }
 
+// PLT-4: a pending approval as shown to its assignee (GET /workflow/my-pending-tasks): the
+// instance plus a readable label for the record, e.g. "SOP-QA-001 v1.0 — Gowning Procedure",
+// supplied by the module that owns the record type. Null when no module labels that type or the
+// record is not found in the tenant.
+export interface PendingWorkflowTaskData extends WorkflowInstanceData {
+  entityLabel: string | null;
+}
+
 // PLT-4: emitted on every step/assignee change; PLT-6 Notifications subscribes to fan events
 // out into the per-user notification log.
 export const WORKFLOW_STEP_CHANGED_EVENT = 'workflow.step-changed';

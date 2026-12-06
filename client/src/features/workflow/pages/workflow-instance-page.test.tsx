@@ -7,9 +7,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../components/ui/toast';
 import { WorkflowInstancePage } from './workflow-instance-page';
 
-const { fetchWorkflowInstance, actOnWorkflowStep } = vi.hoisted(() => ({
+const { fetchWorkflowInstance, actOnWorkflowStep, fetchMyPendingTasks } = vi.hoisted(() => ({
   fetchWorkflowInstance: vi.fn(),
   actOnWorkflowStep: vi.fn(),
+  fetchMyPendingTasks: vi.fn().mockResolvedValue([]),
 }));
 
 const { challengeSignature } = vi.hoisted(() => ({
@@ -23,6 +24,7 @@ const { fetchAuditHistory } = vi.hoisted(() => ({
 vi.mock('../../../lib/workflow-api', () => ({
   fetchWorkflowInstance,
   actOnWorkflowStep,
+  fetchMyPendingTasks,
 }));
 
 vi.mock('../../../lib/esign-api', () => ({
@@ -126,5 +128,23 @@ describe('PLT-4 WorkflowInstancePage', () => {
 
     await waitFor(() => expect(screen.getByText('Step 1 of 2: Dept Head Review')).toBeInTheDocument());
     await waitFor(() => expect(fetchAuditHistory).toHaveBeenCalledWith('dummy-record', 'DR-0001', 1, 20));
+  });
+
+  it('PLT-4: titles the page with the record label when the approval is in the user\'s own queue, else type and id', async () => {
+    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), entityType: 'DocumentVersion', entityId: 'version-1' });
+    fetchMyPendingTasks.mockResolvedValueOnce([
+      { ...baseInstance(), entityType: 'DocumentVersion', entityId: 'version-1', entityLabel: 'SOP-QA-001 v1.0 — Gowning Procedure' },
+    ]);
+
+    const { unmount } = renderPage();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'SOP-QA-001 v1.0 — Gowning Procedure' })).toBeInTheDocument();
+    expect(screen.getByText('Document version')).toBeInTheDocument();
+    unmount();
+
+    // Not this user's task (e.g. an observer following a link): no label, so type and raw id.
+    fetchMyPendingTasks.mockResolvedValueOnce([]);
+    renderPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'version-1' })).toBeInTheDocument();
   });
 });

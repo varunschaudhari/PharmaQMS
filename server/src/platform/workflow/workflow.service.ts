@@ -9,6 +9,7 @@ import {
   WorkflowInstanceStatus,
   assertWorkflowActionAllowed,
   type ActOnWorkflowStepRequest,
+  type PendingWorkflowTaskData,
   type WorkflowInstanceData,
   type WorkflowStepChangedEvent,
   type WorkflowTemplateData,
@@ -27,6 +28,7 @@ import {
   WorkflowTemplateDocument,
   WorkflowTemplateStep,
 } from './schemas/workflow-template.schema';
+import { WorkflowEntityLabelRegistry, workflowEntityKey } from './workflow-entity-label.registry';
 
 export interface CreateWorkflowTemplateInput {
   tenantId: string;
@@ -55,6 +57,7 @@ export class WorkflowService {
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     private readonly esignService: EsignService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly labelRegistry: WorkflowEntityLabelRegistry,
   ) {}
 
   async createTemplate(input: CreateWorkflowTemplateInput): Promise<WorkflowTemplateData> {
@@ -178,7 +181,9 @@ export class WorkflowService {
     return toInstanceData(instance, template);
   }
 
-  async myPendingTasks(tenantId: string, actor: WorkflowActor): Promise<WorkflowInstanceData[]> {
+  // PLT-4: the caller's own queue only (assigned by role or by reassignment), each task carrying
+  // a readable label for its record from the owning module (see WorkflowEntityLabelRegistry).
+  async myPendingTasks(tenantId: string, actor: WorkflowActor): Promise<PendingWorkflowTaskData[]> {
     const instances = await this.instanceModel
       .find({
         tenantId,
@@ -195,7 +200,15 @@ export class WorkflowService {
     const templates = await this.templateModel.find({ tenantId, _id: { $in: templateIds } });
     const templatesById = new Map(templates.map((template) => [template._id.toString(), template]));
 
-    return instances.map((instance) => toInstanceData(instance, templatesById.get(instance.templateId.toString())!));
+    const labels = await this.labelRegistry.resolve(
+      tenantId,
+      instances.map((instance) => ({ entityType: instance.entityType, entityId: instance.entityId })),
+    );
+
+    return instances.map((instance) => ({
+      ...toInstanceData(instance, templatesById.get(instance.templateId.toString())!),
+      entityLabel: labels.get(workflowEntityKey({ entityType: instance.entityType, entityId: instance.entityId })) ?? null,
+    }));
   }
 
   async actOnStep(

@@ -6,6 +6,7 @@ import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { fetchMyPendingTasks } from '../../../lib/workflow-api';
+import { workflowEntityTypeLabel } from '../../../lib/workflow-labels';
 
 export function PendingTasksPage() {
   const { data: tasks, isLoading } = useQuery({ queryKey: ['my-pending-tasks'], queryFn: fetchMyPendingTasks });
@@ -21,8 +22,8 @@ export function PendingTasksPage() {
         <Table>
           <thead>
             <tr>
-              <Th>Entity type</Th>
-              <Th>Entity</Th>
+              <Th>Record</Th>
+              <Th>Type</Th>
               <Th>Current step</Th>
               <Th>Action</Th>
             </tr>
@@ -32,8 +33,11 @@ export function PendingTasksPage() {
               ? Array.from({ length: 4 }, (_, index) => <SkeletonRow key={index} columns={4} />)
               : rows.map((task) => (
                   <Tr key={task.id}>
-                    <Td>{task.entityType}</Td>
-                    <Td>{task.entityId}</Td>
+                    {/* PLT-4: the record's number and title from its module; the raw id only when it has none. */}
+                    <Td className="font-medium text-neutral-900">
+                      <span title={task.entityId}>{task.entityLabel ?? task.entityId}</span>
+                    </Td>
+                    <Td>{workflowEntityTypeLabel(task.entityType)}</Td>
                     <Td>{task.currentStep?.name ?? '—'}</Td>
                     <Td>
                       <Link to={`/workflow/instances/${task.id}`} className="text-brand-700 hover:underline">

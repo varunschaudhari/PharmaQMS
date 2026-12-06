@@ -10,6 +10,7 @@ import { NumberingModule } from '../../platform/numbering/numbering.module';
 import { QrModule } from '../../platform/qr/qr.module';
 import { Department, DepartmentSchema } from '../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantSchema } from '../../platform/tenant/schemas/tenant.schema';
+import { WorkflowEntityLabelRegistry } from '../../platform/workflow/workflow-entity-label.registry';
 import { WorkflowModule } from '../../platform/workflow/workflow.module';
 import { CapaController } from './capa.controller';
 import { CapaOverdueScanner } from './capa-overdue.scanner';
@@ -19,6 +20,8 @@ import { DeviationService } from './deviation.service';
 import { DeviationsController } from './deviations.controller';
 import { QualityLookupController } from './quality-lookup.controller';
 import { QualityReportService } from './quality-report.service';
+import { CAPA_ENTITY_TYPE, CHANGE_REQUEST_ENTITY_TYPE, DEVIATION_ENTITY_TYPE } from './quality-entity-types';
+import { QualityWorkflowLabels } from './quality-workflow-labels';
 import { QualityWorkflowListener } from './quality-workflow.listener';
 import { ChangeRequestService } from './change-request.service';
 import { ChangeRequestsController } from './change-requests.controller';
@@ -60,7 +63,7 @@ import { Deviation, DeviationSchema } from './schemas/deviation.schema';
     PdfModule,
   ],
   controllers: [DeviationsController, CapaController, ChangeRequestsController, QualityLookupController],
-  providers: [DocumentDirectoryService, RecordDirectoryService, ChangeRequestService, ChangeTaskScanner, DeviationService, CapaService, QualityReportService, QualityWorkflowListener, DeviationOverdueScanner, CapaOverdueScanner],
+  providers: [DocumentDirectoryService, RecordDirectoryService, ChangeRequestService, ChangeTaskScanner, DeviationService, CapaService, QualityReportService, QualityWorkflowListener, QualityWorkflowLabels, DeviationOverdueScanner, CapaOverdueScanner],
   exports: [DeviationService, CapaService, ChangeRequestService, DocumentDirectoryService, RecordDirectoryService],
 })
 export class QualityModule implements OnModuleInit {
@@ -70,6 +73,8 @@ export class QualityModule implements OnModuleInit {
     private readonly deviationScanner: DeviationOverdueScanner,
     private readonly capaScanner: CapaOverdueScanner,
     private readonly changeTaskScanner: ChangeTaskScanner,
+    private readonly labelRegistry: WorkflowEntityLabelRegistry,
+    private readonly workflowLabels: QualityWorkflowLabels,
   ) {}
 
   // DEV-7 / CAPA-5: register the overdue scanners into the PLT-6 daily-scan framework.
@@ -77,5 +82,9 @@ export class QualityModule implements OnModuleInit {
     this.scannerRegistry.register(this.deviationScanner);
     this.scannerRegistry.register(this.capaScanner);
     this.scannerRegistry.register(this.changeTaskScanner);
+    // PLT-4: approvers see which deviation / CAPA / change request a pending approval is for.
+    this.labelRegistry.register(DEVIATION_ENTITY_TYPE, (tenantId, ids) => this.workflowLabels.deviationLabels(tenantId, ids));
+    this.labelRegistry.register(CAPA_ENTITY_TYPE, (tenantId, ids) => this.workflowLabels.capaLabels(tenantId, ids));
+    this.labelRegistry.register(CHANGE_REQUEST_ENTITY_TYPE, (tenantId, ids) => this.workflowLabels.changeRequestLabels(tenantId, ids));
   }
 }

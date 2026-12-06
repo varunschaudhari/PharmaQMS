@@ -20,6 +20,7 @@ import { fetchCalibrationAgencies } from '../../../lib/calibration-agency-api';
 import { fetchRejectedMaterialLots } from '../../../lib/material-lot-api';
 import { fetchRoomCleaningDue } from '../../../lib/room-api';
 import { fetchMyPendingTasks } from '../../../lib/workflow-api';
+import { workflowRecordLabel } from '../../../lib/workflow-labels';
 import { fetchCapas, fetchDeviations } from '../../../lib/quality-api';
 import { formatDueRelative, formatRelative } from '../../../lib/relative-time';
 import { loadDashboardPreferences, saveDashboardPreferences, type WidgetPreference } from '../../../lib/dashboard-preferences';
@@ -299,7 +300,7 @@ export function QaHomePage() {
           {(pendingTasks ?? []).slice(0, MAX_ROWS).map((task) => (
             <li key={task.id}>
               <Link to={`/workflow/instances/${task.id}`} className="font-medium text-brand-700 hover:underline">
-                {task.entityType} — {task.entityId}
+                {workflowRecordLabel(task)}
               </Link>
               <span className="text-neutral-500"> — {task.currentStep?.name ?? '—'}</span>
             </li>

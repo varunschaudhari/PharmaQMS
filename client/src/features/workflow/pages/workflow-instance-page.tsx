@@ -12,7 +12,8 @@ import { SignatureDialog } from '../../../components/ui/signature-dialog';
 import { useToast } from '../../../components/ui/toast';
 import { WorkflowStepper } from '../../../components/ui/workflow-stepper';
 import { extractErrorMessage } from '../../../lib/api-error';
-import { actOnWorkflowStep, fetchWorkflowInstance } from '../../../lib/workflow-api';
+import { actOnWorkflowStep, fetchMyPendingTasks, fetchWorkflowInstance } from '../../../lib/workflow-api';
+import { workflowEntityTypeLabel } from '../../../lib/workflow-labels';
 
 // DEV-6 / CAPA-3 / CHG-3: approvers open the record they are signing off before they sign.
 const RECORD_ROUTES: Record<string, (entityId: string) => string> = {
@@ -30,6 +31,10 @@ export function WorkflowInstancePage() {
     queryFn: () => fetchWorkflowInstance(id as string),
     enabled: Boolean(id),
   });
+  // PLT-4: record labels come only with the caller's own queue, so the title names the record
+  // when this approval is theirs to act on, and falls back to type and id otherwise.
+  const { data: pendingTasks } = useQuery({ queryKey: ['my-pending-tasks'], queryFn: fetchMyPendingTasks });
+  const entityLabel = pendingTasks?.find((task) => task.id === id)?.entityLabel ?? null;
 
   const [showSignatureDialog, setShowSignatureDialog] = useState(false);
   const [rejectComment, setRejectComment] = useState('');
@@ -69,7 +74,8 @@ export function WorkflowInstancePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${instance.entityType} — ${instance.entityId}`}
+        eyebrow={workflowEntityTypeLabel(instance.entityType)}
+        title={entityLabel ?? instance.entityId}
         actions={
           RECORD_ROUTES[instance.entityType] && (
             <ButtonLink to={RECORD_ROUTES[instance.entityType](instance.entityId)} variant="secondary">

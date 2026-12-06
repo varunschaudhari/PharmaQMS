@@ -22,6 +22,7 @@ import { SigningTokenUsage, SigningTokenUsageSchema } from '../../esign/schemas/
 import { Tenant, TenantSchema } from '../../tenant/schemas/tenant.schema';
 import { WorkflowInstance, WorkflowInstanceSchema } from '../schemas/workflow-instance.schema';
 import { WorkflowTemplate, WorkflowTemplateSchema } from '../schemas/workflow-template.schema';
+import { WorkflowEntityLabelRegistry } from '../workflow-entity-label.registry';
 import { WorkflowService, type WorkflowActor } from '../workflow.service';
 import { ReauthenticationModule } from '../../auth/reauthentication.module';
 
@@ -52,7 +53,7 @@ describe('PLT-4 WorkflowService', () => {
           { name: SigningTokenUsage.name, schema: SigningTokenUsageSchema },
         ]),
       ],
-      providers: [WorkflowService, EsignService],
+      providers: [WorkflowService, EsignService, WorkflowEntityLabelRegistry],
     }).compile();
 
     workflowService = moduleRef.get(WorkflowService);
@@ -308,6 +309,24 @@ describe('PLT-4 WorkflowService', () => {
 
     const qaHeadTasksBefore = await workflowService.myPendingTasks(tenant, qaHead.actor);
     expect(qaHeadTasksBefore.some((task) => task.id === submitted.after.id)).toBe(false);
+  });
+
+  it('PLT-4: my-pending-tasks labels each task with its record, asking the owning module within the caller\'s tenant; records it cannot label get null', async () => {
+    const tenant = tenantId();
+    const { deptHead } = await seedTwoStepTemplate(tenant);
+    const resolverCalls: Array<{ tenantId: string; entityIds: string[] }> = [];
+    moduleRef.get(WorkflowEntityLabelRegistry).register('Document', async (resolverTenantId, entityIds) => {
+      resolverCalls.push({ tenantId: resolverTenantId, entityIds });
+      return new Map(entityIds.filter((id) => id === 'doc-labelled').map((id) => [id, 'SOP-QA-001 v1.0 — Gowning Procedure']));
+    });
+
+    const labelled = await workflowService.submit(tenant, 'Document', 'doc-labelled', author);
+    const unlabelled = await workflowService.submit(tenant, 'Document', 'doc-not-found', author);
+    const tasks = await workflowService.myPendingTasks(tenant, deptHead.actor);
+
+    expect(tasks.find((task) => task.id === labelled.after.id)?.entityLabel).toBe('SOP-QA-001 v1.0 — Gowning Procedure');
+    expect(tasks.find((task) => task.id === unlabelled.after.id)?.entityLabel).toBeNull();
+    expect(resolverCalls).toEqual([{ tenantId: tenant, entityIds: expect.arrayContaining(['doc-labelled', 'doc-not-found']) }]);
   });
 
   it('CHG-3: a template variant key picks the steps (e.g. by risk) while the instance, signatures and audit stay on the record type; a resubmission follows the new variant', async () => {
