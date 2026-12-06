@@ -31,6 +31,7 @@ import {
   cancelCapa,
   completeCapaAction,
   downloadCapaEvidence,
+  downloadCapaRecordPdf,
   extendCapaDueDate,
   fetchCapa,
   fetchDocumentVersionsOf,
@@ -104,6 +105,9 @@ export function CapaDetailPage() {
         description={`Owner ${capa.ownerName} · target ${calendarDate(capa.targetDate)}${capa.isOverdue ? ' (overdue)' : ''}`}
         actions={
           <>
+            <Button type="button" variant="secondary" onClick={() => void downloadCapaRecordPdf(capa.id, capa.capaNumber)}>
+              Download PDF
+            </Button>
             {isDraft && canEdit && (
               <>
                 <Button type="button" variant="primary" onClick={() => void run(() => submitCapaPlan(capa.id))}>

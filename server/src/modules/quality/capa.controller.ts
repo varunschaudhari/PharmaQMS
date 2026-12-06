@@ -93,6 +93,17 @@ export class CapaController {
     return { data: capa };
   }
 
+  // CAPA (SPEC.md §7.6): the printable record with its signature manifest — for whoever may view it.
+  @Get(':id/record.pdf')
+  async recordPdf(@CurrentTenant() tenantId: string, @CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Res() res: Response): Promise<void> {
+    const capa = await this.capaService.get(tenantId, id);
+    assertCanView(user, capa);
+    const file = await this.reportService.capaRecordPdf(tenantId, capa);
+    res.setHeader('Content-Type', file.contentType);
+    res.setHeader('Content-Disposition', contentDisposition('attachment', file.fileName));
+    res.send(file.body);
+  }
+
   @RequirePermission(PermissionModule.CAPA, PermissionAction.EDIT)
   @Patch(':id')
   async updateDraft(

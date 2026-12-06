@@ -447,6 +447,22 @@ describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
     expect((await request(server()).get(cr()).set(auth(ownerToken))).status).toBe(HttpStatus.FORBIDDEN);
   });
 
+  it('CHG-5 / PLT-3: the closed change request prints as a PDF record with its signature manifest, for whoever may view it', async () => {
+    const parse = (res: request.Response, callback: (error: Error | null, body: Buffer) => void) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk));
+      res.on('end', () => callback(null, Buffer.concat(chunks)));
+    };
+    const pdf = await request(server()).get(cr(`/${changeId}/record.pdf`)).set(auth(qaToken)).buffer(true).parse(parse);
+    expect(pdf.status).toBe(HttpStatus.OK);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.headers['content-disposition']).toContain('CC-0001.pdf');
+    expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    // A task owner (no change-control permissions) may print it; another tenant may not see it.
+    expect((await request(server()).get(cr(`/${changeId}/record.pdf`)).set(auth(ownerToken)).buffer(true).parse(parse)).status).toBe(HttpStatus.OK);
+    expect((await request(server()).get(cr(`/${changeId}/record.pdf`)).set(auth(otherTenantToken))).status).toBe(HttpStatus.NOT_FOUND);
+  }, 60000);
+
   it('PLT-8 tenant isolation: another tenant cannot read, list or change these change requests', async () => {
     expect((await request(server()).get(cr(`/${changeId}`)).set(auth(otherTenantToken))).status).toBe(HttpStatus.NOT_FOUND);
     expect((await request(server()).get(cr()).set(auth(otherTenantToken))).body.meta.total).toBe(0);

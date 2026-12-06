@@ -29,6 +29,7 @@ import {
   cancelChangeRequest,
   classifyChangeRisk,
   completeChangeTask,
+  downloadChangeRequestRecordPdf,
   downloadChangeTaskEvidence,
   fetchChangeRequest,
   fetchQualityLookups,
@@ -109,6 +110,9 @@ export function ChangeRequestDetailPage() {
         description={`Raised by ${change.initiatorName} on ${formatDate(change.createdAt)}`}
         actions={
           <>
+            <Button type="button" variant="secondary" onClick={() => void downloadChangeRequestRecordPdf(change.id, change.changeNumber)}>
+              Download PDF
+            </Button>
             {status === ChangeRequestStatus.DRAFT && canDrive && (
               <>
                 <Button type="button" variant="primary" onClick={() => void run(() => submitChangeForAssessment(change.id))}>

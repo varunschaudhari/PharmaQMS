@@ -26,6 +26,7 @@ import {
   addDeviationAddendum,
   cancelDeviation,
   downloadDeviationAttachment,
+  downloadDeviationRecordPdf,
   extendDeviationDueDate,
   fetchCapas,
   fetchDeviation,
@@ -105,6 +106,9 @@ export function DeviationDetailPage() {
         description={`Reported by ${deviation.reportedByName} on ${formatDate(deviation.createdAt)}`}
         actions={
           <>
+            <Button type="button" variant="secondary" onClick={() => void downloadDeviationRecordPdf(deviation.id, deviation.deviationNumber)}>
+              Download PDF
+            </Button>
             {status === DeviationStatus.DRAFT && (canEdit || isReporter) && (
               <>
                 <Button type="button" variant="primary" onClick={() => simpleMutation.mutate(() => logDeviation(deviation.id))}>

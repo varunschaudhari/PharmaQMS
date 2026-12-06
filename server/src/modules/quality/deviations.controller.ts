@@ -99,6 +99,17 @@ export class DeviationsController {
     return { data: deviation };
   }
 
+  // DEV (SPEC.md §7.5): the printable record with its signature manifest — for whoever may view it.
+  @Get(':id/record.pdf')
+  async recordPdf(@CurrentTenant() tenantId: string, @CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Res() res: Response): Promise<void> {
+    const deviation = await this.deviationService.get(tenantId, id);
+    this.assertCanView(user, deviation);
+    const file = await this.reportService.deviationRecordPdf(tenantId, deviation);
+    res.setHeader('Content-Type', file.contentType);
+    res.setHeader('Content-Disposition', contentDisposition('attachment', file.fileName));
+    res.send(file.body);
+  }
+
   @Patch(':id')
   async updateDraft(
     @CurrentTenant() tenantId: string,

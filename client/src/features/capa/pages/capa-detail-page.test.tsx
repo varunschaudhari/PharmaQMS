@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   cancelCapa: vi.fn(),
   completeCapaAction: vi.fn(),
   downloadCapaEvidence: vi.fn(),
+  downloadCapaRecordPdf: vi.fn(),
   extendCapaDueDate: vi.fn(),
   recordCapaEffectiveness: vi.fn(),
   removeCapaAction: vi.fn(),
@@ -252,5 +253,13 @@ describe('CAPA-2 CAPA-3 CAPA-4 CapaDetailPage', () => {
     await user.selectOptions(screen.getByLabelText('Revision'), 'ver-3');
     await user.click(screen.getByRole('button', { name: 'Link revision' }));
     await waitFor(() => expect(api.linkCapaActionRevision).toHaveBeenCalledWith('capa-1', 'act-1', 'ver-3'));
+  });
+
+  it('CAPA-4 / PLT-3: the CAPA can be downloaded as a PDF record with its signature manifest', async () => {
+    const user = userEvent.setup();
+    api.fetchCapa.mockResolvedValue(capa({ status: 'closed_effective' }));
+    renderPage(['capa:view']);
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }));
+    expect(api.downloadCapaRecordPdf).toHaveBeenCalledWith('capa-1', 'CAPA-2026-0001');
   });
 });

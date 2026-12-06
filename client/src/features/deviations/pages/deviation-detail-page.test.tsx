@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   linkDeviationCapa: vi.fn(),
   uploadDeviationAttachment: vi.fn(),
   downloadDeviationAttachment: vi.fn(),
+  downloadDeviationRecordPdf: vi.fn(),
 }));
 vi.mock('../../../lib/quality-api', () => api);
 
@@ -192,5 +193,13 @@ describe('DEV-3 DEV-4 DEV-5 DEV-6 DeviationDetailPage', () => {
     renderPage(['deviations:view']);
     expect(await screen.findByRole('link', { name: 'CAPA-2026-0001' })).toHaveAttribute('href', '/quality/capa/capa-1');
     expect(screen.getByText('required for closure')).toBeInTheDocument();
+  });
+
+  it('DEV-6 / PLT-3: the deviation can be downloaded as a PDF record with its signature manifest', async () => {
+    const user = userEvent.setup();
+    api.fetchDeviation.mockResolvedValue(deviation({ ...triaged, status: 'closed' }));
+    renderPage(['deviations:view']);
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }));
+    expect(api.downloadDeviationRecordPdf).toHaveBeenCalledWith('dev-1', 'DEV-2026-0001');
   });
 });

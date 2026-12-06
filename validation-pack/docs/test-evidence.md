@@ -43,12 +43,13 @@ node scripts/generate-traceability.js
 ## 4. Status of the Phase 2 branch (2026-12-06)
 
 Branch `feature/trn-7-8-eqp-12` (Phase 2: deviations, CAPA, change control) has **not yet run in CI**,
-because it has not been pushed. Local runs on commit `6e476fc` (Node.js 24):
+because it has not been pushed. Local runs on the branch head, including the record-PDF change
+(Node.js 24):
 
 | Check | Result |
 |---|---|
-| Server tests | 105 suites, 666 tests, all passing |
-| Client tests | 62 files, 198 tests, all passing |
+| Server tests | 106 suites, 672 tests, all passing |
+| Client tests | 62 files, 201 tests, all passing |
 | Lint | 0 errors |
 | Traceability | 47 of 47 P0 requirements covered; every built Phase 2 P1 requirement covered |
 

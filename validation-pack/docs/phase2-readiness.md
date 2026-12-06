@@ -14,11 +14,12 @@ definitions and due-date defaults are to be confirmed against the design partner
 
 | Suite | Result |
 |---|---|
-| Server (Jest + Supertest, in-memory MongoDB) | 105 suites, 666 tests, all passing |
-| Client (Vitest + React Testing Library) | 62 files, 198 tests, all passing |
+| Server (Jest + Supertest, in-memory MongoDB) | 106 suites, 672 tests, all passing |
+| Client (Vitest + React Testing Library) | 62 files, 201 tests, all passing |
 | Lint (server, client, shared) | 0 errors; the remaining warnings pre-date Phase 2 |
 
-These are local runs (Node.js 24, `npm run test`, `npm run lint`) on the commits above. **CI has
+These are local runs (Node.js 24, `npm run test`, `npm run lint`) on the commits above plus the
+record-PDF change of 2026-12-06. **CI has
 not yet run on this branch** because it has not been pushed; the formal evidence for this release is
 the CI artifact described in *test-evidence.md*, to be archived once CI passes.
 
@@ -106,7 +107,11 @@ corrections are appended as addenda.
 | CHG-3 change approval (PLT-4 workflow, template chosen by risk) | Per workflow step |
 | CHG-5 closure verification | Verified by |
 
-- Each record's detail page shows the signature manifest and the History tab.
+- Each record's detail page shows the signature manifest and the History tab, and each record
+  downloads as a PDF (`/quality/deviations/{id}/record.pdf`, `/quality/capas/{id}/record.pdf`,
+  `/quality/change-requests/{id}/record.pdf`) that prints the full record and ends with its
+  signature manifest (SPEC.md §5.2, §7.5–7.7). Only people who may view the record can download it;
+  e2e tests render real PDFs and check this, including another tenant getting 404.
 
 ## 7. Cross-module integration
 
@@ -135,9 +140,8 @@ Not release blockers for an internal build, but they should be closed or accepte
 
 1. **Design-partner confirmation** of the provisional Phase 2 requirements and the build decisions
    recorded in SPEC.md §7.5–7.7.
-2. **No per-record PDF for deviations, CAPAs or change requests.** SPEC.md §7.5–7.7 says the modules
-   use "e-signatures with a signature manifest on PDFs". Today the manifest is on screen and the
-   register exports are lists. A per-record PDF with its manifest is still to be built.
+2. ~~No per-record PDF for deviations, CAPAs or change requests.~~ **Resolved 2026-12-06:** each
+   record now downloads as a PDF ending with its signature manifest (§6).
 3. **CI evidence**: push the branch, let CI pass, and archive the artifact (*test-evidence.md* §2).
 4. **Authorization branches without a dedicated test** (the code check exists and was reviewed):
    editing, logging or cancelling a deviation draft by someone who is neither reporter nor editor;
@@ -159,5 +163,5 @@ Not release blockers for an internal build, but they should be closed or accepte
 
 Phase 2 is functionally complete against SPEC.md §7.5–7.7 with full requirement traceability, and the
 Iron Rules hold in the reviewed code and tests. Before go-live: confirm the provisional requirements
-with the design partner (§8.1), decide on the per-record PDF (§8.2), obtain CI evidence (§8.3) and
-complete the operator steps (§8.8).
+with the design partner (§8.1), obtain CI evidence (§8.3) and complete the operator steps (§8.8).
+The per-record PDF gap (§8.2) is resolved.

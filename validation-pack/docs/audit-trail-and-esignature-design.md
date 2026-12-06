@@ -112,9 +112,7 @@ characters of the record hash, appear:
 | Controlled copies (DOC-4) | A manifest page appended to every stamped PDF copy, carrying the same header, watermark and version-check QR; on the cover sheet for Word-sourced documents |
 | Employee training record (TRN-4) | Against each completed training |
 | Equipment history report (EQP-10) | A manifest section covering calibration verification, out-of-tolerance disposition, PM completion and maintenance verification |
-
-Deviations, CAPAs and change requests do not yet have a per-record PDF; their manifest is on screen
-only. See *phase2-readiness.md* §8.
+| Deviation, CAPA and change request records (Phase 2) | A manifest section closing each record PDF (`GET …/record.pdf`), which prints the full record as it stands; available to anyone who may view the record |
 
 **Dismissing a signature dialog.** A signature dialog cannot be closed (Escape, click outside, or
 Cancel) while the signature request is in flight, so a signature can never complete after the user

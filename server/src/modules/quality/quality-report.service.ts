@@ -1,15 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { ExportCapasQuery, ExportChangeRequestsQuery, ExportDeviationsQuery } from '@pharmaqms/shared';
+import type { CapaData, ChangeRequestData, DeviationData, ExportCapasQuery, ExportChangeRequestsQuery, ExportDeviationsQuery } from '@pharmaqms/shared';
 import { Model } from 'mongoose';
 import { REPORT_LETTERHEAD_PDF_OPTIONS } from '../../common/pdf/pdf-letterhead';
 import { PdfRenderService } from '../../common/pdf/pdf-render.service';
+import { EsignService } from '../../platform/esign/esign.service';
 import { Department, DepartmentDocument } from '../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantDocument } from '../../platform/tenant/schemas/tenant.schema';
 import { resolveTenantTimezone } from '../../platform/tenant/tenant-settings.util';
 import { CapaService } from './capa.service';
 import { ChangeRequestService } from './change-request.service';
 import { DeviationService } from './deviation.service';
+import { CAPA_ENTITY_TYPE, CHANGE_REQUEST_ENTITY_TYPE, DEVIATION_ENTITY_TYPE } from './quality-entity-types';
+import { capaRecordHtml, changeRequestRecordHtml, deviationRecordHtml } from './quality-record-pdf.util';
 import {
   capaRegisterCsv,
   capaRegisterHtml,
@@ -36,7 +39,54 @@ export class QualityReportService {
     private readonly pdfRenderService: PdfRenderService,
     @InjectModel(Department.name) private readonly departmentModel: Model<DepartmentDocument>,
     @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
+    // PLT-3 / SPEC.md §5.2: each record PDF carries the record's signature manifest.
+    private readonly esignService: EsignService,
   ) {}
+
+  // DEV / CAPA / CHG (SPEC.md §7.5–7.7): one printable record with its signature manifest. The
+  // caller has already loaded the record and checked the reader may see it.
+  async deviationRecordPdf(tenantId: string, deviation: DeviationData): Promise<QualityExportFile> {
+    const [tenant, signatures, department] = await Promise.all([
+      this.tenantModel.findById(tenantId),
+      this.esignService.findForEntity(tenantId, DEVIATION_ENTITY_TYPE, deviation.id),
+      deviation.departmentId ? this.departmentModel.findOne({ _id: deviation.departmentId, tenantId }) : Promise.resolve(null),
+    ]);
+    const html = deviationRecordHtml(deviation, signatures, department?.name ?? null, resolveTenantTimezone(tenant));
+    return this.recordPdf(html, deviation.deviationNumber);
+  }
+
+  async capaRecordPdf(tenantId: string, capa: CapaData): Promise<QualityExportFile> {
+    const capaNumber = async (id: string | null): Promise<string | null> => {
+      if (!id) return null;
+      try {
+        return (await this.capaService.findOrThrow(tenantId, id)).capaNumber;
+      } catch {
+        return null;
+      }
+    };
+    const [tenant, signatures, department, predecessor, followUp] = await Promise.all([
+      this.tenantModel.findById(tenantId),
+      this.esignService.findForEntity(tenantId, CAPA_ENTITY_TYPE, capa.id),
+      capa.departmentId ? this.departmentModel.findOne({ _id: capa.departmentId, tenantId }) : Promise.resolve(null),
+      capaNumber(capa.predecessorCapaId),
+      capaNumber(capa.followUpCapaId),
+    ]);
+    const html = capaRecordHtml(capa, signatures, department?.name ?? null, { predecessor, followUp }, resolveTenantTimezone(tenant));
+    return this.recordPdf(html, capa.capaNumber);
+  }
+
+  async changeRequestRecordPdf(tenantId: string, change: ChangeRequestData): Promise<QualityExportFile> {
+    const [tenant, signatures] = await Promise.all([
+      this.tenantModel.findById(tenantId),
+      this.esignService.findForEntity(tenantId, CHANGE_REQUEST_ENTITY_TYPE, change.id),
+    ]);
+    return this.recordPdf(changeRequestRecordHtml(change, signatures, resolveTenantTimezone(tenant)), change.changeNumber);
+  }
+
+  private async recordPdf(html: string, recordNumber: string): Promise<QualityExportFile> {
+    const pdf = await this.pdfRenderService.render(html, { preferCSSPageSize: true, ...REPORT_LETTERHEAD_PDF_OPTIONS });
+    return { body: pdf, contentType: 'application/pdf', fileName: `${recordNumber}.pdf` };
+  }
 
   async exportDeviations(tenantId: string, query: ExportDeviationsQuery): Promise<QualityExportFile> {
     const { format, ...filters } = query;

@@ -591,6 +591,32 @@ describe('DEV CAPA Quality module HTTP surface', () => {
     expect((await report(qaHeadToken, { documentVersionId: new mongoose.Types.ObjectId().toString() })).status).toBe(HttpStatus.BAD_REQUEST);
   });
 
+  it('DEV-6 / CAPA-4 / PLT-3: closed deviations and CAPAs print as a PDF record with their signature manifest, for whoever may view them', async () => {
+    const binary = (response: request.Response) => response.body as Buffer;
+    const parse = (res: request.Response, callback: (error: Error | null, body: Buffer) => void) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk));
+      res.on('end', () => callback(null, Buffer.concat(chunks)));
+    };
+
+    const deviationPdf = await request(server()).get(`/api/v1/quality/deviations/${deviationId}/record.pdf`).set(auth(qaHeadToken)).buffer(true).parse(parse);
+    expect(deviationPdf.status).toBe(HttpStatus.OK);
+    expect(deviationPdf.headers['content-type']).toBe('application/pdf');
+    expect(deviationPdf.headers['content-disposition']).toContain('DEV-0001.pdf');
+    expect(binary(deviationPdf).subarray(0, 5).toString()).toBe('%PDF-');
+
+    // The reporter (no deviation permissions) may print their own report; an unrelated user may not.
+    expect((await request(server()).get(`/api/v1/quality/deviations/${deviationId}/record.pdf`).set(auth(operatorToken)).buffer(true).parse(parse)).status).toBe(HttpStatus.OK);
+    expect((await request(server()).get(`/api/v1/quality/deviations/${deviationId}/record.pdf`).set(auth(ownerToken))).status).toBe(HttpStatus.FORBIDDEN);
+    expect((await request(server()).get(`/api/v1/quality/deviations/${deviationId}/record.pdf`).set(auth(otherTenantToken))).status).toBe(HttpStatus.NOT_FOUND);
+
+    // The CAPA owner may print the CAPA; someone with no CAPA role in it may not.
+    const capaPdf = await request(server()).get(`/api/v1/quality/capas/${capaId}/record.pdf`).set(auth(ownerToken)).buffer(true).parse(parse);
+    expect(capaPdf.status).toBe(HttpStatus.OK);
+    expect(binary(capaPdf).subarray(0, 5).toString()).toBe('%PDF-');
+    expect((await request(server()).get(`/api/v1/quality/capas/${capaId}/record.pdf`).set(auth(operatorToken))).status).toBe(HttpStatus.FORBIDDEN);
+  }, 60000);
+
   it('DEV-1 / DEV-3: lookups give every reporter the departments, but the user directory only to people who assign work', async () => {
     const operator = await request(server()).get('/api/v1/quality/lookups').set(auth(operatorToken));
     expect(operator.status).toBe(HttpStatus.OK);

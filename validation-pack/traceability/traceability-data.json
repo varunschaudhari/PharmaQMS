@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T08:37:59.911Z",
+  "generatedAt": "2026-12-06T08:50:22.758Z",
   "requirements": [
     {
       "id": "CAPA-1",
@@ -18,8 +18,13 @@
       "id": "CAPA-2",
       "priority": "P0",
       "description": "Action plan: one or more actions, each corrective or preventive, with description, owner and due date. Completing an action needs a completion note plus evidence (file upload), and is e-signed by the owner.",
-      "testCount": 6,
+      "testCount": 7,
       "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
+          "kind": "it",
+          "name": "CAPA-2 / CAPA-4 / CAPA-6 / CAPA-7: the CAPA record prints actions with their progress and the effectiveness verdict"
+        },
         {
           "file": "server/src/modules/quality/tests/quality-support.spec.ts",
           "kind": "it",
@@ -99,8 +104,13 @@
       "id": "CAPA-4",
       "priority": "P0",
       "description": "Effectiveness check: criteria and a scheduled date set before plan approval. When due, QA records \"effective\" or \"not effective\" with justification (e-signed). Not effective raises a new linked CAPA.",
-      "testCount": 8,
+      "testCount": 11,
       "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
+          "kind": "it",
+          "name": "CAPA-2 / CAPA-4 / CAPA-6 / CAPA-7: the CAPA record prints actions with their progress and the effectiveness verdict"
+        },
         {
           "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
           "kind": "describe",
@@ -127,6 +137,11 @@
           "name": "CAPA-4: QA records \"not effective\" (e-signed) — the CAPA closes as such and a linked follow-up CAPA is raised"
         },
         {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-6 / CAPA-4 / PLT-3: closed deviations and CAPAs print as a PDF record with their signature manifest, for whoever may view them"
+        },
+        {
           "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
           "kind": "describe",
           "name": "CAPA-2 CAPA-3 CAPA-4 CapaDetailPage"
@@ -140,6 +155,11 @@
           "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
           "kind": "it",
           "name": "CAPA-4 / PLT-1: without capa:approve there is no effectiveness action"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-4 / PLT-3: the CAPA can be downloaded as a PDF record with its signature manifest"
         }
       ]
     },
@@ -243,7 +263,7 @@
       "id": "CHG-2",
       "priority": "P0",
       "description": "Impact assessment: each impacted function (tenant-configurable list) records impact yes/no with notes. Risk classification minor / major with rationale. Assessments are e-signed (\"Reviewed by\").",
-      "testCount": 7,
+      "testCount": 8,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
@@ -254,6 +274,11 @@
           "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
           "kind": "it",
           "name": "CHG-2 / Iron Rule 4: only the assigned assessor signs a function (\"Reviewed by\")"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
+          "kind": "it",
+          "name": "CHG-2 / CHG-5 / CHG-8: the change record prints assessments, tasks, requalification and revisions with training"
         },
         {
           "file": "client/src/features/admin/pages/settings-page.test.tsx",
@@ -387,7 +412,7 @@
       "id": "CHG-5",
       "priority": "P0",
       "description": "Closure verification: QA verifies implementation is complete and every linked document revision is Effective, then closes with an e-signature (\"Verified by\").",
-      "testCount": 9,
+      "testCount": 12,
       "tests": [
         {
           "file": "server/src/modules/documents/tests/documents.service.spec.ts",
@@ -405,6 +430,11 @@
           "name": "CHG-5 / CHG-7 / CHG-8: once the SOP is Effective and the dryer requalified, QA closes the change with an e-signature"
         },
         {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-5 / PLT-3: the closed change request prints as a PDF record with its signature manifest, for whoever may view it"
+        },
+        {
           "file": "server/src/modules/quality/tests/change-control.spec.ts",
           "kind": "describe",
           "name": "CHG-1 CHG-3 CHG-5 change request status transition map"
@@ -420,6 +450,11 @@
           "name": "CHG-5 / Iron Rule 3: closed and cancelled requests are terminal; an approved request cannot be cancelled"
         },
         {
+          "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
+          "kind": "it",
+          "name": "CHG-2 / CHG-5 / CHG-8: the change record prints assessments, tasks, requalification and revisions with training"
+        },
+        {
           "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
           "kind": "describe",
           "name": "CHG-1 CHG-2 CHG-3 CHG-4 CHG-5 ChangeRequestDetailPage"
@@ -433,6 +468,11 @@
           "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
           "kind": "it",
           "name": "CHG-5 / PLT-1: without change_control:approve there is no closure action"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-5 / PLT-3: the change request can be downloaded as a PDF record with its signature manifest"
         }
       ]
     },
@@ -589,8 +629,13 @@
       "id": "DEV-3",
       "priority": "P0",
       "description": "QA triage: classification (critical / major / minor), immediate-action / containment note, initial impact assessment, assigned investigator, due date (tenant default per class). Triage is e-signed (\"Reviewed by\").",
-      "testCount": 17,
+      "testCount": 18,
       "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
+          "kind": "it",
+          "name": "DEV-3: an untriaged deviation says so, and an unsigned record says no signatures yet"
+        },
         {
           "file": "server/src/modules/quality/tests/quality-support.spec.ts",
           "kind": "describe",
@@ -743,8 +788,13 @@
       "id": "DEV-6",
       "priority": "P0",
       "description": "Closure: QA closure e-signature through a PLT-4 workflow (configurable steps). Closed deviations are read-only; corrections need a new linked deviation or an addendum entry.",
-      "testCount": 7,
+      "testCount": 10,
       "tests": [
+        {
+          "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
+          "kind": "it",
+          "name": "DEV-6 / PLT-3: the deviation record prints every section, escapes text and ends with the signature manifest"
+        },
         {
           "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
           "kind": "describe",
@@ -766,6 +816,11 @@
           "name": "DEV-5 / DEV-6: once the follow-up is cancelled the deviation goes through the QA closure workflow and becomes read-only"
         },
         {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-6 / CAPA-4 / PLT-3: closed deviations and CAPAs print as a PDF record with their signature manifest, for whoever may view them"
+        },
+        {
           "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
           "kind": "describe",
           "name": "DEV-3 DEV-4 DEV-5 DEV-6 DeviationDetailPage"
@@ -779,6 +834,11 @@
           "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
           "kind": "it",
           "name": "DEV-6: a closed deviation is read-only — no investigation form, corrections go in as addenda"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-6 / PLT-3: the deviation can be downloaded as a PDF record with its signature manifest"
         }
       ]
     },
@@ -2798,7 +2858,7 @@
       "id": "PLT-3",
       "priority": "P0",
       "description": "Re-auth challenge, signature manifest, record-hash binding",
-      "testCount": 76,
+      "testCount": 82,
       "tests": [
         {
           "file": "server/src/common/database/append-only.plugin.spec.ts",
@@ -2894,6 +2954,21 @@
           "file": "server/src/modules/equipment/tests/equipment-history-report-html.spec.ts",
           "kind": "it",
           "name": "EQP-10 / PLT-3 (SPEC §5.2): the report ends with the e-signature manifest for this equipment"
+        },
+        {
+          "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
+          "kind": "it",
+          "name": "CHG-5 / PLT-3: the closed change request prints as a PDF record with its signature manifest, for whoever may view it"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
+          "kind": "it",
+          "name": "DEV-6 / PLT-3: the deviation record prints every section, escapes text and ends with the signature manifest"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
+          "kind": "it",
+          "name": "DEV-6 / CAPA-4 / PLT-3: closed deviations and CAPAs print as a PDF record with their signature manifest, for whoever may view them"
         },
         {
           "file": "server/src/modules/training/tests/employee-record-html.spec.ts",
@@ -3164,6 +3239,21 @@
           "file": "client/src/features/auth/pages/signing-pin-page.test.tsx",
           "kind": "it",
           "name": "PLT-3: a valid PIN is saved together with the current password"
+        },
+        {
+          "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CAPA-4 / PLT-3: the CAPA can be downloaded as a PDF record with its signature manifest"
+        },
+        {
+          "file": "client/src/features/change-control/pages/change-request-detail-page.test.tsx",
+          "kind": "it",
+          "name": "CHG-5 / PLT-3: the change request can be downloaded as a PDF record with its signature manifest"
+        },
+        {
+          "file": "client/src/features/deviations/pages/deviation-detail-page.test.tsx",
+          "kind": "it",
+          "name": "DEV-6 / PLT-3: the deviation can be downloaded as a PDF record with its signature manifest"
         },
         {
           "file": "client/src/features/test-records/pages/test-record-detail-page.test.tsx",
@@ -4571,7 +4661,7 @@
       "id": "CAPA-6",
       "priority": "P1",
       "description": "Training linkage: a \"retraining\" action creates TRN assignments for the chosen document version and users or roles, and completes when they're all trained.",
-      "testCount": 5,
+      "testCount": 6,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
@@ -4589,6 +4679,11 @@
           "name": "CAPA-6: on plan approval Training assigns the version to the chosen users and role holders; the owner can sign only once everyone has trained"
         },
         {
+          "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
+          "kind": "it",
+          "name": "CAPA-2 / CAPA-4 / CAPA-6 / CAPA-7: the CAPA record prints actions with their progress and the effectiveness verdict"
+        },
+        {
           "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
           "kind": "it",
           "name": "CAPA-6: a CAPA editor adds a retraining action for a current document version, chosen people and roles"
@@ -4604,7 +4699,7 @@
       "id": "CAPA-7",
       "priority": "P1",
       "description": "Document linkage: a \"document revision\" action links to a DOC revision, via CHG when change control applies (CHG-6).",
-      "testCount": 3,
+      "testCount": 4,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
@@ -4615,6 +4710,11 @@
           "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
           "kind": "it",
           "name": "CAPA-7: the owner links a revision of the action\\'s document; completion waits until the revision is Effective"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
+          "kind": "it",
+          "name": "CAPA-2 / CAPA-4 / CAPA-6 / CAPA-7: the CAPA record prints actions with their progress and the effectiveness verdict"
         },
         {
           "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
@@ -4663,7 +4763,7 @@
       "id": "CHG-8",
       "priority": "P1",
       "description": "Equipment and system changes: linking equipment flags it \"change in progress\"; closure can require a requalification record (EQP-8).",
-      "testCount": 9,
+      "testCount": 10,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
@@ -4679,6 +4779,11 @@
           "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
           "kind": "it",
           "name": "CHG-8: the equipment shows \"change in progress\" only while a change is open"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
+          "kind": "it",
+          "name": "CHG-2 / CHG-5 / CHG-8: the change record prints assessments, tasks, requalification and revisions with training"
         },
         {
           "file": "client/src/features/change-control/components/change-linkage.test.tsx",

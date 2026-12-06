@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   classifyChangeRisk: vi.fn(),
   completeChangeTask: vi.fn(),
   downloadChangeTaskEvidence: vi.fn(),
+  downloadChangeRequestRecordPdf: vi.fn(),
   recordChangeImpact: vi.fn(),
   removeChangeLink: vi.fn(),
   removeChangeTask: vi.fn(),
@@ -200,5 +201,13 @@ describe('CHG-1 CHG-2 CHG-3 CHG-4 CHG-5 ChangeRequestDetailPage', () => {
     renderPage(['change_control:view', 'change_control:edit']);
     await screen.findByText('Replace dryer housing');
     expect(screen.queryByRole('button', { name: 'Verify and close' })).not.toBeInTheDocument();
+  });
+
+  it('CHG-5 / PLT-3: the change request can be downloaded as a PDF record with its signature manifest', async () => {
+    const user = userEvent.setup();
+    api.fetchChangeRequest.mockResolvedValue(change({ status: 'closed' }));
+    renderPage(['change_control:view']);
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }));
+    expect(api.downloadChangeRequestRecordPdf).toHaveBeenCalledWith('cr-1', 'CC-2026-0001');
   });
 });

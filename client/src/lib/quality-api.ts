@@ -347,3 +347,16 @@ export async function verifyChangeClosure(id: string, signingToken: string, comm
 export async function returnChangeToImplementation(id: string, reason: string): Promise<ChangeRequestData> {
   return (await apiClient.post(cr(`/${id}/return-to-implementation`), { reason })).data.data;
 }
+
+// DEV / CAPA / CHG (SPEC.md §7.5–7.7): the printable record with its signature manifest.
+export async function downloadDeviationRecordPdf(id: string, deviationNumber: string): Promise<void> {
+  await download(`/quality/deviations/${id}/record.pdf`, {}, `${deviationNumber}.pdf`);
+}
+
+export async function downloadCapaRecordPdf(id: string, capaNumber: string): Promise<void> {
+  await download(`/quality/capas/${id}/record.pdf`, {}, `${capaNumber}.pdf`);
+}
+
+export async function downloadChangeRequestRecordPdf(id: string, changeNumber: string): Promise<void> {
+  await download(`/quality/change-requests/${id}/record.pdf`, {}, `${changeNumber}.pdf`);
+}
