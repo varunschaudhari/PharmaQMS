@@ -26,7 +26,7 @@ describe('PLT-7 PWA manifest (SPEC §6 add-to-homescreen)', () => {
   });
 
   it('PLT-7: the manifest has what home-screen installation needs (name, start URL, standalone, 192 + 512 icons, maskable)', () => {
-    expect(manifest.name).toBe('PharmaQMS');
+    expect(manifest.name).toBe('PharmaEQMS');
     expect(manifest.start_url).toBe('/');
     expect(manifest.display).toBe('standalone');
     const sizes = manifest.icons.map((icon) => icon.sizes);

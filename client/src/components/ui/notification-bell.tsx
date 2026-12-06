@@ -51,8 +51,8 @@ export function NotificationBell({ compact = false }: NotificationBellProps) {
         title="Notifications"
         className={
           compact
-            ? 'relative flex w-full items-center justify-center rounded py-2 text-neutral-600 hover:bg-neutral-100'
-            : 'relative flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100'
+            ? 'relative flex w-full items-center justify-center rounded-md py-2.5 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900'
+            : 'relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-[13px] text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900'
         }
       >
         <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -71,7 +71,8 @@ export function NotificationBell({ compact = false }: NotificationBellProps) {
       </button>
 
       {open && (
-        <div className="absolute bottom-full left-0 z-20 mb-2 w-80 rounded border border-neutral-200 bg-surface shadow-lg">
+        // theme-page: the list opens over the page, so it uses the page theme, not the navy sidebar's.
+        <div className="theme-page absolute bottom-full left-0 z-20 mb-2 w-80 rounded-lg border border-neutral-200 bg-surface text-neutral-900 shadow-overlay">
           <div className="flex items-center justify-between border-b border-neutral-100 px-3 py-2">
             <span className="text-sm font-semibold text-neutral-900">Notifications</span>
             <button

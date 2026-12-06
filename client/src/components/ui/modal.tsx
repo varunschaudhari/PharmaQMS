@@ -37,10 +37,10 @@ export function Modal({ title, description, onClose, children, widthClassName = 
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 flex items-center justify-center bg-black/40"
+      className="fixed inset-0 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-[2px]"
       onMouseDown={handleOverlayMouseDown}
     >
-      <div className={`w-full ${widthClassName} space-y-4 rounded-lg bg-surface p-6 shadow-lg`}>
+      <div className={`w-full ${widthClassName} space-y-4 rounded-xl border border-neutral-200 bg-surface p-6 shadow-overlay`}>
         <div>
           <h2 id={titleId} className="text-base font-semibold text-neutral-900">
             {title}

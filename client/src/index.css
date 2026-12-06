@@ -28,8 +28,8 @@
  * to change with the page theme, only the page background around it does.
  */
 :root {
-  --color-neutral-50: 248 250 252;
-  --color-neutral-100: 241 245 249;
+  --color-neutral-50: 246 248 251;
+  --color-neutral-100: 239 243 247;
   --color-neutral-200: 226 232 240;
   --color-neutral-300: 203 213 225;
   --color-neutral-400: 148 163 184;
@@ -42,11 +42,22 @@
 
   --color-surface: 255 255 255;
 
-  --color-brand-50: 243 247 252;
-  --color-brand-500: 70 114 164;
-  --color-brand-600: 50 89 133;
-  --color-brand-700: 37 69 106;
-  --color-brand-900: 18 37 58;
+  /* Logo colours (components/ui/logo.tsx): ring and "Pharma" in ink, the Q's bonds and tail in a
+     teal gradient, "EQMS" in the accent. */
+  --color-ink: 11 31 58;
+  --color-logo-from: 45 212 191;
+  --color-logo-to: 14 124 123;
+  --color-logo-accent: 14 124 123;
+
+  /* PharmaEQMS teal. 600 = #0E7C7B carries white text (contrast 5.0:1); 700 = #0B6463 is the
+     link/text shade on white (6.9:1). */
+  --color-brand-50: 236 247 246;
+  --color-brand-100: 209 239 236;
+  --color-brand-500: 20 184 166;
+  --color-brand-600: 14 124 123;
+  --color-brand-700: 11 100 99;
+  --color-brand-800: 11 104 103;
+  --color-brand-900: 7 64 63;
 
   --color-danger-50: 254 242 242;
   --color-danger-100: 254 226 226;
@@ -80,10 +91,10 @@
 }
 
 .dark {
-  --color-neutral-50: 15 23 42;
-  --color-neutral-100: 30 41 59;
-  --color-neutral-200: 51 65 85;
-  --color-neutral-300: 71 85 105;
+  --color-neutral-50: 10 21 38;
+  --color-neutral-100: 25 42 66;
+  --color-neutral-200: 38 57 84;
+  --color-neutral-300: 61 81 109;
   --color-neutral-400: 100 116 139;
   --color-neutral-500: 148 163 184;
   --color-neutral-600: 203 213 225;
@@ -92,13 +103,20 @@
   --color-neutral-900: 248 250 252;
   --color-neutral-950: 2 6 23;
 
-  --color-surface: 30 41 59;
+  --color-surface: 17 33 56;
 
-  --color-brand-50: 27 52 80;
-  --color-brand-500: 110 150 196;
-  --color-brand-600: 70 114 164;
-  --color-brand-700: 159 187 219;
-  --color-brand-900: 18 37 58;
+  --color-ink: 241 245 249;
+  --color-logo-from: 94 234 212;
+  --color-logo-to: 20 184 166;
+  --color-logo-accent: 45 212 191;
+
+  --color-brand-50: 14 52 60;
+  --color-brand-100: 17 70 76;
+  --color-brand-500: 45 212 191;
+  --color-brand-600: 14 124 123;
+  --color-brand-700: 94 234 212;
+  --color-brand-800: 11 104 103;
+  --color-brand-900: 7 64 63;
 
   --color-danger-50: 69 10 10;
   --color-danger-100: 127 29 29;
@@ -131,6 +149,86 @@
   --color-info-700: 186 230 253;
 }
 
+/*
+ * The navy sidebar (desktop shell) is a dark island in both themes. Instead of a second set of
+ * class names for everything that sits in it (search trigger, notification bell, theme toggle),
+ * it re-points the neutral and brand variables at a navy ramp, so those components' existing
+ * `text-neutral-600` / `hover:bg-neutral-100` classes resolve to light-on-navy automatically.
+ *
+ * `.theme-page` puts the page theme back for popovers that open from inside the sidebar
+ * (notification list, search palette). It is declared on the element itself, so it beats the
+ * values the sidebar passes down by inheritance; `.dark .theme-page` wins over `.theme-page` by
+ * specificity, so the popover follows the page's light/dark choice.
+ */
+.theme-sidebar {
+  --color-sidebar: 11 31 58;
+  --color-neutral-50: 17 40 71;
+  --color-neutral-100: 22 47 82;
+  --color-neutral-200: 33 60 97;
+  --color-neutral-300: 50 79 118;
+  --color-neutral-400: 116 140 173;
+  --color-neutral-500: 150 170 197;
+  --color-neutral-600: 196 209 226;
+  --color-neutral-700: 219 228 239;
+  --color-neutral-800: 236 241 247;
+  --color-neutral-900: 255 255 255;
+  --color-surface: 11 31 58;
+  --color-brand-50: 14 60 76;
+  --color-brand-500: 45 212 191;
+  --color-brand-700: 94 234 212;
+  --color-ink: 255 255 255;
+  --color-logo-from: 94 234 212;
+  --color-logo-to: 20 184 166;
+  --color-logo-accent: 45 212 191;
+}
+
+.dark .theme-sidebar {
+  --color-sidebar: 6 15 30;
+  --color-surface: 6 15 30;
+}
+
+.theme-page {
+  --color-neutral-50: 246 248 251;
+  --color-neutral-100: 239 243 247;
+  --color-neutral-200: 226 232 240;
+  --color-neutral-300: 203 213 225;
+  --color-neutral-400: 148 163 184;
+  --color-neutral-500: 100 116 139;
+  --color-neutral-600: 71 85 105;
+  --color-neutral-700: 51 65 85;
+  --color-neutral-800: 30 41 59;
+  --color-neutral-900: 15 23 42;
+  --color-surface: 255 255 255;
+  --color-brand-50: 236 247 246;
+  --color-brand-500: 20 184 166;
+  --color-brand-700: 11 100 99;
+  --color-ink: 11 31 58;
+  --color-logo-from: 45 212 191;
+  --color-logo-to: 14 124 123;
+  --color-logo-accent: 14 124 123;
+}
+
+.dark .theme-page {
+  --color-neutral-50: 10 21 38;
+  --color-neutral-100: 25 42 66;
+  --color-neutral-200: 38 57 84;
+  --color-neutral-300: 61 81 109;
+  --color-neutral-400: 100 116 139;
+  --color-neutral-500: 148 163 184;
+  --color-neutral-600: 203 213 225;
+  --color-neutral-700: 226 232 240;
+  --color-neutral-800: 241 245 249;
+  --color-neutral-900: 248 250 252;
+  --color-surface: 17 33 56;
+  --color-brand-50: 14 52 60;
+  --color-brand-500: 45 212 191;
+  --color-brand-700: 94 234 212;
+  --color-ink: 241 245 249;
+  --color-logo-from: 94 234 212;
+  --color-logo-to: 20 184 166;
+  --color-logo-accent: 45 212 191;
+}
+
 @layer base {
   a:focus-visible,
   button:focus-visible,
@@ -149,7 +247,7 @@
    * into every individual component that was relying on it.
    */
   body {
-    @apply bg-neutral-50 text-neutral-900;
+    @apply bg-neutral-50 text-neutral-900 antialiased;
   }
 
   input,

@@ -1,8 +1,10 @@
+import { History, PenLine, QrCode, type LucideIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/form-controls';
 import { FormField } from '../../../components/ui/form-field';
+import { BRAND_NAME, Logo } from '../../../components/ui/logo';
 import { useAuth } from '../context/auth-context';
 
 export function LoginPage() {
@@ -41,36 +43,126 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-50">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-lg border border-neutral-200 bg-surface p-8 shadow-sm">
-        <h1 className="text-lg font-semibold text-neutral-900">PharmaQMS</h1>
+    <div className="flex min-h-screen bg-surface">
+      {/* Brand panel: navy in both themes (theme-sidebar re-points the colour variables). */}
+      <aside className="theme-sidebar relative hidden w-[44%] max-w-[640px] flex-col justify-between overflow-hidden bg-sidebar px-12 py-10 lg:flex">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div className="absolute -right-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-brand-500/20 blur-3xl" />
+          <div className="absolute -bottom-40 -left-24 h-[26rem] w-[26rem] rounded-full bg-navy-700/60 blur-3xl" />
+          <HexagonPattern />
+        </div>
 
-        {/* PLT-1: explain why the session ended (idle timeout, or locked after failed unlocks). */}
-        {signOutReason && (
-          <p role="status" className="rounded border border-warning-300 bg-warning-100 p-2 text-sm text-neutral-700">
-            {signOutReason}
+        <Logo size="lg" className="relative" />
+
+        <div className="relative max-w-md">
+          <h2 className="text-[2rem] font-semibold leading-tight tracking-[-0.02em] text-white">
+            Quality management for regulated manufacturing
+          </h2>
+          <p className="mt-4 text-[15px] leading-relaxed text-neutral-600">
+            Documents, training, equipment, deviations, CAPA and change control in one place. Every change is recorded and
+            every approval is signed.
           </p>
-        )}
+          <ul className="mt-10 space-y-5">
+            {FEATURES.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="flex gap-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-brand-500">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold text-white">{title}</span>
+                  <span className="mt-0.5 block text-sm text-neutral-500">{body}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
 
-        <FormField label="Email" htmlFor="email">
-          <Input id="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
-        </FormField>
+        <p className="relative text-xs text-neutral-400">{BRAND_NAME} · Electronic quality management</p>
+      </aside>
 
-        <FormField label="Password" htmlFor="password">
-          <Input id="password" type="password" required value={password} onChange={(event) => setPassword(event.target.value)} />
-        </FormField>
+      <main className="flex flex-1 flex-col items-center justify-center px-6 py-12">
+        <div className="w-full max-w-sm">
+          <Logo size="md" className="mb-10 lg:hidden" />
 
-        <label className="flex items-center gap-2 text-sm text-neutral-600">
-          <input type="checkbox" checked={rememberDevice} onChange={(event) => setRememberDevice(event.target.checked)} />
-          Remember this device
-        </label>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-neutral-900">Sign in</h1>
+          <p className="mt-1.5 text-sm text-neutral-500">Use your work email and password.</p>
 
-        {error && <p className="text-sm text-danger-600">{error}</p>}
+          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+            {/* PLT-1: explain why the session ended (idle timeout, or locked after failed unlocks). */}
+            {signOutReason && (
+              <p role="status" className="rounded-md border border-warning-300 bg-warning-100 px-3 py-2 text-sm text-neutral-700">
+                {signOutReason}
+              </p>
+            )}
 
-        <Button type="submit" variant="primary" isLoading={isSubmitting} className="w-full">
-          Sign in
-        </Button>
-      </form>
+            <FormField label="Email" htmlFor="email">
+              <Input
+                id="email"
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </FormField>
+
+            <FormField label="Password" htmlFor="password">
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </FormField>
+
+            <label className="flex items-center gap-2 text-sm text-neutral-600">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-neutral-300 accent-brand-600"
+                checked={rememberDevice}
+                onChange={(event) => setRememberDevice(event.target.checked)}
+              />
+              Remember this device
+            </label>
+
+            {error && (
+              <p role="alert" className="rounded-md border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-700">
+                {error}
+              </p>
+            )}
+
+            <Button type="submit" variant="primary" isLoading={isSubmitting} className="w-full py-2.5">
+              Sign in
+            </Button>
+          </form>
+
+          <p className="mt-10 border-t border-neutral-200 pt-5 text-xs leading-relaxed text-neutral-400">
+            For authorised users only. Sign-ins are recorded in the audit trail.
+          </p>
+        </div>
+      </main>
     </div>
+  );
+}
+
+const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
+  { icon: History, title: 'Audit trail on every record', body: 'Who changed what, when, and why.' },
+  { icon: PenLine, title: 'Electronic signatures', body: 'Credentials are entered again at every signature.' },
+  { icon: QrCode, title: 'Built for the shop floor', body: 'Scan equipment, rooms and materials from a phone.' },
+];
+
+// Faint benzene-ring tiling behind the brand panel copy.
+function HexagonPattern() {
+  return (
+    <svg className="absolute inset-0 h-full w-full opacity-[0.07]" aria-hidden="true">
+      <defs>
+        <pattern id="login-hex" width="56" height="97" patternUnits="userSpaceOnUse" patternTransform="scale(1.1)">
+          <path d="M28 2 L52 16 L52 44 L28 58 L4 44 L4 16 Z M28 58 L28 95" fill="none" stroke="white" strokeWidth="1.2" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#login-hex)" />
+    </svg>
   );
 }

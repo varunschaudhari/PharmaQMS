@@ -13,10 +13,12 @@ export interface EmptyStateProps {
 // not a reason for two separate components.
 export function EmptyState({ icon: Icon = Inbox, title, description, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded border border-dashed border-neutral-300 px-4 py-8 text-center">
-      <Icon className="h-8 w-8 text-neutral-300" aria-hidden="true" />
-      <p className="text-sm font-medium text-neutral-700">{title}</p>
-      {description && <p className="text-sm text-neutral-500">{description}</p>}
+    <div className="flex flex-col items-center gap-1.5 rounded-lg border border-dashed border-neutral-300 bg-surface px-6 py-7 text-center">
+      <span className="mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-brand-50">
+        <Icon className="h-[18px] w-[18px] text-brand-700" aria-hidden="true" />
+      </span>
+      <p className="text-sm font-semibold text-neutral-800">{title}</p>
+      {description && <p className="max-w-sm text-sm text-neutral-500">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );

@@ -6,20 +6,21 @@ export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 export type ButtonSize = 'sm' | 'md';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-900',
-  secondary: 'border border-neutral-300 bg-surface text-neutral-700 hover:bg-neutral-50',
-  danger: 'bg-danger-800 text-white hover:bg-danger-900',
-  ghost: 'text-neutral-600 hover:bg-neutral-100',
+  // brand-800, not brand-700: 700 is the teal *text* shade and turns light in dark mode (index.css).
+  primary: 'bg-brand-600 text-white shadow-sm hover:bg-brand-800',
+  secondary: 'border border-neutral-300 bg-surface text-neutral-700 shadow-sm hover:border-neutral-400 hover:bg-neutral-50 hover:text-neutral-900',
+  danger: 'bg-danger-800 text-white shadow-sm hover:bg-danger-900',
+  ghost: 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   sm: 'px-2.5 py-1.5 text-xs',
-  md: 'px-3 py-2 text-sm',
+  md: 'px-3.5 py-2 text-sm',
 };
 
 export function buttonClassName(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', className?: string): string {
   return clsx(
-    'inline-flex items-center justify-center gap-1.5 rounded font-medium transition-colors disabled:pointer-events-none disabled:opacity-50',
+    'inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors disabled:pointer-events-none disabled:opacity-50',
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],
     className,

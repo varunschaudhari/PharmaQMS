@@ -31,20 +31,22 @@ export function MobileShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-neutral-50">
-      <div className="flex items-center justify-between bg-neutral-950 px-4 py-2 text-white">
+      {/* theme-sidebar (index.css): the banner is navy in both themes, like the desktop sidebar. */}
+      <div className="theme-sidebar flex items-center justify-between bg-sidebar px-4 py-2.5 text-white shadow-raised">
+        {/* No logo here: on a phone the user's name needs every pixel this row has. */}
         <span className="truncate text-sm">
-          Logged in as <strong>{user?.fullName ?? 'Unknown'}</strong>
+          Logged in as <strong className="font-semibold">{user?.fullName ?? 'Unknown'}</strong>
         </span>
         <div className="ml-3 flex shrink-0 items-center gap-2">
           <Link
             to="/"
-            className="flex items-center gap-1 rounded border border-neutral-500 px-2 py-1 text-xs"
+            className="flex items-center gap-1 rounded-md border border-neutral-300 transition-colors hover:bg-neutral-100 px-2 py-1 text-xs"
             title="Go to the full desktop app"
           >
             <LayoutGrid className="h-3 w-3" aria-hidden="true" />
             Full app
           </Link>
-          <button type="button" onClick={() => void switchUser()} className="rounded border border-neutral-500 px-2 py-1 text-xs">
+          <button type="button" onClick={() => void switchUser()} className="rounded-md border border-neutral-300 transition-colors hover:bg-neutral-100 px-2 py-1 text-xs">
             Switch user
           </button>
           <button
@@ -52,7 +54,7 @@ export function MobileShell({ children }: { children: ReactNode }) {
             onClick={toggleTheme}
             title={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="rounded border border-neutral-500 p-1.5"
+            className="rounded-md border border-neutral-300 transition-colors hover:bg-neutral-100 p-1.5"
           >
             {resolvedTheme === 'dark' ? <Sun className="h-3 w-3" aria-hidden="true" /> : <Moon className="h-3 w-3" aria-hidden="true" />}
           </button>

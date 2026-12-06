@@ -1,5 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <rect width="24" height="24" rx="6" fill="#325985" />
-  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="m9 12 2 2 4-4" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- PharmaEQMS mark (client/src/components/ui/logo.tsx) on the navy app tile. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16345C"/>
+      <stop offset="1" stop-color="#0B1F3A"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#tile)"/>
+  <g transform="translate(32 32) scale(0.8) translate(-32 -32)" fill="none">
+    <path d="M30 8 L49.05 19 L49.05 41 L30 52 L10.95 41 L10.95 19 Z" stroke="#FFFFFF" stroke-width="5.5" stroke-linejoin="round"/>
+    <path d="M42.95 24.76 L42.95 35.24 M28.06 43.84 L18.99 38.6 M18.99 21.4 L28.06 16.16" stroke="#2DD4BF" stroke-width="4" stroke-linecap="round"/>
+    <path d="M37.5 40.5 L52 55" stroke="#2DD4BF" stroke-width="6" stroke-linecap="round"/>
+  </g>
 </svg>

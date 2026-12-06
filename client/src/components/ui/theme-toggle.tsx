@@ -31,8 +31,8 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
       aria-label={label}
       className={
         compact
-          ? 'flex w-full items-center justify-center rounded py-2 text-neutral-600 hover:bg-neutral-100'
-          : 'flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100'
+          ? 'flex w-full items-center justify-center rounded-md py-2.5 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900'
+          : 'flex w-full items-center gap-3 rounded-md px-3 py-2 text-[13px] text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900'
       }
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />

@@ -2,7 +2,7 @@ import { clsx } from 'clsx';
 import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 const CONTROL_BASE =
-  'block w-full rounded border px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500';
+  'block w-full rounded-md border px-3 py-2 text-sm text-neutral-900 shadow-sm transition-colors placeholder:text-neutral-400 hover:border-neutral-400 focus:border-brand-500 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500';
 
 function controlClassName(invalid: boolean | undefined, className: string | undefined): string {
   return clsx(CONTROL_BASE, invalid ? 'border-danger-400' : 'border-neutral-300', className);

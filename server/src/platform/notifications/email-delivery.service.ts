@@ -7,7 +7,8 @@ import { Tenant, TenantDocument } from '../tenant/schemas/tenant.schema';
 import { MAILER, type Mailer } from './mailer/mailer.interface';
 import { Notification, NotificationDocument } from './schemas/notification.schema';
 
-const MAIL_FOOTER = '\n\n— PharmaQMS. Log in to view details and take action.';
+const BRAND_NAME = 'PharmaEQMS';
+const MAIL_FOOTER = `\n\n— ${BRAND_NAME}. Log in to view details and take action.`;
 
 // PLT-6: renders notification-log entries into mail via the provider-agnostic Mailer. Runs from
 // BullMQ workers (never in a request path). Both entry points are idempotent — an already-
@@ -84,7 +85,7 @@ export class EmailDeliveryService {
         const lines = notifications.map((n) => `• ${n.title}\n  ${n.body}`);
         await this.mailer.send({
           to: user.email,
-          subject: `PharmaQMS daily digest — ${notifications.length} update${notifications.length === 1 ? '' : 's'}`,
+          subject: `${BRAND_NAME} daily digest —${notifications.length} update${notifications.length === 1 ? '' : 's'}`,
           text: lines.join('\n\n') + MAIL_FOOTER,
         });
 

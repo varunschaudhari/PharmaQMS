@@ -7,15 +7,15 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
 
 const PADDING_CLASSES: Record<NonNullable<CardProps['padding']>, string> = {
   none: '',
-  sm: 'p-3',
-  md: 'p-4',
+  sm: 'p-3.5',
+  md: 'p-5',
 };
 
 // Replaces the `rounded border border-slate-200 bg-white p-3/p-4` panel independently retyped
 // across dashboard cards, detail-page sections, and feature panels.
 export function Card({ padding = 'md', className, children, ...rest }: CardProps) {
   return (
-    <div className={clsx('rounded border border-neutral-200 bg-surface', PADDING_CLASSES[padding], className)} {...rest}>
+    <div className={clsx('rounded-lg border border-neutral-200 bg-surface shadow-card', PADDING_CLASSES[padding], className)} {...rest}>
       {children}
     </div>
   );

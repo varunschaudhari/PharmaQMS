@@ -117,12 +117,13 @@ function GlobalSearchPalette({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label="Global search"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-24"
+      // theme-page: the trigger sits in the navy sidebar, but the palette opens over the page.
+      className="theme-page fixed inset-0 z-50 flex items-start justify-center bg-navy-950/50 pt-24 backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-lg bg-surface shadow-xl">
+      <div className="w-full max-w-lg overflow-hidden rounded-xl border border-neutral-200 bg-surface text-neutral-900 shadow-overlay">
         <div className="flex items-center gap-2 border-b border-neutral-200 px-4 py-3">
           <Search className="h-4 w-4 shrink-0 text-neutral-400" aria-hidden="true" />
           <input
@@ -135,7 +136,7 @@ function GlobalSearchPalette({ onClose }: { onClose: () => void }) {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleKeyDown}
-            className="w-full border-none text-sm text-neutral-900 outline-none placeholder:text-neutral-400"
+            className="w-full border-none text-sm text-neutral-900 outline-none placeholder:text-neutral-400 focus-visible:ring-0 focus-visible:ring-offset-0"
           />
         </div>
 
@@ -204,15 +205,15 @@ export function GlobalSearch({ compact = false }: GlobalSearchProps) {
         title="Search"
         className={
           compact
-            ? 'flex w-full items-center justify-center rounded border border-neutral-200 py-1.5 text-neutral-500 hover:bg-neutral-50'
-            : 'flex w-full items-center gap-2 rounded border border-neutral-200 px-2 py-1.5 text-sm text-neutral-500 hover:bg-neutral-50'
+            ? 'flex w-full items-center justify-center rounded-md border border-neutral-200 bg-neutral-50 py-2 text-neutral-500 transition-colors hover:border-neutral-300 hover:text-neutral-700'
+            : 'flex w-full items-center gap-2.5 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] text-neutral-500 transition-colors hover:border-neutral-300 hover:text-neutral-700'
         }
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
         {!compact && (
           <>
             Search
-            <kbd className="ml-auto rounded border border-neutral-300 bg-neutral-50 px-1 text-[10px] text-neutral-400">Ctrl K</kbd>
+            <kbd className="ml-auto rounded border border-neutral-300 px-1.5 py-px font-sans text-[10px] text-neutral-400">Ctrl K</kbd>
           </>
         )}
       </button>

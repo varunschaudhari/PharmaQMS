@@ -21,11 +21,22 @@ module.exports = {
       fontFamily: {
         sans: ['Inter', ...defaultTheme.fontFamily.sans],
       },
+      boxShadow: {
+        card: '0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06)',
+        raised: '0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.06)',
+        overlay: '0 20px 40px -12px rgb(11 31 58 / 0.35)',
+      },
       colors: {
         // New accent for primary actions/active nav/focus rings — distinct from the semantic
         // tones below (never applied in the same context: brand is a solid surface, info stays a
         // pale status pill).
-        brand: themedColor('brand', [50, 500, 600, 700, 900]),
+        brand: themedColor('brand', [50, 100, 500, 600, 700, 800, 900]),
+        // PharmaEQMS navy: the desktop sidebar (re-pointed per theme in index.css) and fixed
+        // brand surfaces (login panel, mobile banner) that stay navy in both themes.
+        sidebar: 'rgb(var(--color-sidebar) / <alpha-value>)',
+        // Brand ink: the logo ring and wordmark, and headline text on brand surfaces.
+        ink: 'rgb(var(--color-ink) / <alpha-value>)',
+        navy: { 700: '#1C3F6E', 800: '#16345C', 900: '#0B1F3A', 950: '#071428' },
         neutral: themedColor('neutral', [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]),
         danger: themedColor('danger', [50, 100, 200, 300, 400, 500, 600, 700, 800, 900]),
         success: themedColor('success', [50, 100, 300, 500, 600, 700, 800]),
