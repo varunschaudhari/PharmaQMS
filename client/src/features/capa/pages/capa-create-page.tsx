@@ -8,6 +8,7 @@ import { FormField } from '../../../components/ui/form-field';
 import { PageHeader } from '../../../components/ui/page-header';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { createCapa, fetchQualityLookups } from '../../../lib/quality-api';
+import { formatEnumLabel } from '../../../lib/humanize';
 
 // CAPA-1 (and DEV-5 "Raise CAPA" — `?deviationId=…&deviationNumber=…`). The CAPA starts as a
 // draft; actions, effectiveness criteria and the check date can be completed on the detail page
@@ -80,7 +81,7 @@ export function CapaCreatePage() {
             <Select id="capa-source" value={source} onChange={(e) => setSource(e.target.value as CapaSource)}>
               {Object.values(CapaSource).map((value) => (
                 <option key={value} value={value}>
-                  {value.replace(/_/g, ' ')}
+                  {formatEnumLabel(value)}
                 </option>
               ))}
             </Select>

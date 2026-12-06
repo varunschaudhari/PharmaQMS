@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { StatusBadge } from '../../../components/ui/badge';
 import { ButtonLink } from '../../../components/ui/button';
 import { EmptyState } from '../../../components/ui/empty-state';
-import { Input } from '../../../components/ui/form-controls';
+import { SearchInput } from '../../../components/ui/form-controls';
 import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
@@ -34,7 +34,7 @@ export function SparePartsListPage() {
         }
       />
 
-      <Input
+      <SearchInput
         aria-label="Search spare parts"
         placeholder="Search part number, name, or supplier…"
         value={search}

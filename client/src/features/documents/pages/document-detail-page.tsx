@@ -29,6 +29,7 @@ import {
 import { fetchSignatures } from '../../../lib/esign-api';
 import { TrainingAssessmentPanel } from '../../training/components/training-assessment-panel';
 import { formatDate } from '../../../lib/tenant-time';
+import { formatEnumLabel } from '../../../lib/humanize';
 
 // DOC-1/DOC-2/DOC-3/DOC-7: document detail — metadata, version history, workflow stepper,
 // signature manifest, mandatory HistoryTab, e-signed obsolescence.
@@ -200,7 +201,7 @@ export function DocumentDetailPage() {
               {versions.map((version) => (
                 <Tr key={version.id}>
                   <Td className="font-medium">{version.versionLabel}</Td>
-                  <Td>{version.state.replace('_', ' ')}</Td>
+                  <Td>{formatEnumLabel(version.state)}</Td>
                   <Td>
                     {version.changeSummary ?? 'Initial issue'}
                     {version.changeRequestId && (

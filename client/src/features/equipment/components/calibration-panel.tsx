@@ -2,7 +2,8 @@ import { CalibrationDispositionOutcome, CalibrationResult, SignatureMeaning } fr
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button, ButtonLink } from '../../../components/ui/button';
-import { Select, Textarea } from '../../../components/ui/form-controls';
+import { Input, Select, Textarea } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
 import { SignatureDialog } from '../../../components/ui/signature-dialog';
 import { TwoStepSignDialog } from '../../../components/ui/two-step-sign-dialog';
 import { useAuth } from '../../auth/context/auth-context';
@@ -16,6 +17,7 @@ import {
   upsertCalibrationSchedule,
   verifyCalibrationRecord,
 } from '../../../lib/equipment-api';
+import { formatEnumLabel } from '../../../lib/humanize';
 import { formatDate } from '../../../lib/tenant-time';
 
 const EDIT_PERMISSION = 'equipment:edit';
@@ -171,32 +173,41 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
         )}
 
         {canEdit && (
-          <form onSubmit={handleScheduleSubmit} className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <input name="frequencyMonths" type="number" min={1} placeholder="Frequency (months)" required defaultValue={schedule?.frequencyMonths} className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-            <input name="toleranceClass" placeholder="Tolerance class" required defaultValue={schedule?.toleranceClass} className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-            <input name="parameters" placeholder="Parameters" required defaultValue={schedule?.parameters} className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-            <Select name="agencyType" defaultValue={schedule?.agencyType ?? 'internal'}>
-              <option value="internal">Internal</option>
-              <option value="external">External</option>
-            </Select>
-            <input name="agencyName" placeholder="Agency name (free-text, if external)" defaultValue={schedule?.agencyName ?? ''} className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-            <Select name="agencyId" aria-label="Calibration agency" defaultValue={schedule?.agencyId ?? ''} className="col-span-2">
-              <option value="">No linked agency master record</option>
-              {(agencies ?? []).map((agency) => (
-                <option key={agency.id} value={agency.id}>
-                  {agency.name}
-                </option>
-              ))}
-            </Select>
-            <input
-              name="nextDueDate"
-              aria-label="Next due date"
-              type="date"
-              required
-              defaultValue={formatDate(schedule?.nextDueDate, '')}
-              className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm"
-            />
-            <Button type="submit" variant="primary" isLoading={scheduleMutation.isPending} className="col-span-2 justify-self-end">
+          <form onSubmit={handleScheduleSubmit} className="mt-4 grid gap-4 sm:grid-cols-2">
+            <FormField label="Frequency (months)" htmlFor="cal-frequency" required>
+              <Input id="cal-frequency" name="frequencyMonths" type="number" min={1} required defaultValue={schedule?.frequencyMonths} />
+            </FormField>
+            <FormField label="Tolerance class" htmlFor="cal-tolerance" required>
+              <Input id="cal-tolerance" name="toleranceClass" required defaultValue={schedule?.toleranceClass} />
+            </FormField>
+            <div className="sm:col-span-2">
+              <FormField label="Parameters" htmlFor="cal-parameters" required>
+                <Input id="cal-parameters" name="parameters" required defaultValue={schedule?.parameters} />
+              </FormField>
+            </div>
+            <FormField label="Agency type" htmlFor="cal-agency-type">
+              <Select id="cal-agency-type" name="agencyType" defaultValue={schedule?.agencyType ?? 'internal'}>
+                <option value="internal">Internal</option>
+                <option value="external">External</option>
+              </Select>
+            </FormField>
+            <FormField label="Agency name" htmlFor="cal-agency-name" hint="Free text, if external.">
+              <Input id="cal-agency-name" name="agencyName" defaultValue={schedule?.agencyName ?? ''} />
+            </FormField>
+            <FormField label="Calibration agency" htmlFor="cal-agency-id" hint="Optional link to the agency master record.">
+              <Select id="cal-agency-id" name="agencyId" defaultValue={schedule?.agencyId ?? ''}>
+                <option value="">No linked agency master record</option>
+                {(agencies ?? []).map((agency) => (
+                  <option key={agency.id} value={agency.id}>
+                    {agency.name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField label="Next due date" htmlFor="cal-next-due" required>
+              <Input id="cal-next-due" name="nextDueDate" type="date" required defaultValue={formatDate(schedule?.nextDueDate, '')} />
+            </FormField>
+            <Button type="submit" variant="primary" isLoading={scheduleMutation.isPending} className="justify-self-end sm:col-span-2">
               {schedule ? 'Update schedule' : 'Create schedule'}
             </Button>
           </form>
@@ -206,21 +217,32 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
       {canEdit && (
         <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Record a calibration result</h3>
-          <form onSubmit={handleRecordSubmit} className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <input name="performedDate" aria-label="Performed date" type="date" required className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-            <Select name="result">
-              <option value={CalibrationResult.PASS}>Pass</option>
-              <option value={CalibrationResult.FAIL}>Fail (out-of-tolerance)</option>
-            </Select>
-            <input name="toleranceNotes" placeholder="Tolerance notes (optional)" className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-            <textarea
-              name="impactAssessmentNote"
-              placeholder="Impact-assessment note — required if the result is Fail"
-              rows={2}
-              className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm"
-            />
-            <input name="file" type="file" required className="col-span-2 text-xs" />
-            <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="col-span-2 justify-self-end">
+          <form onSubmit={handleRecordSubmit} className="mt-4 grid gap-4 sm:grid-cols-2">
+            <FormField label="Performed date" htmlFor="cal-performed" required>
+              <Input id="cal-performed" name="performedDate" type="date" required />
+            </FormField>
+            <FormField label="Result" htmlFor="cal-result" required>
+              <Select id="cal-result" name="result">
+                <option value={CalibrationResult.PASS}>Pass</option>
+                <option value={CalibrationResult.FAIL}>Fail (out-of-tolerance)</option>
+              </Select>
+            </FormField>
+            <div className="sm:col-span-2">
+              <FormField label="Tolerance notes" htmlFor="cal-tolerance-notes" hint="Optional.">
+                <Input id="cal-tolerance-notes" name="toleranceNotes" />
+              </FormField>
+            </div>
+            <div className="sm:col-span-2">
+              <FormField label="Impact assessment" htmlFor="cal-impact" hint="Required if the result is Fail.">
+                <Textarea id="cal-impact" name="impactAssessmentNote" rows={2} />
+              </FormField>
+            </div>
+            <div className="sm:col-span-2">
+              <FormField label="Calibration certificate" htmlFor="cal-certificate" required>
+                <input id="cal-certificate" name="file" type="file" required className="block w-full" />
+              </FormField>
+            </div>
+            <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="justify-self-end sm:col-span-2">
               Record result
             </Button>
           </form>
@@ -240,7 +262,7 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
                   <span className={record.result === 'fail' ? 'font-semibold text-danger-600' : 'font-medium text-success-700'}>
                     {record.result.toUpperCase()}
                   </span>{' '}
-                  — {record.status.replace(/_/g, ' ')}
+                  — {formatEnumLabel(record.status)}
                 </p>
                 {record.impactAssessmentNote && <p className="text-xs text-neutral-600">Impact: {record.impactAssessmentNote}</p>}
                 {canApprove && record.result === 'pass' && record.status === 'pending_qa_verification' && (
@@ -293,16 +315,15 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
           }}
           onCancel={closeDispositionDialog}
         >
-          <Select value={dispositionOutcome} onChange={(event) => setDispositionOutcome(event.target.value as CalibrationDispositionOutcome)}>
-            <option value={CalibrationDispositionOutcome.RELEASE}>Release — return to Active</option>
-            <option value={CalibrationDispositionOutcome.RETAIN_DO_NOT_USE}>Retain — keep Do Not Use</option>
-          </Select>
-          <Textarea
-            value={dispositionNote}
-            onChange={(event) => setDispositionNote(event.target.value)}
-            placeholder="Disposition note (required)"
-            rows={3}
-          />
+          <FormField label="Outcome" htmlFor="cal-disposition-outcome" required>
+            <Select id="cal-disposition-outcome" value={dispositionOutcome} onChange={(event) => setDispositionOutcome(event.target.value as CalibrationDispositionOutcome)}>
+              <option value={CalibrationDispositionOutcome.RELEASE}>Release — return to Active</option>
+              <option value={CalibrationDispositionOutcome.RETAIN_DO_NOT_USE}>Retain — keep Do Not Use</option>
+            </Select>
+          </FormField>
+          <FormField label="Disposition note" htmlFor="cal-disposition-note" required>
+            <Textarea id="cal-disposition-note" value={dispositionNote} onChange={(event) => setDispositionNote(event.target.value)} rows={3} />
+          </FormField>
         </TwoStepSignDialog>
       )}
     </section>

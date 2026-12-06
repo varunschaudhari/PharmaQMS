@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { formatAuditValue, humanizeIdentifier } from './humanize';
+import { formatAuditValue, formatEnumLabel, humanizeIdentifier } from './humanize';
+
+describe('Display of stored code values', () => {
+  it('shows codes as sentence-case words, keeping acronyms upper-case', () => {
+    expect(formatEnumLabel('unplanned')).toBe('Unplanned');
+    expect(formatEnumLabel('computerized_system')).toBe('Computerized system');
+    expect(formatEnumLabel('under_review')).toBe('Under review');
+    expect(formatEnumLabel('oos')).toBe('OOS');
+    expect(formatEnumLabel('pending_qa_verification')).toBe('Pending QA verification');
+    expect(formatEnumLabel('five_why')).toBe('5 Whys');
+  });
+
+  it('shows a missing value as a dash', () => {
+    expect(formatEnumLabel(null)).toBe('—');
+    expect(formatEnumLabel(undefined)).toBe('—');
+    expect(formatEnumLabel('')).toBe('—');
+  });
+});
 
 describe('PLT-2 audit trail display helpers', () => {
   it('PLT-2: turns audit actions and field names into readable labels', () => {

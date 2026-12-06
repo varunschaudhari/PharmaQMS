@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Textarea } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
 import { Modal } from '../../../components/ui/modal';
 import { SignatureDialog } from '../../../components/ui/signature-dialog';
 import { StatusBadge } from '../../../components/ui/badge';
@@ -100,13 +101,9 @@ export function MaintenanceTaskPanel({ equipmentId }: { equipmentId: string }) {
       {closingTaskId && (
         <Modal title="Close maintenance task" onClose={() => setClosingTaskId(null)}>
           <form onSubmit={handleCloseSubmit} className="space-y-3">
-            <Textarea
-              value={completionNote}
-              onChange={(event) => setCompletionNote(event.target.value)}
-              required
-              rows={3}
-              placeholder="Completion note (required)"
-            />
+            <FormField label="Completion note" htmlFor="maintenance-completion-note" required>
+              <Textarea id="maintenance-completion-note" value={completionNote} onChange={(event) => setCompletionNote(event.target.value)} required rows={3} />
+            </FormField>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={() => setClosingTaskId(null)}>
                 Cancel

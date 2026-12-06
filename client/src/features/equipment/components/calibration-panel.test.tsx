@@ -65,7 +65,7 @@ describe('EQP-4 EQP-5 CalibrationPanel', () => {
     renderPanel([]);
 
     await waitFor(() => expect(screen.getByText(/PASS/)).toBeInTheDocument());
-    expect(screen.queryByPlaceholderText('Parameters')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Parameters/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'QA verify' })).not.toBeInTheDocument();
   });
 
@@ -78,11 +78,11 @@ describe('EQP-4 EQP-5 CalibrationPanel', () => {
     });
     renderPanel(['equipment:edit']);
 
-    await waitFor(() => expect(screen.getByPlaceholderText('Parameters')).toBeInTheDocument());
-    await user.type(screen.getByPlaceholderText('Frequency (months)'), '12');
-    await user.type(screen.getByPlaceholderText('Tolerance class'), 'Class A');
-    await user.type(screen.getByPlaceholderText('Parameters'), 'pH buffers');
-    await user.type(screen.getByLabelText('Next due date'), '2026-01-01');
+    await waitFor(() => expect(screen.getByLabelText(/^Parameters/)).toBeInTheDocument());
+    await user.type(screen.getByLabelText(/^Frequency/), '12');
+    await user.type(screen.getByLabelText(/^Tolerance class/), 'Class A');
+    await user.type(screen.getByLabelText(/^Parameters/), 'pH buffers');
+    await user.type(screen.getByLabelText(/^Next due date/), '2026-01-01');
     await user.click(screen.getByRole('button', { name: 'Create schedule' }));
 
     await waitFor(() =>
@@ -121,7 +121,7 @@ describe('EQP-4 EQP-5 CalibrationPanel', () => {
 
     const continueButton = screen.getByRole('button', { name: 'Continue to sign' });
     expect(continueButton).toBeDisabled();
-    await user.type(screen.getByPlaceholderText('Disposition note (required)'), 'Risk assessed as acceptable.');
+    await user.type(screen.getByLabelText(/^Disposition note/), 'Risk assessed as acceptable.');
     expect(continueButton).toBeEnabled();
     await user.click(continueButton);
 

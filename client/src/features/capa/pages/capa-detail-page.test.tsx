@@ -134,7 +134,7 @@ describe('CAPA-2 CAPA-3 CAPA-4 CapaDetailPage', () => {
     renderPage([]);
     await user.click(await screen.findByRole('button', { name: 'Sign completion' }));
     expect(screen.getByRole('button', { name: 'Continue to sign' })).toBeDisabled();
-    await user.type(screen.getByLabelText('Completion note'), 'Lock enabled and verified.');
+    await user.type(screen.getByLabelText(/^Completion note/), 'Lock enabled and verified.');
     await signWithPassword(user);
 
     await waitFor(() => expect(api.completeCapaAction).toHaveBeenCalledWith('capa-1', 'act-1', 'tok-1', 'Lock enabled and verified.'));
@@ -163,8 +163,8 @@ describe('CAPA-2 CAPA-3 CAPA-4 CapaDetailPage', () => {
 
     renderPage(['capa:view', 'capa:approve']);
     await user.click(await screen.findByRole('button', { name: 'Record effectiveness' }));
-    await user.selectOptions(screen.getByLabelText('Outcome'), 'not_effective');
-    await user.type(screen.getByLabelText('Justification'), 'Excursions recurred.');
+    await user.selectOptions(screen.getByLabelText(/^Outcome/), 'not_effective');
+    await user.type(screen.getByLabelText(/^Justification/), 'Excursions recurred.');
     await signWithPassword(user);
 
     await waitFor(() => expect(api.recordCapaEffectiveness).toHaveBeenCalledWith('capa-1', 'tok-1', 'not_effective', 'Excursions recurred.'));
@@ -196,10 +196,10 @@ describe('CAPA-2 CAPA-3 CAPA-4 CapaDetailPage', () => {
     await user.click(await screen.findByRole('option', { name: 'SOP-PROD-007 v2.0 — Granulator cleaning' }));
     await user.selectOptions(screen.getByLabelText('People to retrain'), ['u-tara']);
     await user.selectOptions(screen.getByLabelText('Roles to retrain'), ['r-op']);
-    await user.type(screen.getByLabelText('Action description'), 'Retrain on v2.0');
-    await user.selectOptions(screen.getByLabelText('Action owner'), 'u-tara');
-    await user.type(screen.getByLabelText('Action due date'), '2027-02-01');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.type(screen.getByLabelText(/^Action description/), 'Retrain on v2.0');
+    await user.selectOptions(screen.getByLabelText(/^Action owner/), 'u-tara');
+    await user.type(screen.getByLabelText(/^Action due date/), '2027-02-01');
+    await user.click(screen.getByRole('button', { name: 'Add action' }));
 
     await waitFor(() =>
       expect(api.addCapaAction).toHaveBeenCalledWith('capa-1', {

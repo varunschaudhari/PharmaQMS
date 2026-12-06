@@ -9,8 +9,8 @@ import { PageHeader } from '../../../components/ui/page-header';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { createChangeRequest } from '../../../lib/quality-api';
 import { ChangeLinkPicker, type PendingChangeLink } from '../components/change-link-picker';
+import { formatEnumLabel } from '../../../lib/humanize';
 
-const words = (value: string): string => value.replace(/_/g, ' ');
 
 // CHG-1: raise a change request (Draft). Impact assessment starts when it is submitted.
 export function ChangeRequestCreatePage() {
@@ -63,7 +63,7 @@ export function ChangeRequestCreatePage() {
             <Select id="change-type" value={changeType} onChange={(e) => setChangeType(e.target.value as ChangeType)}>
               {Object.values(ChangeType).map((value) => (
                 <option key={value} value={value}>
-                  {words(value)}
+                  {formatEnumLabel(value)}
                 </option>
               ))}
             </Select>

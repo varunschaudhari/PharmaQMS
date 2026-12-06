@@ -7,7 +7,7 @@ import { StatusBadge } from '../../../components/ui/badge';
 import { Button, ButtonLink } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { EmptyState } from '../../../components/ui/empty-state';
-import { Input, Select } from '../../../components/ui/form-controls';
+import { SearchInput, Select } from '../../../components/ui/form-controls';
 import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
@@ -15,8 +15,8 @@ import { exportChangeRequests, fetchAssignedChangeRequests, fetchChangeAgeing, f
 import { CHANGE_REQUEST_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { formatDate } from '../../../lib/tenant-time';
 import { useAuth } from '../../auth/context/auth-context';
+import { formatEnumLabel } from '../../../lib/humanize';
 
-const words = (value: string | null): string => (value ? value.replace(/_/g, ' ') : '—');
 
 // CHG-9: the change-control register with ageing and CSV / PDF export. People without
 // change_control:view see the requests they raised, assess or hold a task on.
@@ -70,7 +70,7 @@ function Register() {
       )}
       <Card>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Input aria-label="Search change requests" placeholder="Number or title…" value={filters.search ?? ''} onChange={(e) => set({ search: e.target.value })} />
+          <SearchInput aria-label="Search change requests" placeholder="Number or title…" value={filters.search ?? ''} onChange={(e) => set({ search: e.target.value })} />
           <Select aria-label="Status" value={filters.status ?? ''} onChange={(e) => set({ status: e.target.value || undefined })}>
             <option value="">All statuses</option>
             {Object.values(ChangeRequestStatus).map((status) => (
@@ -83,7 +83,7 @@ function Register() {
             <option value="">All types</option>
             {Object.values(ChangeType).map((value) => (
               <option key={value} value={value}>
-                {words(value)}
+                {formatEnumLabel(value)}
               </option>
             ))}
           </Select>
@@ -152,8 +152,8 @@ function ChangeTable({ rows, isLoading }: { rows: ChangeRequestData[]; isLoading
                   </Link>
                 </Td>
                 <Td>{change.title}</Td>
-                <Td className="capitalize">{words(change.changeType)}</Td>
-                <Td className="capitalize">{words(change.riskClassification)}</Td>
+                <Td>{formatEnumLabel(change.changeType)}</Td>
+                <Td>{formatEnumLabel(change.riskClassification)}</Td>
                 <Td>{formatDate(change.createdAt)}</Td>
                 <Td>
                   <StatusBadge {...toneFor(CHANGE_REQUEST_STATUS_TONE, change.status)} />

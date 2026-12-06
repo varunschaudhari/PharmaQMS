@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
 import { extractErrorMessage } from '../../../lib/api-error';
 import {
   fetchExternalTrainingRecords,
@@ -62,18 +64,31 @@ export function ExternalTrainingPanel({ userId }: { userId: string }) {
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {canEdit && (
-        <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm">
-          <input name="title" placeholder="Title (e.g. GMP Induction Training)" required className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-          <input name="trainingProvider" placeholder="Provider / institute" required className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-          <input name="trainingDate" aria-label="Training date" type="date" required className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-          <input name="notes" placeholder="Notes (optional)" className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-          <label className="col-span-2 text-xs text-neutral-500">
-            Certificate (required)
-            {/* Not HTML-`required`: file-input constraint validation is unreliable across
-                environments; the mandatory check is enforced in handleSubmit above instead. */}
-            <input name="certificate" type="file" className="mt-1 block w-full text-xs" />
-          </label>
-          <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="col-span-2 justify-self-end">
+        <form onSubmit={handleSubmit} className="grid gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <FormField label="Title" htmlFor="ext-training-title" required>
+              <Input id="ext-training-title" name="title" placeholder="e.g. GMP Induction Training" required />
+            </FormField>
+          </div>
+          <FormField label="Provider / institute" htmlFor="ext-training-provider" required>
+            <Input id="ext-training-provider" name="trainingProvider" required />
+          </FormField>
+          <FormField label="Training date" htmlFor="ext-training-date" required>
+            <Input id="ext-training-date" name="trainingDate" type="date" required />
+          </FormField>
+          <div className="sm:col-span-2">
+            <FormField label="Notes" htmlFor="ext-training-notes" hint="Optional.">
+              <Input id="ext-training-notes" name="notes" />
+            </FormField>
+          </div>
+          {/* Not HTML-`required`: file-input constraint validation is unreliable across
+              environments; the mandatory check is enforced in handleSubmit above instead. */}
+          <div className="sm:col-span-2">
+            <FormField label="Certificate" htmlFor="ext-training-certificate" required>
+              <input id="ext-training-certificate" name="certificate" type="file" className="block w-full" />
+            </FormField>
+          </div>
+          <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="justify-self-end sm:col-span-2">
             Record training event
           </Button>
         </form>

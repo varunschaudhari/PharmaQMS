@@ -43,7 +43,7 @@ describe('EQP-6 LogbookPanel', () => {
     renderPanel();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Correct this entry' })).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Correct this entry' }));
-    await user.type(screen.getByPlaceholderText('What was wrong, and what is the correction?'), 'Should have been Full.');
+    await user.type(screen.getByLabelText(/^Correction/), 'Should have been Full.');
     await user.click(screen.getByRole('button', { name: 'Log correction' }));
 
     await waitFor(() => expect(createLogbookAmendment).toHaveBeenCalledWith('eq-1', 'e1', 'Should have been Full.'));

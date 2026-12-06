@@ -49,11 +49,11 @@ describe('TRN-7 ExternalTrainingPanel', () => {
     renderPanel(['training:edit']);
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Record training event' })).toBeInTheDocument());
-    await user.type(screen.getByPlaceholderText('Title (e.g. GMP Induction Training)'), 'GMP Induction Training');
-    await user.type(screen.getByPlaceholderText('Provider / institute'), 'ABC Training Institute');
-    await user.type(screen.getByLabelText('Training date'), '2026-01-15');
+    await user.type(screen.getByLabelText(/^Title/), 'GMP Induction Training');
+    await user.type(screen.getByLabelText(/^Provider/), 'ABC Training Institute');
+    await user.type(screen.getByLabelText(/^Training date/), '2026-01-15');
     const certificateFile = new File(['certificate'], 'induction.pdf', { type: 'application/pdf' });
-    await user.upload(screen.getByLabelText('Certificate (required)'), certificateFile);
+    await user.upload(screen.getByLabelText(/^Certificate/), certificateFile);
     await user.click(screen.getByRole('button', { name: 'Record training event' }));
 
     await waitFor(() =>

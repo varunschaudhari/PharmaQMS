@@ -7,7 +7,7 @@ import { StatusBadge } from '../../../components/ui/badge';
 import { ButtonLink } from '../../../components/ui/button';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { ExportAuditButton } from '../../../components/ui/export-audit-button';
-import { Input, Select } from '../../../components/ui/form-controls';
+import { SearchInput, Select } from '../../../components/ui/form-controls';
 import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
@@ -57,7 +57,7 @@ export function DocumentsPage() {
       />
 
       <div className="flex flex-wrap items-center gap-3">
-        <Input
+        <SearchInput
           aria-label="Search documents"
           placeholder="Search number or title…"
           value={search}

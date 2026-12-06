@@ -48,9 +48,9 @@ import { formatDate, formatDateTime } from '../../../lib/tenant-time';
 import { useAuth } from '../../auth/context/auth-context';
 import { DocumentVersionPicker } from '../../deviations/components/document-version-picker';
 import { ExtendDueDateDialog } from '../../deviations/components/extend-due-date-dialog';
+import { formatEnumLabel } from '../../../lib/humanize';
 
 const calendarDate = (iso: string | null): string => (iso ? iso.slice(0, 10) : '—');
-const words = (value: string | null): string => (value ? value.replace(/_/g, ' ') : '—');
 
 // CAPA (SPEC.md §7.6): plan editing while draft, PLT-4 plan approval (CAPA-3), owner evidence +
 // e-signed completion (CAPA-2), e-signed effectiveness verdict (CAPA-4), reasoned due-date
@@ -143,7 +143,7 @@ export function CapaDetailPage() {
           <CardHeader title="Effectiveness check" />
           <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             <Field label="Outcome">
-              <StatusBadge tone={capa.effectivenessOutcome === EffectivenessOutcome.EFFECTIVE ? 'success' : 'danger'} label={words(capa.effectivenessOutcome)} />
+              <StatusBadge tone={capa.effectivenessOutcome === EffectivenessOutcome.EFFECTIVE ? 'success' : 'danger'} label={formatEnumLabel(capa.effectivenessOutcome)} />
             </Field>
             <Field label="Verified by">
               {capa.effectivenessCheckedByName ?? '—'}, {formatDateTime(capa.effectivenessCheckedAt)}
@@ -247,7 +247,7 @@ function PlanCard({ capa, editable, lookups, onSaved }: { capa: CapaData; editab
       <Card>
         <CardHeader title="Plan" />
         <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          <Field label="Source">{words(capa.source)}</Field>
+          <Field label="Source">{formatEnumLabel(capa.source)}</Field>
           {links}
           <Field label="Effectiveness criteria">
             <span className="whitespace-pre-wrap">{capa.effectivenessCriteria ?? '—'}</span>
@@ -268,7 +268,7 @@ function PlanCard({ capa, editable, lookups, onSaved }: { capa: CapaData; editab
 
   return (
     <Card>
-      <CardHeader title="Plan (draft)" description={`Source: ${words(capa.source)}`} />
+      <CardHeader title="Plan (draft)" description={`Source: ${formatEnumLabel(capa.source)}`} />
       <dl className="mt-2 text-sm">{links}</dl>
       <form onSubmit={(event) => void save(event)} className="mt-3 space-y-3">
         <FormField label="Problem statement" htmlFor="plan-problem" required>
@@ -399,7 +399,7 @@ function ActionsCard({
               const open = action.status === CapaActionStatus.OPEN;
               return (
                 <Tr key={action.id}>
-                  <Td className="capitalize">{action.type}</Td>
+                  <Td>{formatEnumLabel(action.type)}</Td>
                   <Td>
                     {action.description}
                     <ActionTarget action={action} />
@@ -472,72 +472,95 @@ function ActionsCard({
       </div>
 
       {editable && (
-        <form onSubmit={(event) => void add(event)} className="mt-4 grid grid-cols-1 gap-3 border-t border-neutral-100 pt-3 sm:grid-cols-5">
-          <Select
-            aria-label="Action kind"
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value as CapaActionKind);
-              setVersion(null);
-            }}
-            className="sm:col-span-5 sm:w-64"
-          >
-            <option value={CapaActionKind.GENERAL}>General action</option>
-            <option value={CapaActionKind.RETRAINING}>Retraining</option>
-            <option value={CapaActionKind.DOCUMENT_REVISION}>Document revision</option>
-          </Select>
+        <form onSubmit={(event) => void add(event)} className="mt-4 grid grid-cols-1 gap-4 border-t border-neutral-100 pt-4 sm:grid-cols-5">
+          <div className="sm:col-span-5 sm:w-64">
+            <FormField label="Action kind" htmlFor="capa-action-kind">
+              <Select
+                id="capa-action-kind"
+                value={kind}
+                onChange={(e) => {
+                  setKind(e.target.value as CapaActionKind);
+                  setVersion(null);
+                }}
+              >
+                <option value={CapaActionKind.GENERAL}>General action</option>
+                <option value={CapaActionKind.RETRAINING}>Retraining</option>
+                <option value={CapaActionKind.DOCUMENT_REVISION}>Document revision</option>
+              </Select>
+            </FormField>
+          </div>
           {kind !== CapaActionKind.GENERAL && (
             <div className="sm:col-span-5">
-              <DocumentVersionPicker id="capa-action-document" value={version} onChange={setVersion} />
+              <FormField label="Document" htmlFor="capa-action-document" required>
+                <DocumentVersionPicker id="capa-action-document" value={version} onChange={setVersion} />
+              </FormField>
             </div>
           )}
           {kind === CapaActionKind.RETRAINING && (
             <>
-              <Select
-                aria-label="People to retrain"
-                multiple
-                value={userIds}
-                onChange={(e) => setUserIds(Array.from(e.target.selectedOptions, (option) => option.value))}
-                className="h-28 sm:col-span-3"
-              >
-                {(lookups?.users ?? []).map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.fullName}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                aria-label="Roles to retrain"
-                multiple
-                value={roleIds}
-                onChange={(e) => setRoleIds(Array.from(e.target.selectedOptions, (option) => option.value))}
-                className="h-28 sm:col-span-2"
-              >
-                {(lookups?.roles ?? []).map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.name}
-                  </option>
-                ))}
-              </Select>
+              <div className="sm:col-span-3">
+                <FormField label="People to retrain" htmlFor="capa-retrain-users" hint="Ctrl-click (Cmd-click on Mac) to choose several.">
+                  <Select
+                    id="capa-retrain-users"
+                    multiple
+                    value={userIds}
+                    onChange={(e) => setUserIds(Array.from(e.target.selectedOptions, (option) => option.value))}
+                    className="h-28"
+                  >
+                    {(lookups?.users ?? []).map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.fullName}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              </div>
+              <div className="sm:col-span-2">
+                <FormField label="Roles to retrain" htmlFor="capa-retrain-roles">
+                  <Select
+                    id="capa-retrain-roles"
+                    multiple
+                    value={roleIds}
+                    onChange={(e) => setRoleIds(Array.from(e.target.selectedOptions, (option) => option.value))}
+                    className="h-28"
+                  >
+                    {(lookups?.roles ?? []).map((role) => (
+                      <option key={role.id} value={role.id}>
+                        {role.name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              </div>
             </>
           )}
-          <Select aria-label="Action type" value={type} onChange={(e) => setType(e.target.value as CapaActionType)}>
-            <option value={CapaActionType.CORRECTIVE}>Corrective</option>
-            <option value={CapaActionType.PREVENTIVE}>Preventive</option>
-          </Select>
-          <Input aria-label="Action description" placeholder="Action…" required value={description} onChange={(e) => setDescription(e.target.value)} className="sm:col-span-2" />
-          <Select aria-label="Action owner" required value={ownerUserId} onChange={(e) => setOwnerUserId(e.target.value)}>
-            <option value="">Owner…</option>
-            {(lookups?.users ?? []).map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.fullName}
-              </option>
-            ))}
-          </Select>
-          <div className="flex gap-2">
-            <Input aria-label="Action due date" type="date" required value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-            <Button type="submit" variant="secondary" size="sm">
-              Add
+          <FormField label="Action type" htmlFor="capa-action-type" required>
+            <Select id="capa-action-type" value={type} onChange={(e) => setType(e.target.value as CapaActionType)}>
+              <option value={CapaActionType.CORRECTIVE}>Corrective</option>
+              <option value={CapaActionType.PREVENTIVE}>Preventive</option>
+            </Select>
+          </FormField>
+          <div className="sm:col-span-2">
+            <FormField label="Action description" htmlFor="capa-action-description" required>
+              <Input id="capa-action-description" required value={description} onChange={(e) => setDescription(e.target.value)} />
+            </FormField>
+          </div>
+          <FormField label="Action owner" htmlFor="capa-action-owner" required>
+            <Select id="capa-action-owner" required value={ownerUserId} onChange={(e) => setOwnerUserId(e.target.value)}>
+              <option value="">Select an owner…</option>
+              {(lookups?.users ?? []).map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.fullName}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="Action due date" htmlFor="capa-action-due" required>
+            <Input id="capa-action-due" type="date" required value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </FormField>
+          <div className="flex justify-end sm:col-span-5">
+            <Button type="submit" variant="secondary">
+              Add action
             </Button>
           </div>
         </form>
@@ -558,13 +581,9 @@ function ActionsCard({
           onCancel={() => setCompleting(null)}
         >
           <p className="text-sm text-neutral-700">{completing.action.description}</p>
-          <Textarea
-            aria-label="Completion note"
-            rows={3}
-            value={completionNote}
-            onChange={(e) => setCompletionNote(e.target.value)}
-            placeholder="What was done (required — recorded on the e-signature)"
-          />
+          <FormField label="Completion note" htmlFor="capa-completion-note" hint="What was done. Recorded on the e-signature." required>
+            <Textarea id="capa-completion-note" rows={3} value={completionNote} onChange={(e) => setCompletionNote(e.target.value)} />
+          </FormField>
         </TwoStepSignDialog>
       )}
     </Card>
@@ -644,17 +663,15 @@ function EffectivenessDialog({
       <p className="text-sm text-neutral-700">
         <strong>Criteria:</strong> {capa.effectivenessCriteria ?? '—'}
       </p>
-      <Select aria-label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as EffectivenessOutcome)}>
-        <option value={EffectivenessOutcome.EFFECTIVE}>Effective</option>
-        <option value={EffectivenessOutcome.NOT_EFFECTIVE}>Not effective — raise a follow-up CAPA</option>
-      </Select>
-      <Textarea
-        aria-label="Justification"
-        rows={3}
-        value={justification}
-        onChange={(e) => setJustification(e.target.value)}
-        placeholder="Justification (required — recorded on the e-signature)"
-      />
+      <FormField label="Outcome" htmlFor="capa-effectiveness-outcome" required>
+        <Select id="capa-effectiveness-outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as EffectivenessOutcome)}>
+          <option value={EffectivenessOutcome.EFFECTIVE}>Effective</option>
+          <option value={EffectivenessOutcome.NOT_EFFECTIVE}>Not effective — raise a follow-up CAPA</option>
+        </Select>
+      </FormField>
+      <FormField label="Justification" htmlFor="capa-effectiveness-justification" hint="Recorded on the e-signature." required>
+        <Textarea id="capa-effectiveness-justification" rows={3} value={justification} onChange={(e) => setJustification(e.target.value)} />
+      </FormField>
     </TwoStepSignDialog>
   );
 }
@@ -675,7 +692,7 @@ function ActionTarget({ action }: { action: CapaActionData }) {
     return (
       <p className="mt-1 text-xs text-neutral-600">
         Revise {revision.docNumber} — {revision.title}
-        {revision.versionId ? ` · revision v${revision.versionLabel} (${(revision.state ?? '').replace(/_/g, ' ')})` : ' · no revision linked yet'}
+        {revision.versionId ? ` · revision v${revision.versionLabel} (${formatEnumLabel(revision.state).toLowerCase()})` : ' · no revision linked yet'}
         {revision.changeNumber ? ` · via ${revision.changeNumber}` : ''}
       </p>
     );
@@ -706,7 +723,7 @@ function RevisionLinker({ documentId, current, onLink }: { documentId: string; c
         <option value="">Choose the revision…</option>
         {linkable.map((version) => (
           <option key={version.versionId} value={version.versionId}>
-            v{version.versionLabel} ({version.state.replace(/_/g, ' ')})
+            v{version.versionLabel} ({formatEnumLabel(version.state).toLowerCase()})
           </option>
         ))}
       </Select>

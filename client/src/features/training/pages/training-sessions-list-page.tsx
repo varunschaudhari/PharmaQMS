@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { ButtonLink } from '../../../components/ui/button';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { ExportAuditButton } from '../../../components/ui/export-audit-button';
-import { Input } from '../../../components/ui/form-controls';
+import { SearchInput } from '../../../components/ui/form-controls';
 import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
@@ -37,7 +37,7 @@ export function TrainingSessionsListPage() {
         }
       />
 
-      <Input
+      <SearchInput
         aria-label="Search sessions"
         placeholder="Search title, trainer, or code…"
         value={search}

@@ -2,7 +2,8 @@ import { QualificationResult, QualificationType } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../../components/ui/button';
-import { Select } from '../../../components/ui/form-controls';
+import { Input, Select } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
 import { Modal } from '../../../components/ui/modal';
 import { useAuth } from '../../auth/context/auth-context';
 import { extractErrorMessage } from '../../../lib/api-error';
@@ -94,31 +95,41 @@ export function QualificationPanel({ equipmentId }: { equipmentId: string }) {
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
       {canEdit && (
-        <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm">
-          <Select name="qualificationType">
-            <option value={QualificationType.IQ}>IQ</option>
-            <option value={QualificationType.OQ}>OQ</option>
-            <option value={QualificationType.PQ}>PQ</option>
-            <option value={QualificationType.REQUALIFICATION}>Requalification</option>
-          </Select>
-          <Select name="result">
-            <option value={QualificationResult.PASS}>Pass</option>
-            <option value={QualificationResult.FAIL}>Fail</option>
-          </Select>
-          <input name="performedDate" aria-label="Performed date" type="date" required className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-          <input name="requalificationFrequencyMonths" type="number" min={1} placeholder="Requal. frequency (months, PQ only)" className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-          <input name="notes" placeholder="Notes (optional)" className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-          <label className="col-span-2 text-xs text-neutral-500">
-            Protocol (required)
-            {/* Not HTML-`required`: file-input constraint validation is unreliable across
-                environments; the mandatory check is enforced in handleSubmit below instead. */}
-            <input name="protocol" type="file" className="mt-1 block w-full text-xs" />
-          </label>
-          <label className="col-span-2 text-xs text-neutral-500">
-            Report (optional — can be attached later)
-            <input name="report" type="file" className="mt-1 block w-full text-xs" />
-          </label>
-          <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="col-span-2 justify-self-end">
+        <form onSubmit={handleSubmit} className="grid gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 sm:grid-cols-2">
+          <FormField label="Qualification type" htmlFor="qual-type" required>
+            <Select id="qual-type" name="qualificationType">
+              <option value={QualificationType.IQ}>IQ</option>
+              <option value={QualificationType.OQ}>OQ</option>
+              <option value={QualificationType.PQ}>PQ</option>
+              <option value={QualificationType.REQUALIFICATION}>Requalification</option>
+            </Select>
+          </FormField>
+          <FormField label="Result" htmlFor="qual-result" required>
+            <Select id="qual-result" name="result">
+              <option value={QualificationResult.PASS}>Pass</option>
+              <option value={QualificationResult.FAIL}>Fail</option>
+            </Select>
+          </FormField>
+          <FormField label="Performed date" htmlFor="qual-performed" required>
+            <Input id="qual-performed" name="performedDate" type="date" required />
+          </FormField>
+          <FormField label="Requalification frequency (months)" htmlFor="qual-frequency" hint="PQ only.">
+            <Input id="qual-frequency" name="requalificationFrequencyMonths" type="number" min={1} />
+          </FormField>
+          <div className="sm:col-span-2">
+            <FormField label="Notes" htmlFor="qual-notes" hint="Optional.">
+              <Input id="qual-notes" name="notes" />
+            </FormField>
+          </div>
+          {/* Not HTML-`required`: file-input constraint validation is unreliable across
+              environments; the mandatory check is enforced in handleSubmit below instead. */}
+          <FormField label="Protocol" htmlFor="qual-protocol" required>
+            <input id="qual-protocol" name="protocol" type="file" className="block w-full" />
+          </FormField>
+          <FormField label="Report" htmlFor="qual-report" hint="Optional — can be attached later.">
+            <input id="qual-report" name="report" type="file" className="block w-full" />
+          </FormField>
+          <Button type="submit" variant="primary" isLoading={recordMutation.isPending} className="justify-self-end sm:col-span-2">
             Record qualification
           </Button>
         </form>
@@ -160,7 +171,9 @@ export function QualificationPanel({ equipmentId }: { equipmentId: string }) {
       {attachingRecordId && (
         <Modal title="Attach qualification report" onClose={() => setAttachingRecordId(null)}>
           <form onSubmit={handleAttachReportSubmit} className="space-y-3">
-            <input name="report" aria-label="Report file" type="file" className="w-full text-sm" />
+            <FormField label="Report file" htmlFor="qual-attach-report" required>
+              <input id="qual-attach-report" name="report" type="file" className="block w-full" />
+            </FormField>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={() => setAttachingRecordId(null)}>
                 Cancel

@@ -136,8 +136,8 @@ describe('CHG-1 CHG-2 CHG-3 CHG-4 CHG-5 ChangeRequestDetailPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sign assessment' }));
     expect(screen.getByRole('button', { name: 'Continue to sign' })).toBeDisabled();
-    await user.selectOptions(screen.getByLabelText('Impacted'), 'no');
-    await user.type(screen.getByLabelText('Assessment notes'), 'No QA impact.');
+    await user.selectOptions(screen.getByLabelText(/^Impacted/), 'no');
+    await user.type(screen.getByLabelText(/^Assessment notes/), 'No QA impact.');
     await sign(user);
     await waitFor(() => expect(api.recordChangeImpact).toHaveBeenCalledWith('cr-1', 'a-qa', 'tok-1', false, 'No QA impact.'));
   });

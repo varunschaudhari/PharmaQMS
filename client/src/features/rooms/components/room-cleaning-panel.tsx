@@ -2,7 +2,8 @@ import { RoomCleaningFrequency } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../../components/ui/button';
-import { Select, Textarea } from '../../../components/ui/form-controls';
+import { Input, Select, Textarea } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
 import { Modal } from '../../../components/ui/modal';
 import { extractErrorMessage } from '../../../lib/api-error';
 import {
@@ -90,48 +91,24 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
           <p className="mt-1 text-sm text-neutral-500">No cleaning schedule configured yet.</p>
         )}
 
-        <form onSubmit={handleScheduleSubmit} className="mt-3 grid grid-cols-2 gap-2 text-sm">
-          <Select name="routineFrequency" defaultValue={schedule?.routineFrequency ?? RoomCleaningFrequency.DAILY}>
-            <option value={RoomCleaningFrequency.PER_SHIFT}>Per shift</option>
-            <option value={RoomCleaningFrequency.DAILY}>Daily</option>
-            <option value={RoomCleaningFrequency.WEEKLY}>Weekly</option>
-          </Select>
-          <input
-            name="fullCleaningIntervalDays"
-            type="number"
-            min={1}
-            placeholder="Full-clean interval (days)"
-            required
-            defaultValue={schedule?.fullCleaningIntervalDays}
-            className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm"
-          />
-          <div>
-            <label htmlFor="next-routine-due" className="block text-xs text-neutral-500">
-              Next routine due
-            </label>
-            <input
-              id="next-routine-due"
-              name="nextRoutineDueDate"
-              type="date"
-              required
-              defaultValue={formatDate(schedule?.nextRoutineDueDate, '')}
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 shadow-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="next-full-due" className="block text-xs text-neutral-500">
-              Next full clean due
-            </label>
-            <input
-              id="next-full-due"
-              name="nextFullDueDate"
-              type="date"
-              required
-              defaultValue={formatDate(schedule?.nextFullDueDate, '')}
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 shadow-sm"
-            />
-          </div>
-          <Button type="submit" variant="primary" isLoading={scheduleMutation.isPending} className="col-span-2 justify-self-end">
+        <form onSubmit={handleScheduleSubmit} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <FormField label="Routine cleaning" htmlFor="room-routine-frequency" required>
+            <Select id="room-routine-frequency" name="routineFrequency" defaultValue={schedule?.routineFrequency ?? RoomCleaningFrequency.DAILY}>
+              <option value={RoomCleaningFrequency.PER_SHIFT}>Per shift</option>
+              <option value={RoomCleaningFrequency.DAILY}>Daily</option>
+              <option value={RoomCleaningFrequency.WEEKLY}>Weekly</option>
+            </Select>
+          </FormField>
+          <FormField label="Full-clean interval (days)" htmlFor="room-full-interval" required>
+            <Input id="room-full-interval" name="fullCleaningIntervalDays" type="number" min={1} required defaultValue={schedule?.fullCleaningIntervalDays} />
+          </FormField>
+          <FormField label="Next routine due" htmlFor="next-routine-due" required>
+            <Input id="next-routine-due" name="nextRoutineDueDate" type="date" required defaultValue={formatDate(schedule?.nextRoutineDueDate, '')} />
+          </FormField>
+          <FormField label="Next full clean due" htmlFor="next-full-due" required>
+            <Input id="next-full-due" name="nextFullDueDate" type="date" required defaultValue={formatDate(schedule?.nextFullDueDate, '')} />
+          </FormField>
+          <Button type="submit" variant="primary" isLoading={scheduleMutation.isPending} className="justify-self-end sm:col-span-2">
             {schedule ? 'Update schedule' : 'Create schedule'}
           </Button>
         </form>
@@ -174,13 +151,9 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
             }}
             className="space-y-3"
           >
-            <Textarea
-              value={amendmentNote}
-              onChange={(event) => setAmendmentNote(event.target.value)}
-              required
-              rows={3}
-              placeholder="What was wrong, and what is the correction?"
-            />
+            <FormField label="Correction" htmlFor="room-cleaning-correction" hint="What was wrong, and what is the correction?" required>
+              <Textarea id="room-cleaning-correction" value={amendmentNote} onChange={(event) => setAmendmentNote(event.target.value)} required rows={3} />
+            </FormField>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={() => setAmendingEntryId(null)}>
                 Cancel

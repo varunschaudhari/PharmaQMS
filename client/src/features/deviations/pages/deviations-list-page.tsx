@@ -7,7 +7,7 @@ import { StatusBadge } from '../../../components/ui/badge';
 import { Button, ButtonLink } from '../../../components/ui/button';
 import { Card, CardHeader } from '../../../components/ui/card';
 import { EmptyState } from '../../../components/ui/empty-state';
-import { Input, Select } from '../../../components/ui/form-controls';
+import { Input, SearchInput, Select } from '../../../components/ui/form-controls';
 import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
@@ -15,9 +15,9 @@ import { exportDeviations, fetchAssignedDeviations, fetchDeviations, fetchDeviat
 import { DEVIATION_CLASSIFICATION_TONE, DEVIATION_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { formatDate } from '../../../lib/tenant-time';
 import { useAuth } from '../../auth/context/auth-context';
+import { formatEnumLabel } from '../../../lib/humanize';
 
 const calendarDate = (iso: string | null): string => (iso ? iso.slice(0, 10) : '—');
-const words = (value: string): string => value.replace(/_/g, ' ');
 
 // DEV-9: the deviation register — filters, trend counts, CSV / PDF export. People without
 // deviations:view see only what they reported or are investigating (DEV-1 / DEV-4).
@@ -61,7 +61,7 @@ function Register() {
     <>
       <Card>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Input aria-label="Search deviations" placeholder="Number, title or batch…" value={filters.search ?? ''} onChange={(e) => set({ search: e.target.value })} />
+          <SearchInput aria-label="Search deviations" placeholder="Number, title or batch…" value={filters.search ?? ''} onChange={(e) => set({ search: e.target.value })} />
           <Select aria-label="Status" value={filters.status ?? ''} onChange={(e) => set({ status: e.target.value || undefined })}>
             <option value="">All statuses</option>
             {Object.values(DeviationStatus).map((status) => (
@@ -82,7 +82,7 @@ function Register() {
             <option value="">All root causes</option>
             {Object.values(RootCauseCategory).map((value) => (
               <option key={value} value={value}>
-                {words(value)}
+                {formatEnumLabel(value)}
               </option>
             ))}
           </Select>
@@ -133,7 +133,7 @@ function TrendList({ title, counts }: { title: string; counts: Record<string, nu
       <ul className="mt-1 space-y-0.5">
         {Object.entries(counts).map(([key, count]) => (
           <li key={key} className="flex justify-between gap-2">
-            <span className="capitalize text-neutral-700">{words(key)}</span>
+            <span className="text-neutral-700">{formatEnumLabel(key)}</span>
             <span className="font-medium">{count}</span>
           </li>
         ))}

@@ -15,6 +15,7 @@ import { Button } from '../../../components/ui/button';
 import { Card, CardHeader } from '../../../components/ui/card';
 import { ChangeReasonDialog } from '../../../components/ui/change-reason-dialog';
 import { Input, Select, Textarea } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
 import { HistoryTab } from '../../../components/ui/history-tab';
 import { PageHeader } from '../../../components/ui/page-header';
 import { SignatureManifest } from '../../../components/ui/signature-manifest';
@@ -50,9 +51,9 @@ import { CHANGE_REQUEST_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { formatDate, formatDateTime } from '../../../lib/tenant-time';
 import { useAuth } from '../../auth/context/auth-context';
 import { ChangeLinkPicker } from '../components/change-link-picker';
+import { formatEnumLabel } from '../../../lib/humanize';
 
 const calendarDate = (iso: string | null): string => (iso ? iso.slice(0, 10) : '—');
-const words = (value: string | null): string => (value ? value.replace(/_/g, ' ') : '—');
 const PRE_APPROVAL: ChangeRequestStatus[] = [ChangeRequestStatus.DRAFT, ChangeRequestStatus.IMPACT_ASSESSMENT];
 const TASK_PLANNING: ChangeRequestStatus[] = [...PRE_APPROVAL, ChangeRequestStatus.APPROVED, ChangeRequestStatus.IMPLEMENTATION];
 
@@ -162,10 +163,10 @@ export function ChangeRequestDetailPage() {
       <Card>
         <CardHeader title="Change" />
         <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-          <Field label="Type">{words(change.changeType)}</Field>
-          <Field label="Duration">{words(change.duration)}</Field>
+          <Field label="Type">{formatEnumLabel(change.changeType)}</Field>
+          <Field label="Duration">{formatEnumLabel(change.duration)}</Field>
           <Field label="Proposed implementation">{calendarDate(change.proposedImplementationDate)}</Field>
-          <Field label="Risk">{words(change.riskClassification)}</Field>
+          <Field label="Risk">{formatEnumLabel(change.riskClassification)}</Field>
           <Field label="Approved">{change.approvedAt ? formatDateTime(change.approvedAt) : '—'}</Field>
           <Field label="Closed">{change.closedAt ? formatDateTime(change.closedAt) : '—'}</Field>
         </dl>
@@ -194,7 +195,7 @@ export function ChangeRequestDetailPage() {
                 <Link to={`/documents/${revision.documentId}`} className="font-medium text-brand-700 hover:underline">
                   {revision.docNumber} v{revision.versionLabel}
                 </Link>{' '}
-                — {revision.title} <span className="text-neutral-500">({words(revision.state)})</span>
+                — {revision.title} <span className="text-neutral-500">({formatEnumLabel(revision.state)})</span>
                 {revision.training.assigned > 0 && (
                   <span className="text-neutral-500">
                     {' '}
@@ -250,7 +251,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
       <dt className="text-xs uppercase tracking-wide text-neutral-500">{label}</dt>
-      <dd className="capitalize text-neutral-900">{children}</dd>
+      <dd className="text-neutral-900">{children}</dd>
     </div>
   );
 }
@@ -410,15 +411,23 @@ function ImpactCard({
       )}
 
       {assessing && canReview && (
-        <form onSubmit={(event) => void saveRisk(event)} className="mt-4 grid grid-cols-1 gap-3 border-t border-neutral-100 pt-3 sm:grid-cols-4">
-          <Select aria-label="Risk" value={risk} onChange={(e) => setRisk(e.target.value as ChangeRisk)}>
-            <option value={ChangeRisk.MINOR}>Minor</option>
-            <option value={ChangeRisk.MAJOR}>Major</option>
-          </Select>
-          <Input aria-label="Risk rationale" placeholder="Rationale…" required value={rationale} onChange={(e) => setRationale(e.target.value)} className="sm:col-span-2" />
-          <Button type="submit" variant="secondary" size="sm">
-            Save risk
-          </Button>
+        <form onSubmit={(event) => void saveRisk(event)} className="mt-4 grid grid-cols-1 gap-4 border-t border-neutral-100 pt-4 sm:grid-cols-4">
+          <FormField label="Risk" htmlFor="chg-risk" required>
+            <Select id="chg-risk" value={risk} onChange={(e) => setRisk(e.target.value as ChangeRisk)}>
+              <option value={ChangeRisk.MINOR}>Minor</option>
+              <option value={ChangeRisk.MAJOR}>Major</option>
+            </Select>
+          </FormField>
+          <div className="sm:col-span-2">
+            <FormField label="Risk rationale" htmlFor="chg-risk-rationale" required>
+              <Input id="chg-risk-rationale" required value={rationale} onChange={(e) => setRationale(e.target.value)} />
+            </FormField>
+          </div>
+          <div className="flex items-end">
+            <Button type="submit" variant="secondary">
+              Save risk
+            </Button>
+          </div>
         </form>
       )}
       {assessing && canReview && (
@@ -444,11 +453,15 @@ function ImpactCard({
           }}
           onCancel={() => setSigning(null)}
         >
-          <Select aria-label="Impacted" value={impact} onChange={(e) => setImpact(e.target.value as 'yes' | 'no')}>
-            <option value="yes">Yes — this function is impacted</option>
-            <option value="no">No impact on this function</option>
-          </Select>
-          <Textarea aria-label="Assessment notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (required — recorded on the e-signature)" />
+          <FormField label="Impacted" htmlFor="chg-impacted" required>
+            <Select id="chg-impacted" value={impact} onChange={(e) => setImpact(e.target.value as 'yes' | 'no')}>
+              <option value="yes">Yes — this function is impacted</option>
+              <option value="no">No impact on this function</option>
+            </Select>
+          </FormField>
+          <FormField label="Assessment notes" htmlFor="chg-assessment-notes" hint="Recorded on the e-signature." required>
+            <Textarea id="chg-assessment-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </FormField>
         </TwoStepSignDialog>
       )}
     </Card>
@@ -536,20 +549,28 @@ function TasksCard({ change, canPlan, userId, lookups, run }: { change: ChangeRe
         })}
       </ul>
       {canPlan && (
-        <form onSubmit={(event) => void add(event)} className="mt-3 grid grid-cols-1 gap-2 border-t border-neutral-100 pt-3 sm:grid-cols-4">
-          <Input aria-label="Task description" placeholder="Task…" required value={description} onChange={(e) => setDescription(e.target.value)} className="sm:col-span-2" />
-          <Select aria-label="Task owner" required value={ownerUserId} onChange={(e) => setOwnerUserId(e.target.value)}>
-            <option value="">Owner…</option>
-            {(lookups?.users ?? []).map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.fullName}
-              </option>
-            ))}
-          </Select>
-          <div className="flex gap-2">
-            <Input aria-label="Task due date" type="date" required value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-            <Button type="submit" variant="secondary" size="sm">
-              Add
+        <form onSubmit={(event) => void add(event)} className="mt-4 grid grid-cols-1 gap-4 border-t border-neutral-100 pt-4 sm:grid-cols-4">
+          <div className="sm:col-span-2">
+            <FormField label="Task description" htmlFor="chg-task-description" required>
+              <Input id="chg-task-description" required value={description} onChange={(e) => setDescription(e.target.value)} />
+            </FormField>
+          </div>
+          <FormField label="Task owner" htmlFor="chg-task-owner" required>
+            <Select id="chg-task-owner" required value={ownerUserId} onChange={(e) => setOwnerUserId(e.target.value)}>
+              <option value="">Select an owner…</option>
+              {(lookups?.users ?? []).map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.fullName}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="Due date" htmlFor="chg-task-due" required>
+            <Input id="chg-task-due" type="date" required value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </FormField>
+          <div className="flex justify-end sm:col-span-4">
+            <Button type="submit" variant="secondary">
+              Add task
             </Button>
           </div>
         </form>
@@ -592,7 +613,9 @@ function VerifyClosureDialog({
       <p className="text-sm text-neutral-700">
         Closing confirms every task is complete, every linked document revision is Effective and any required requalification is done.
       </p>
-      <Textarea aria-label="Verification comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Comment (optional)" />
+      <FormField label="Verification comment" htmlFor="chg-verification-comment" hint="Optional.">
+        <Textarea id="chg-verification-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
+      </FormField>
     </TwoStepSignDialog>
   );
 }

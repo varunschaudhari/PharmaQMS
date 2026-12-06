@@ -1,4 +1,5 @@
 import { clsx } from 'clsx';
+import { Search } from 'lucide-react';
 import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 const CONTROL_BASE =
@@ -20,6 +21,17 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ invalid, className, ...rest }, ref) {
   return <input ref={ref} className={controlClassName(invalid, className)} {...rest} />;
+});
+
+// A filter-bar search box: the shared Input with a leading magnifier icon. Same props as Input;
+// a width class from the caller (e.g. `w-64`) sizes the whole control.
+export const SearchInput = forwardRef<HTMLInputElement, InputProps>(function SearchInput({ invalid, className, ...rest }, ref) {
+  return (
+    <div className={clsx('relative', className)}>
+      <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+      <input ref={ref} className={controlClassName(invalid, 'pl-9')} {...rest} />
+    </div>
+  );
 });
 
 export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {

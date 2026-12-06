@@ -42,9 +42,9 @@ import { CAPA_STATUS_TONE, DEVIATION_CLASSIFICATION_TONE, DEVIATION_STATUS_TONE,
 import { formatDate, formatDateTime } from '../../../lib/tenant-time';
 import { useAuth } from '../../auth/context/auth-context';
 import { ExtendDueDateDialog } from '../components/extend-due-date-dialog';
+import { formatEnumLabel } from '../../../lib/humanize';
 
 const calendarDate = (iso: string | null): string => (iso ? iso.slice(0, 10) : '—');
-const words = (value: string | null): string => (value ? value.replace(/_/g, ' ') : '—');
 const OPEN_STATUSES: DeviationStatus[] = [DeviationStatus.LOGGED, DeviationStatus.UNDER_INVESTIGATION, DeviationStatus.PENDING_QA_CLOSURE];
 
 // DEV (SPEC.md §7.5): deviation detail — triage (e-signed, DEV-3), investigation and attachments
@@ -133,7 +133,7 @@ export function DeviationDetailPage() {
       <Card>
         <CardHeader title="Report" />
         <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          <Field label="Type">{words(deviation.type)}</Field>
+          <Field label="Type">{formatEnumLabel(deviation.type)}</Field>
           <Field label="Classification">
             {deviation.classification ? <StatusBadge {...toneFor(DEVIATION_CLASSIFICATION_TONE, deviation.classification)} /> : 'Not triaged'}
           </Field>
@@ -395,7 +395,7 @@ function InvestigationCard({
                 <option value="">Choose…</option>
                 {Object.values(RootCauseCategory).map((value) => (
                   <option key={value} value={value}>
-                    {words(value)}
+                    {formatEnumLabel(value)}
                   </option>
                 ))}
               </Select>
@@ -413,8 +413,8 @@ function InvestigationCard({
         </form>
       ) : (
         <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          <Field label="Method">{words(deviation.rootCauseMethod)}</Field>
-          <Field label="Category">{words(deviation.rootCauseCategory)}</Field>
+          <Field label="Method">{formatEnumLabel(deviation.rootCauseMethod)}</Field>
+          <Field label="Category">{formatEnumLabel(deviation.rootCauseCategory)}</Field>
           <Field label="Analysis">
             <span className="whitespace-pre-wrap">{deviation.rootCauseAnalysis ?? '—'}</span>
           </Field>

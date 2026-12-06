@@ -2,7 +2,8 @@ import { SignatureMeaning } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../../components/ui/button';
-import { Textarea } from '../../../components/ui/form-controls';
+import { Input, Textarea } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
 import { TwoStepSignDialog } from '../../../components/ui/two-step-sign-dialog';
 import { useAuth } from '../../auth/context/auth-context';
 import { extractErrorMessage } from '../../../lib/api-error';
@@ -82,11 +83,19 @@ export function PmPanel({ equipmentId }: { equipmentId: string }) {
         )}
 
         {canEdit && (
-          <form onSubmit={handlePlanSubmit} className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <input name="frequencyMonths" type="number" min={1} placeholder="Frequency (months)" required defaultValue={plan?.frequencyMonths} className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-            <input name="nextDueDate" aria-label="Next due date" type="date" required defaultValue={formatDate(plan?.nextDueDate, '')} className="rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-            <textarea name="checklistText" placeholder="Checklist (what to check)" required defaultValue={plan?.checklistText} rows={2} className="col-span-2 rounded-md border border-neutral-300 px-3 py-2 shadow-sm" />
-            <Button type="submit" variant="primary" isLoading={planMutation.isPending} className="col-span-2 justify-self-end">
+          <form onSubmit={handlePlanSubmit} className="mt-4 grid gap-4 sm:grid-cols-2">
+            <FormField label="Frequency (months)" htmlFor="pm-frequency" required>
+              <Input id="pm-frequency" name="frequencyMonths" type="number" min={1} required defaultValue={plan?.frequencyMonths} />
+            </FormField>
+            <FormField label="Next due date" htmlFor="pm-next-due" required>
+              <Input id="pm-next-due" name="nextDueDate" type="date" required defaultValue={formatDate(plan?.nextDueDate, '')} />
+            </FormField>
+            <div className="sm:col-span-2">
+              <FormField label="Checklist" htmlFor="pm-checklist" hint="What to check at each PM." required>
+                <Textarea id="pm-checklist" name="checklistText" required defaultValue={plan?.checklistText} rows={2} />
+              </FormField>
+            </div>
+            <Button type="submit" variant="primary" isLoading={planMutation.isPending} className="justify-self-end sm:col-span-2">
               {plan ? 'Update plan' : 'Create plan'}
             </Button>
           </form>
@@ -128,12 +137,9 @@ export function PmPanel({ equipmentId }: { equipmentId: string }) {
           }}
           onCancel={closeCompletionDialog}
         >
-          <Textarea
-            value={completionNote}
-            onChange={(event) => setCompletionNote(event.target.value)}
-            rows={3}
-            placeholder="Completion note (required)"
-          />
+          <FormField label="Completion note" htmlFor="pm-completion-note" required>
+            <Textarea id="pm-completion-note" value={completionNote} onChange={(event) => setCompletionNote(event.target.value)} rows={3} />
+          </FormField>
         </TwoStepSignDialog>
       )}
     </section>

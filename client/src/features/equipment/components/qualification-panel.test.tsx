@@ -51,9 +51,9 @@ describe('EQP-8 QualificationPanel', () => {
     renderPanel(['equipment:edit']);
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Record qualification' })).toBeInTheDocument());
-    await user.type(screen.getByLabelText('Performed date'), '2026-01-01');
+    await user.type(screen.getByLabelText(/^Performed date/), '2026-01-01');
     const protocolFile = new File(['protocol'], 'protocol.pdf', { type: 'application/pdf' });
-    await user.upload(screen.getByLabelText('Protocol (required)'), protocolFile);
+    await user.upload(screen.getByLabelText(/^Protocol/), protocolFile);
     await user.click(screen.getByRole('button', { name: 'Record qualification' }));
 
     await waitFor(() =>
@@ -72,7 +72,7 @@ describe('EQP-8 QualificationPanel', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Attach report' })).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Attach report' }));
     const reportFile = new File(['report'], 'report.pdf', { type: 'application/pdf' });
-    await user.upload(screen.getByLabelText('Report file'), reportFile);
+    await user.upload(screen.getByLabelText(/^Report file/), reportFile);
     await user.click(screen.getByRole('button', { name: 'Attach' }));
 
     await waitFor(() => expect(attachQualificationReport).toHaveBeenCalledWith('eq-1', 'r1', reportFile));

@@ -7,16 +7,16 @@ import { StatusBadge } from '../../../components/ui/badge';
 import { Button, ButtonLink } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { EmptyState } from '../../../components/ui/empty-state';
-import { Input, Select } from '../../../components/ui/form-controls';
+import { SearchInput, Select } from '../../../components/ui/form-controls';
 import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { exportCapas, fetchAssignedCapas, fetchCapaMetrics, fetchCapas, type CapaFilters } from '../../../lib/quality-api';
 import { CAPA_STATUS_TONE, toneFor } from '../../../lib/status-tone';
 import { useAuth } from '../../auth/context/auth-context';
+import { formatEnumLabel } from '../../../lib/humanize';
 
 const calendarDate = (iso: string | null): string => (iso ? iso.slice(0, 10) : '—');
-const words = (value: string): string => value.replace(/_/g, ' ');
 const percent = (value: number | null): string => (value === null ? '—' : `${value}%`);
 
 // CAPA-8: the CAPA register with metrics (on-time closure, effectiveness, ageing) and CSV / PDF
@@ -74,7 +74,7 @@ function Register() {
 
       <Card>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Input aria-label="Search CAPAs" placeholder="Number or title…" value={filters.search ?? ''} onChange={(e) => set({ search: e.target.value })} />
+          <SearchInput aria-label="Search CAPAs" placeholder="Number or title…" value={filters.search ?? ''} onChange={(e) => set({ search: e.target.value })} />
           <Select aria-label="Status" value={filters.status ?? ''} onChange={(e) => set({ status: e.target.value || undefined })}>
             <option value="">All statuses</option>
             {Object.values(CapaStatus).map((status) => (
@@ -87,7 +87,7 @@ function Register() {
             <option value="">All sources</option>
             {Object.values(CapaSource).map((source) => (
               <option key={source} value={source}>
-                {words(source)}
+                {formatEnumLabel(source)}
               </option>
             ))}
           </Select>

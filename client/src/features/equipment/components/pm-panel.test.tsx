@@ -39,10 +39,10 @@ describe('EQP-9 PmPanel', () => {
     upsertPmPlan.mockResolvedValue({});
     renderPanel(['equipment:edit']);
 
-    await waitFor(() => expect(screen.getByPlaceholderText('Frequency (months)')).toBeInTheDocument());
-    await user.type(screen.getByPlaceholderText('Frequency (months)'), '6');
-    await user.type(screen.getByLabelText('Next due date'), '2026-01-01');
-    await user.type(screen.getByPlaceholderText('Checklist (what to check)'), 'Check belts, lubricate bearings.');
+    await waitFor(() => expect(screen.getByLabelText(/^Frequency/)).toBeInTheDocument());
+    await user.type(screen.getByLabelText(/^Frequency/), '6');
+    await user.type(screen.getByLabelText(/^Next due date/), '2026-01-01');
+    await user.type(screen.getByLabelText(/^Checklist/), 'Check belts, lubricate bearings.');
     await user.click(screen.getByRole('button', { name: 'Create plan' }));
 
     await waitFor(() =>
@@ -65,7 +65,7 @@ describe('EQP-9 PmPanel', () => {
 
     const continueButton = screen.getByRole('button', { name: 'Continue to sign' });
     expect(continueButton).toBeDisabled();
-    await user.type(screen.getByPlaceholderText('Completion note (required)'), 'Serviced per checklist.');
+    await user.type(screen.getByLabelText(/^Completion note/), 'Serviced per checklist.');
     expect(continueButton).toBeEnabled();
     await user.click(continueButton);
 

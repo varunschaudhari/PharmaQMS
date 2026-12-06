@@ -7,7 +7,7 @@ import { StatusBadge } from '../../../components/ui/badge';
 import { ButtonLink } from '../../../components/ui/button';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { ExportAuditButton } from '../../../components/ui/export-audit-button';
-import { Input } from '../../../components/ui/form-controls';
+import { SearchInput } from '../../../components/ui/form-controls';
 import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
@@ -49,7 +49,7 @@ export function MaterialLotsListPage() {
         }
       />
 
-      <Input
+      <SearchInput
         aria-label="Search material lots"
         placeholder="Search lot code or material…"
         value={search}

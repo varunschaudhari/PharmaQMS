@@ -46,7 +46,7 @@ describe('EQP-7 MaintenanceTaskPanel', () => {
     renderPanel(['equipment:edit']);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Close (completion note)' })).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Close (completion note)' }));
-    await user.type(screen.getByPlaceholderText('Completion note (required)'), 'Replaced the door seal.');
+    await user.type(screen.getByLabelText(/^Completion note/), 'Replaced the door seal.');
     await user.click(screen.getByRole('button', { name: 'Close task' }));
 
     await waitFor(() => expect(closeMaintenanceTask).toHaveBeenCalledWith('task-1', 'Replaced the door seal.'));

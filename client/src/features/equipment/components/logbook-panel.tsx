@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Textarea } from '../../../components/ui/form-controls';
+import { FormField } from '../../../components/ui/form-field';
 import { Modal } from '../../../components/ui/modal';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { createLogbookAmendment, fetchLogbook, openLogbookPhoto } from '../../../lib/equipment-api';
@@ -84,13 +85,9 @@ export function LogbookPanel({ equipmentId }: { equipmentId: string }) {
             }}
             className="space-y-3"
           >
-            <Textarea
-              value={amendmentNote}
-              onChange={(event) => setAmendmentNote(event.target.value)}
-              required
-              rows={3}
-              placeholder="What was wrong, and what is the correction?"
-            />
+            <FormField label="Correction" htmlFor="logbook-correction" hint="What was wrong, and what is the correction?" required>
+              <Textarea id="logbook-correction" value={amendmentNote} onChange={(event) => setAmendmentNote(event.target.value)} required rows={3} />
+            </FormField>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={() => setAmendingEntryId(null)}>
                 Cancel
