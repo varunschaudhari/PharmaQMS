@@ -1,5 +1,6 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { createHash } from 'node:crypto';
 import { InjectModel } from '@nestjs/mongoose';
 import {
   DOCUMENT_VERSION_CHANGED_EVENT,
@@ -67,6 +68,8 @@ const IN_FLIGHT_STATES = [
 
 @Injectable()
 export class DocumentsService {
+  private readonly logger = new Logger(DocumentsService.name);
+
   constructor(
     @InjectModel(DocumentEntity.name) private readonly documentModel: Model<DocumentEntityDocument>,
     @InjectModel(DocumentVersion.name) private readonly versionModel: Model<DocumentVersionDocument>,
@@ -337,6 +340,7 @@ export class DocumentsService {
       );
     }
 
+    // PLT-3 / Iron Rule 4: the signature covers the content of the version being obsoleted.
     await this.esignService.createSignature({
       tenantId,
       userId: signer.userId,
@@ -345,9 +349,8 @@ export class DocumentsService {
       entityType: DOCUMENT_ENTITY_TYPE,
       entityId: document._id.toString(),
       entitySnapshot: {
-        docNumber: document.docNumber,
-        version: formatVersionLabel(effective.majorVersion, effective.minorVersion),
         action: 'obsolete',
+        version: versionSignatureSnapshot(document, effective, await this.verifiedFileSha256(effective)),
       },
       reason,
     });
@@ -406,6 +409,8 @@ export class DocumentsService {
     const newMajor = latest.majorVersion;
     const newMinor = latest.minorVersion + 1;
 
+    // PLT-3 / Iron Rule 4: the reviewer attests to the content of the version being reaffirmed.
+    const fileSha256 = await this.verifiedFileSha256(effective);
     await this.esignService.createSignature({
       tenantId,
       userId: signer.userId,
@@ -414,9 +419,9 @@ export class DocumentsService {
       entityType: DOCUMENT_ENTITY_TYPE,
       entityId: document._id.toString(),
       entitySnapshot: {
-        docNumber: document.docNumber,
-        reaffirmedVersion: formatVersionLabel(effective.majorVersion, effective.minorVersion),
         action: 'periodic-review-reaffirm',
+        reaffirmedVersion: versionSignatureSnapshot(document, effective, fileSha256),
+        newVersion: formatVersionLabel(newMajor, newMinor),
       },
       reason: note,
     });
@@ -433,6 +438,7 @@ export class DocumentsService {
       fileName: effective.fileName,
       fileContentType: effective.fileContentType,
       fileSize: effective.fileSize,
+      fileSha256,
       effectiveDate: new Date(),
       createdByUserId: signer.userId,
     });
@@ -541,6 +547,15 @@ export class DocumentsService {
     return this.workflowService.findInstanceForEntity(tenantId, DOCUMENT_VERSION_ENTITY_TYPE, versionId);
   }
 
+  // PLT-3 / Iron Rule 4: what an approval signature on this version attests to, built on the server
+  // from the stored record (never from what a browser sends): the document's identity and title,
+  // the version, its change summary and change request, and the SHA-256 of the file as stored now.
+  async buildVersionSignatureSnapshot(tenantId: string, versionId: string): Promise<Record<string, unknown>> {
+    const version = await this.findVersionOrThrow(tenantId, versionId);
+    const document = await this.findDocumentOrThrow(tenantId, version.documentId.toString());
+    return versionSignatureSnapshot(document, version, await this.verifiedFileSha256(version));
+  }
+
   async getVersionFile(tenantId: string, versionId: string): Promise<StoredFile & { fileName: string }> {
     const version = await this.findVersionOrThrow(tenantId, versionId);
     const stored = await this.fileStorage.get(version.fileKey);
@@ -622,6 +637,7 @@ export class DocumentsService {
       fileName: file.originalname,
       fileContentType: file.mimetype,
       fileSize: file.size,
+      fileSha256: sha256Hex(file.buffer),
       createdByUserId: actor.userId,
     });
     // Key includes the version id so it is unique and immutable per version (CLAUDE.md).
@@ -748,6 +764,24 @@ export class DocumentsService {
     this.eventEmitter.emit(DOCUMENT_TRAINING_TARGET_CHANGED_EVENT, event);
   }
 
+  // PLT-3 / Iron Rule 4: the SHA-256 of the version's file as stored now. Refuses (nothing gets
+  // signed) when it differs from the hash recorded at upload, i.e. the stored file was altered.
+  private async verifiedFileSha256(version: DocumentVersionDocument): Promise<string> {
+    const stored = await this.fileStorage.get(version.fileKey);
+    const digest = sha256Hex(stored.buffer);
+    if (version.fileSha256 && version.fileSha256 !== digest) {
+      this.logger.error(
+        `Integrity check failed: stored file ${version.fileKey} of document version ${version._id.toString()} hashes to ${digest}, uploaded as ${version.fileSha256}.`,
+      );
+      throw new AppException(
+        ErrorCode.INTERNAL_ERROR,
+        `The stored file of version ${formatVersionLabel(version.majorVersion, version.minorVersion)} no longer matches the file that was uploaded, so it cannot be signed. Contact your system administrator.`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+    return digest;
+  }
+
   private assertValidFile(file: UploadedDocumentFile | undefined): asserts file is UploadedDocumentFile {
     if (!file) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, 'A document file (PDF/DOCX) is required.', HttpStatus.BAD_REQUEST);
@@ -798,6 +832,34 @@ function toVersionData(version: DocumentVersionDocument): DocumentVersionData {
     createdAt: (version as unknown as { createdAt: Date }).createdAt.toISOString(),
     changeRequestId: version.changeRequestId ?? null,
     changeRequestNumber: version.changeRequestNumber ?? null,
+  };
+}
+
+function sha256Hex(buffer: Buffer): string {
+  return createHash('sha256').update(buffer).digest('hex');
+}
+
+// PLT-3 / Iron Rule 4: the signed content of one version (see buildVersionSignatureSnapshot).
+function versionSignatureSnapshot(
+  document: DocumentEntityDocument,
+  version: DocumentVersionDocument,
+  fileSha256: string,
+): Record<string, unknown> {
+  return {
+    documentId: document._id.toString(),
+    docNumber: document.docNumber,
+    title: document.title,
+    docType: document.docType,
+    versionId: version._id.toString(),
+    version: formatVersionLabel(version.majorVersion, version.minorVersion),
+    changeSummary: version.changeSummary,
+    changeRequestNumber: version.changeRequestNumber ?? null,
+    file: {
+      name: version.fileName,
+      contentType: version.fileContentType,
+      size: version.fileSize,
+      sha256: fileSha256,
+    },
   };
 }
 

@@ -21,6 +21,7 @@ import { Role, RoleDocument, RoleSchema } from '../../auth/schemas/role.schema';
 import { User, UserDocument, UserSchema } from '../../auth/schemas/user.schema';
 import { esignConfig } from '../../esign/config/esign.config';
 import { EsignService } from '../../esign/esign.service';
+import { hashEntitySnapshot } from '../../esign/snapshot-hash.util';
 import { Signature, SignatureSchema } from '../../esign/schemas/signature.schema';
 import { SigningTokenUsage, SigningTokenUsageSchema } from '../../esign/schemas/signing-token-usage.schema';
 import { Tenant, TenantSchema } from '../../tenant/schemas/tenant.schema';
@@ -425,6 +426,7 @@ describe('PLT-4 WorkflowService', () => {
           throw new AppException(ErrorCode.VALIDATION_ERROR, 'The record is not awaiting approval.', HttpStatus.BAD_REQUEST);
         },
         apply,
+        buildSignatureSnapshot: async () => ({}),
       });
       const submitted = await workflowService.submit(tenant, 'RefusingRecord', 'rec-refused', author);
       const token = await signingTokenFor(tenant, reviewer.actor, reviewer.password);
@@ -459,6 +461,7 @@ describe('PLT-4 WorkflowService', () => {
           const saved = await workflowService.getInstance(change.tenantId, (await workflowService.findInstanceForEntity(change.tenantId, change.entityType, change.entityId))!.id);
           calls.push(`apply:${change.action}:${saved.status}:${saved.currentStepIndex}`);
         },
+        buildSignatureSnapshot: async () => ({}),
       });
       const emitter = moduleRef.get(EventEmitter2);
       const listener = (event: WorkflowStepChangedEvent) => calls.push(`event:${event.action}`);
@@ -500,6 +503,7 @@ describe('PLT-4 WorkflowService', () => {
         apply: async () => {
           throw new Error('Record store unavailable');
         },
+        buildSignatureSnapshot: async () => ({}),
       });
       const emitted: WorkflowStepChangedEvent[] = [];
       const emitter = moduleRef.get(EventEmitter2);
@@ -517,9 +521,33 @@ describe('PLT-4 WorkflowService', () => {
       expect(emitted).toHaveLength(0);
     });
 
+    it('PLT-3 / PLT-4 (Iron Rule 4): a bound record is signed over the snapshot its module builds on the server, never the one the caller sends', async () => {
+      const tenant = tenantId();
+      const { reviewer } = await seedBoundTemplate(tenant, 'SnapshotRecord');
+      const serverSnapshot = { code: 'SR-001', content: { sha256: 'abc123' } };
+      const requested: Array<{ tenantId: string; entityId: string }> = [];
+      moduleRef.get(WorkflowRecordBindingRegistry).register('SnapshotRecord', {
+        assertCanApply: async () => undefined,
+        apply: async () => undefined,
+        buildSignatureSnapshot: async (snapshotTenantId, entityId) => {
+          requested.push({ tenantId: snapshotTenantId, entityId });
+          return serverSnapshot;
+        },
+      });
+      const submitted = await workflowService.submit(tenant, 'SnapshotRecord', 'rec-snap', author);
+      const token = await signingTokenFor(tenant, reviewer.actor, reviewer.password);
+      const forged = { code: 'SR-001', content: { sha256: 'something-else' } };
+      await workflowService.actOnStep(tenant, submitted.after.id, reviewer.actor, { action: WorkflowAction.APPROVE, signingToken: token, entitySnapshot: forged });
+
+      const [signature] = await esignService.findForEntity(tenant, 'SnapshotRecord', 'rec-snap');
+      expect(signature.snapshotHash).toBe(hashEntitySnapshot(serverSnapshot));
+      expect(signature.snapshotHash).not.toBe(hashEntitySnapshot(forged));
+      expect(requested).toEqual([{ tenantId: tenant, entityId: 'rec-snap' }]);
+    });
+
     it('PLT-4: an entity type can have only one binding', () => {
       const registry = moduleRef.get(WorkflowRecordBindingRegistry);
-      const binding = { assertCanApply: async () => undefined, apply: async () => undefined };
+      const binding = { assertCanApply: async () => undefined, apply: async () => undefined, buildSignatureSnapshot: async () => ({}) };
       registry.register('OnceOnly', binding);
       expect(() => registry.register('OnceOnly', binding)).toThrow('already registered');
       expect(registry.get('OnceOnly')).toBe(binding);

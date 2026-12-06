@@ -1,4 +1,5 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { createHash } from 'node:crypto';
 import { getModelToken, MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -320,5 +321,80 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
     expect(backfill).toHaveLength(1);
     expect(backfill[0]).toMatchObject({ versionId: document.latestVersion.id, state: DocumentVersionState.EFFECTIVE });
     expect(await documentsService.buildVersionEvents(id())).toEqual([]);
+  });
+  describe('PLT-3 (Iron Rule 4) document signatures are bound to the document content', () => {
+    const sha256 = (buffer: Buffer) => createHash('sha256').update(buffer).digest('hex');
+    const signer = () => ({ userId: id(), tenantId: '', fullName: 'Quinn QA Head' });
+    function mockSignatures(): jest.Mock {
+      const createSignature = jest.fn().mockResolvedValue({});
+      (moduleRef.get(EsignService) as unknown as { createSignature: jest.Mock }).createSignature = createSignature;
+      return createSignature;
+    }
+
+    it('PLT-3 / DOC-3: a version records its file SHA-256 at upload, and its signature snapshot is built from the stored record, file hash included', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      const document = await createSop(tenantId, departmentId, 'Gowning procedure');
+      const version = await versionModel.findById(document.latestVersion.id);
+      expect(version!.fileSha256).toBe(sha256(pdfFile().buffer));
+
+      const snapshot = await documentsService.buildVersionSignatureSnapshot(tenantId, document.latestVersion.id);
+      expect(snapshot).toEqual({
+        documentId: document.id,
+        docNumber: document.docNumber,
+        title: 'Gowning procedure',
+        docType: DocumentType.SOP,
+        versionId: document.latestVersion.id,
+        version: '1.0',
+        changeSummary: null,
+        changeRequestNumber: null,
+        file: { name: 'sop.pdf', contentType: 'application/pdf', size: 1234, sha256: sha256(pdfFile().buffer) },
+      });
+      // Iron Rule 5: another tenant cannot build it.
+      await expect(documentsService.buildVersionSignatureSnapshot(id(), document.latestVersion.id)).rejects.toThrow('Document version not found.');
+    });
+
+    it('PLT-3 (Iron Rule 4): a version whose stored file no longer matches the upload cannot be signed', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      const document = await createSop(tenantId, departmentId);
+      const version = await versionModel.findById(document.latestVersion.id);
+      storage.files.set(version!.fileKey, { buffer: Buffer.from('%PDF-1.7 altered'), contentType: 'application/pdf' });
+
+      await expect(documentsService.buildVersionSignatureSnapshot(tenantId, document.latestVersion.id)).rejects.toThrow(
+        'The stored file of version 1.0 no longer matches the file that was uploaded, so it cannot be signed.',
+      );
+    });
+
+    it('PLT-3: a version uploaded before file hashes were recorded is hashed from its stored file when signed', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      const document = await createSop(tenantId, departmentId);
+      await versionModel.updateOne({ _id: document.latestVersion.id }, { $set: { fileSha256: null } });
+
+      const snapshot = await documentsService.buildVersionSignatureSnapshot(tenantId, document.latestVersion.id);
+      expect((snapshot.file as { sha256: string }).sha256).toBe(sha256(pdfFile().buffer));
+    });
+
+    it('DOC-7 / DOC-6: obsolescence and periodic-review reaffirmation sign the content of the version they act on, file hash included', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      const createSignature = mockSignatures();
+
+      const toObsolete = await createSop(tenantId, departmentId, 'Retired procedure');
+      await makeEffective(tenantId, toObsolete.latestVersion.id);
+      const obsoletedSnapshot = await documentsService.buildVersionSignatureSnapshot(tenantId, toObsolete.latestVersion.id);
+      await documentsService.obsoleteDocument(tenantId, { ...signer(), tenantId }, toObsolete.id, 'Process discontinued.');
+      expect(createSignature.mock.calls[0][0].entitySnapshot).toEqual({ action: 'obsolete', version: obsoletedSnapshot });
+
+      const toReaffirm = await createSop(tenantId, departmentId, 'Current procedure');
+      await makeEffective(tenantId, toReaffirm.latestVersion.id);
+      const reaffirmedSnapshot = await documentsService.buildVersionSignatureSnapshot(tenantId, toReaffirm.latestVersion.id);
+      const reaffirmed = await documentsService.reaffirmDocument(tenantId, { ...signer(), tenantId }, toReaffirm.id, 'Still accurate.');
+      expect(createSignature.mock.calls[1][0].entitySnapshot).toEqual({
+        action: 'periodic-review-reaffirm',
+        reaffirmedVersion: reaffirmedSnapshot,
+        newVersion: '1.1',
+      });
+      // The reaffirmed version shares the immutable file — and so its recorded hash.
+      const newVersion = await versionModel.findById(reaffirmed.effectiveVersion!.id);
+      expect(newVersion!.fileSha256).toBe(sha256(pdfFile().buffer));
+    });
   });
 });

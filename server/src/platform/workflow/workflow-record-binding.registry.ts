@@ -24,12 +24,16 @@ export interface WorkflowRecordChange {
 //   instance is saved. Throw (an AppException) to refuse the step; nothing has changed yet.
 // - apply runs after the instance is saved and before the step-changed event is emitted; an error
 //   reaches the caller instead of being logged and lost.
+// - buildSignatureSnapshot (PLT-3 / Iron Rule 4) returns the record's signed content, built on
+//   the server from the stored record. An approval signs this snapshot's SHA-256, never the one
+//   the caller sent, so the signature is bound to what the record actually holds.
 // A record type with a binding is submitted only through its own module, which checks the record
 // first; the generic submit endpoint refuses it (see WorkflowController.submit).
 // Contract for implementations: query ONLY within change.tenantId (Iron Rule 5).
 export interface WorkflowRecordBinding {
   assertCanApply(change: WorkflowRecordChange): Promise<void>;
   apply(change: WorkflowRecordChange): Promise<void>;
+  buildSignatureSnapshot(tenantId: string, entityId: string): Promise<Record<string, unknown>>;
 }
 
 // PLT-4: business modules register a binding per entity type in their module's onModuleInit (like

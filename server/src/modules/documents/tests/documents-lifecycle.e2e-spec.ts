@@ -23,6 +23,9 @@ import { Department, DepartmentDocument } from '../../../platform/tenant/schemas
 import { NumberingScheme, NumberingSchemeDocument } from '../../../platform/numbering/schemas/numbering-scheme.schema';
 import { WorkflowEntityLabelRegistry } from '../../../platform/workflow/workflow-entity-label.registry';
 import { WorkflowService } from '../../../platform/workflow/workflow.service';
+import { hashEntitySnapshot } from '../../../platform/esign/snapshot-hash.util';
+import { DocumentsService } from '../documents.service';
+import { createHash } from 'node:crypto';
 
 describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
   let app: INestApplication;
@@ -284,6 +287,26 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
       .set('Authorization', `Bearer ${authorToken}`);
     const version = (versions.body.data as Array<{ id: string; state: string }>).find((v) => v.id === versionId);
     expect(version!.state).toBe(DocumentVersionState.DRAFT);
+  });
+
+  it('PLT-3 / DOC-3 (Iron Rule 4): every approval signature is bound to the version content — the server-built snapshot with the file SHA-256, whatever the browser sends', async () => {
+    const { documentId, versionId } = await createDocument('Compressed air sampling');
+    const instanceId = await submit(documentId, versionId);
+    const forged = { entityType: 'DocumentVersion', entityId: versionId };
+    await act(deptHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(deptHeadToken), entitySnapshot: forged });
+    await act(qaHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(qaHeadToken), entitySnapshot: forged });
+
+    const snapshot = await app.get(DocumentsService).buildVersionSignatureSnapshot(tenantId, versionId);
+    // The bytes uploaded by createDocument().
+    expect((snapshot.file as { sha256: string }).sha256).toBe(createHash('sha256').update(Buffer.from('%PDF-1.7 Compressed air sampling')).digest('hex'));
+    expect(snapshot).toMatchObject({ title: 'Compressed air sampling', version: '1.0' });
+
+    const signatures = await request(server())
+      .get(`/api/v1/esign/DocumentVersion/${versionId}/signatures`)
+      .set('Authorization', `Bearer ${authorToken}`);
+    const hashes = (signatures.body.data as Array<{ snapshotHash: string }>).map((signature) => signature.snapshotHash);
+    expect(hashes).toEqual([hashEntitySnapshot(snapshot), hashEntitySnapshot(snapshot)]);
+    expect(hashes).not.toContain(hashEntitySnapshot(forged));
   });
 
   it('PLT-4 / DOC-3 / CHG-6: even a user with documents:edit cannot submit a DocumentVersion through the generic workflow endpoint — only the documents module submits it', async () => {

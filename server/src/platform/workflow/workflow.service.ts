@@ -252,6 +252,9 @@ export class WorkflowService {
     // is signed or saved.
     const binding = this.recordBindings.get(instance.entityType);
     await binding?.assertCanApply(change);
+    // PLT-3 / Iron Rule 4: a bound record's signed content is built on the server from the stored
+    // record; the caller's snapshot is used only for record types without a binding.
+    const signedSnapshot = binding ? await binding.buildSignatureSnapshot(change.tenantId, change.entityId) : entitySnapshot;
 
     // PLT-3 / Iron Rule 4: approving IS an e-signature. verifyAndConsumeSigningToken enforces a
     // fresh, single-use credential challenge — a valid session alone is never sufficient.
@@ -263,7 +266,7 @@ export class WorkflowService {
       meaning: step.signatureMeaning,
       entityType: instance.entityType,
       entityId: instance.entityId,
-      entitySnapshot,
+      entitySnapshot: signedSnapshot,
       reason: comment,
     });
 

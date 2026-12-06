@@ -70,6 +70,11 @@ export class DocumentVersionWorkflowBinding implements WorkflowRecordBinding {
     await this.plan(change);
   }
 
+  // PLT-3 / Iron Rule 4: approvers sign the version's stored content, file hash included.
+  buildSignatureSnapshot(tenantId: string, versionId: string): Promise<Record<string, unknown>> {
+    return this.documentsService.buildVersionSignatureSnapshot(tenantId, versionId);
+  }
+
   async apply(change: WorkflowRecordChange): Promise<void> {
     const states = await this.plan(change);
     for (const [index, state] of states.entries()) {
