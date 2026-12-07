@@ -69,6 +69,11 @@ export class TrainingService {
   // (re)assigned since the request, or who has trained on this version since it, is left alone.
   @OnEvent(RETRAINING_REQUESTED_EVENT)
   async handleRetrainingRequested(event: RetrainingRequestedEvent): Promise<void> {
+    // A CAPA asks for retraining on the version Effective at the time. Once another version has
+    // taken over, or the document is obsolete (Training's own copy of the target), a re-sent
+    // request assigns nothing: training on a superseded version would never close.
+    const target = await this.targetModel.findOne({ tenantId: event.tenantId, documentId: event.documentId });
+    if (target && target.effectiveVersionId !== event.versionId) return;
     const requestedAt = new Date(event.requestedAt);
     for (const userId of event.userIds) {
       const user = await this.userModel.findOne({ _id: userId, tenantId: event.tenantId, isActive: true });
@@ -80,6 +85,23 @@ export class TrainingService {
         status: TrainingAssignmentStatus.PENDING,
       });
       if (pending) {
+        // The CAPA names this person: their pending training on the document is now CAPA-required,
+        // so leaving the distribution list no longer closes it (TRN-1 "no longer required").
+        if (pending.source !== TrainingAssignmentSource.RETRAINING && pending.versionId === event.versionId) {
+          const before = { source: pending.source ?? null };
+          pending.source = TrainingAssignmentSource.RETRAINING;
+          await pending.save();
+          await this.auditService.record({
+            tenantId: event.tenantId,
+            actor: null,
+            entityType: TRAINING_ASSIGNMENT_ENTITY_TYPE,
+            entityId: pending._id.toString(),
+            action: AuditAction.TRAINING_ASSIGNED,
+            before,
+            after: { source: TrainingAssignmentSource.RETRAINING },
+            reason: event.reason,
+          });
+        }
         // Assigned at or after the request: this request (or a newer version) already set it.
         if (pending.assignedAt >= requestedAt) continue;
         if (pending.versionId !== event.versionId) {

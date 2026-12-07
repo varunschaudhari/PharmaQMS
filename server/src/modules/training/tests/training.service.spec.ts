@@ -627,6 +627,51 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
       expect(await assignmentModel.countDocuments({ tenantId, documentId, status: TrainingAssignmentStatus.PENDING })).toBe(2);
     });
 
+    it('CAPA-6: a re-sent request for a version that is no longer Effective (superseded or obsolete) assigns nothing', async () => {
+      const tenantId = id();
+      const roleId = id();
+      const documentId = id();
+      const user = await seedUser(tenantId, roleId, null, 'Retrain Me');
+      const request = {
+        tenantId, documentId, docNumber: 'SOP-QA-001', title: 'Cleaning of pH meters', versionId: 'v2', versionLabel: '2.0',
+        userIds: [user._id.toString()], reason: 'Retraining required by CAPA-2026-0002.', requestedAt: new Date(Date.now() - 1000).toISOString(),
+      };
+      // v3 has taken over since the CAPA asked for v2.
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, documentId, { effectiveVersionId: 'v3', effectiveVersionLabel: '3.0' }));
+      await trainingService.handleRetrainingRequested(request);
+      expect(await assignmentModel.countDocuments({ tenantId, documentId })).toBe(0);
+
+      // The document is made obsolete: still nothing, delivered any number of times.
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, documentId, { effectiveVersionId: null, effectiveVersionLabel: null }));
+      await trainingService.handleRetrainingRequested(request);
+      await trainingService.handleRetrainingRequested(request);
+      expect(await assignmentModel.countDocuments({ tenantId, documentId })).toBe(0);
+      expect(await auditEventModel.countDocuments({ tenantId, action: 'training_not_required' })).toBe(0);
+    });
+
+    it("CAPA-6 / TRN-1: someone already training on the version from the distribution list is marked CAPA-required, so a role change does not close it", async () => {
+      const tenantId = id();
+      const roleId = id();
+      const documentId = id();
+      const user = await seedUser(tenantId, roleId, null, 'Listed And Named');
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId], effectiveVersionId: 'v2', effectiveVersionLabel: '2.0' }));
+      const [pending] = await trainingService.listForUser(tenantId, user._id.toString());
+
+      await trainingService.handleRetrainingRequested({
+        tenantId, documentId, docNumber: 'SOP-QA-001', title: 'Cleaning of pH meters', versionId: 'v2', versionLabel: '2.0',
+        userIds: [user._id.toString()], reason: 'Retraining required by CAPA-2026-0003.', requestedAt: new Date().toISOString(),
+      });
+      expect((await assignmentModel.findById(pending.id))!.source).toBe('retraining');
+      const marked = await auditEventModel.findOne({ tenantId, entityId: pending.id, action: 'training_assigned', reason: 'Retraining required by CAPA-2026-0003.' });
+      expect(marked).not.toBeNull();
+
+      const newRoleId = id();
+      await userModel.updateOne({ _id: user._id }, { $set: { roleId: newRoleId } });
+      await trainingService.syncAssignmentsForUser({ tenantId, userId: user._id.toString(), roleId: newRoleId, departmentId: null });
+      const [still] = await trainingService.listForUser(tenantId, user._id.toString());
+      expect(still.status).toBe(TrainingAssignmentStatus.PENDING);
+    });
+
     it('TRN-1 / TRN-3: the same training target delivered again creates nothing new', async () => {
       const tenantId = id();
       const roleId = id();
