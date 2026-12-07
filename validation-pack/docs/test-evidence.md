@@ -42,16 +42,17 @@ node scripts/generate-traceability.js
 
 ## 4. Current status (2026-12-07)
 
-The code on `main` up to commit `30ab35a` has **not yet run in CI**, because it has not been
+The code on `main` up to commit `24a8a6f` has **not yet run in CI**, because it has not been
 pushed. It includes Phase 2 (deviations, CAPA, change control) and the 2026-12-06/07 approval
-workflow, e-signature and data-repair changes recorded in `CHANGELOG.md`. Local runs (Node.js 24):
+workflow, e-signature, data-repair and equipment changes recorded in `CHANGELOG.md`. Local runs
+(Node.js 24):
 
 | Check | Result |
 |---|---|
-| Server tests | 110 suites, 754 tests, all passing |
-| Client tests | 68 files, 235 tests, all passing |
+| Server tests | 111 suites, 767 tests, all passing |
+| Client tests | 68 files, 240 tests, all passing |
 | Lint | 0 errors; the remaining warnings pre-date these changes |
-| Traceability | Generated from 178 test files: 47 of 47 P0 requirements covered, and 65 of the 66 requirements in SPEC.md §6.1 and §7. The exception is DOC-10 (P2, in-app editor), deferred by SPEC: "v1 = file upload only" |
+| Traceability | Generated from 179 test files: 47 of 47 P0 requirements covered, and 65 of the 66 requirements in SPEC.md §6.1 and §7. The exception is DOC-10 (P2, in-app editor), deferred by SPEC: "v1 = file upload only" |
 
 Local results are not release evidence. Once the code is pushed and CI passes, archive the CI
 artifact as in §2 and record its run URL in the release's CHANGELOG row. Details:

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T06:39:12.376Z",
+  "generatedAt": "2026-12-07T07:25:59.919Z",
   "requirements": [
     {
       "id": "CAPA-1",
@@ -1620,12 +1620,17 @@
       "id": "EQP-1",
       "priority": "P0",
       "description": "Equipment master: code (PLT-5), name, make/model/serial, location (room), department, criticality (GMP-critical Y/N), status (Active / Under Maintenance / Under Qualification / Retired), install date.",
-      "testCount": 18,
+      "testCount": 21,
       "tests": [
         {
           "file": "server/src/common/tests/edge-hardening.spec.ts",
           "kind": "it",
           "name": "EQP-1: an empty optional date means \"clear it\"; garbage is rejected"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-1 / EQP-5: quarantined equipment can be retired by hand (it never returns to use) but not released by hand"
         },
         {
           "file": "server/src/modules/equipment/tests/equipment-transitions.spec.ts",
@@ -1636,6 +1641,11 @@
           "file": "server/src/modules/equipment/tests/equipment-transitions.spec.ts",
           "kind": "it",
           "name": "EQP-1: Active can move to Under Maintenance, Under Qualification, Retired, or (EQP-5) Do Not Use"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-transitions.spec.ts",
+          "kind": "it",
+          "name": "EQP-1 / EQP-5: by hand, Do Not Use is never entered and is left only to be retired"
         },
         {
           "file": "server/src/modules/equipment/tests/equipment-transitions.spec.ts",
@@ -1711,6 +1721,11 @@
           "file": "client/src/features/equipment/pages/equipment-detail-page.test.tsx",
           "kind": "it",
           "name": "EQP-1/EQP-10: shows equipment metadata, HistoryTab, transitions status through the allowed map, and downloads the history report"
+        },
+        {
+          "file": "client/src/features/equipment/pages/equipment-detail-page.test.tsx",
+          "kind": "it",
+          "name": "EQP-1 / EQP-5: quarantined (Do Not Use) equipment can only be retired by hand — release is QA’s calibration decision"
         }
       ]
     },
@@ -1804,8 +1819,23 @@
       "id": "EQP-4",
       "priority": "P0",
       "description": "Calibration: schedule per equipment (frequency, parameters, tolerance class, internal/external agency); auto-generate due tasks; record results + certificate upload; QA verification sign-off (e-sign). Overdue calibration flips equipment card to OVERDUE and (configurable) blocks usage logging with a warning.",
-      "testCount": 28,
+      "testCount": 35,
       "tests": [
+        {
+          "file": "server/src/modules/equipment/tests/calendar-months.spec.ts",
+          "kind": "describe",
+          "name": "EQP-4 EQP-8 EQP-9 due dates in calendar months"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calendar-months.spec.ts",
+          "kind": "it",
+          "name": "EQP-4 / EQP-8 / EQP-9: a frequency in months keeps the day of the month — 12 months after 15 Jan 2026 is 15 Jan 2027, not 5 days earlier"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calendar-months.spec.ts",
+          "kind": "it",
+          "name": "EQP-4 / EQP-8 / EQP-9: a day that a shorter month lacks becomes that month's last day (leap and common years)"
+        },
         {
           "file": "server/src/modules/equipment/tests/calibration.e2e-spec.ts",
           "kind": "describe",
@@ -1850,6 +1880,21 @@
           "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
           "kind": "it",
           "name": "EQP-4: the calibration-due dashboard lists only DUE_SOON/OVERDUE schedules"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-4: a calibration dated after today at the plant is refused — it would push the next due date past reality; today is accepted"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-4 / EQP-5 segregation of duties: whoever recorded a calibration can neither verify nor disposition it; another QA user can"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-4: a verified calibration is next due the same calendar day a frequency later (12 months after 15 Jan 2026 is 15 Jan 2027)"
         },
         {
           "file": "server/src/modules/equipment/tests/equipment-calibration.scanner.spec.ts",
@@ -1942,6 +1987,11 @@
           "name": "EQP-4: QA can verify a PASS record pending verification"
         },
         {
+          "file": "client/src/features/equipment/components/calibration-panel.test.tsx",
+          "kind": "it",
+          "name": "EQP-4 / EQP-5: whoever recorded a calibration is not offered QA verify or disposition"
+        },
+        {
           "file": "client/src/mobile/components/equipment-status-card.test.tsx",
           "kind": "it",
           "name": "EQP-4: shows a usage-blocked warning when overdue calibration blocks usage"
@@ -1952,7 +2002,7 @@
       "id": "EQP-5",
       "priority": "P0",
       "description": "Out-of-tolerance (OOT) handling: failed calibration requires an impact-assessment note and flags the equipment \"Do Not Use\" until QA disposition (e-sign). (Full deviation linkage arrives in Phase 2 — design the reference field now.)",
-      "testCount": 13,
+      "testCount": 25,
       "tests": [
         {
           "file": "server/src/modules/equipment/tests/calibration.e2e-spec.ts",
@@ -1985,6 +2035,36 @@
           "name": "EQP-5: QA disposition \"retain_do_not_use\" keeps the equipment quarantined"
         },
         {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "describe",
+          "name": "EQP-5 leaving quarantine"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-5: equipment QA kept in Do Not Use returns to service when QA verifies a later passing calibration (audited)"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-5: one release does not clear two failures — the equipment stays Do Not Use while another failed result waits, even after a verified pass"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-1 / EQP-5: quarantined equipment can be retired by hand (it never returns to use) but not released by hand"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-5 / EQP-7: QA\\'s release keeps the equipment Under Maintenance while a breakdown\\'s maintenance task is still open"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-4 / EQP-5 segregation of duties: whoever recorded a calibration can neither verify nor disposition it; another QA user can"
+        },
+        {
           "file": "server/src/modules/equipment/tests/equipment-transitions.spec.ts",
           "kind": "it",
           "name": "EQP-1: Active can move to Under Maintenance, Under Qualification, Retired, or (EQP-5) Do Not Use"
@@ -1993,6 +2073,11 @@
           "file": "server/src/modules/equipment/tests/equipment-transitions.spec.ts",
           "kind": "it",
           "name": "EQP-5: Do Not Use is structurally reachable/leavable, but only via the calibration flow (service-layer guard, not this map)"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment-transitions.spec.ts",
+          "kind": "it",
+          "name": "EQP-1 / EQP-5: by hand, Do Not Use is never entered and is left only to be retired"
         },
         {
           "file": "server/src/modules/equipment/tests/logbook-maintenance.e2e-spec.ts",
@@ -2013,6 +2098,31 @@
           "file": "client/src/features/equipment/components/calibration-panel.test.tsx",
           "kind": "it",
           "name": "EQP-5: QA disposition requires a note before the signature dialog appears"
+        },
+        {
+          "file": "client/src/features/equipment/components/calibration-panel.test.tsx",
+          "kind": "describe",
+          "name": "EQP-5 quarantined equipment"
+        },
+        {
+          "file": "client/src/features/equipment/components/calibration-panel.test.tsx",
+          "kind": "it",
+          "name": "EQP-5: QA is told that verifying a passing calibration also releases quarantined equipment"
+        },
+        {
+          "file": "client/src/features/equipment/components/calibration-panel.test.tsx",
+          "kind": "it",
+          "name": "EQP-5: while a failed result still waits for disposition, QA is told the equipment stays Do Not Use"
+        },
+        {
+          "file": "client/src/features/equipment/components/calibration-panel.test.tsx",
+          "kind": "it",
+          "name": "EQP-4 / EQP-5: whoever recorded a calibration is not offered QA verify or disposition"
+        },
+        {
+          "file": "client/src/features/equipment/pages/equipment-detail-page.test.tsx",
+          "kind": "it",
+          "name": "EQP-1 / EQP-5: quarantined (Do Not Use) equipment can only be retired by hand — release is QA’s calibration decision"
         },
         {
           "file": "client/src/mobile/components/equipment-status-card.test.tsx",
@@ -2153,8 +2263,13 @@
       "id": "EQP-7",
       "priority": "P0",
       "description": "Breakdown entry auto-creates a maintenance task assigned to maintenance role; closure requires engineer completion note + (configurable) QA/user verification.",
-      "testCount": 16,
+      "testCount": 20,
       "tests": [
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-5 / EQP-7: QA\\'s release keeps the equipment Under Maintenance while a breakdown\\'s maintenance task is still open"
+        },
         {
           "file": "server/src/modules/equipment/tests/logbook-maintenance.e2e-spec.ts",
           "kind": "describe",
@@ -2211,6 +2326,16 @@
           "name": "EQP-7: listOpen only returns OPEN/PENDING_VERIFICATION tasks, tenant-scoped"
         },
         {
+          "file": "server/src/modules/equipment/tests/maintenance.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-7: a closed task hands the equipment back — straight away without verification, only after QA verification when it is required"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/maintenance.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-7 segregation of duties: the engineer who completed a task cannot verify it; another user can"
+        },
+        {
           "file": "client/src/features/equipment/components/maintenance-task-panel.test.tsx",
           "kind": "describe",
           "name": "EQP-7 MaintenanceTaskPanel"
@@ -2231,6 +2356,11 @@
           "name": "EQP-7: an operator with no equipment permissions sees tasks read-only"
         },
         {
+          "file": "client/src/features/equipment/components/maintenance-task-panel.test.tsx",
+          "kind": "it",
+          "name": "EQP-7: the engineer who completed a task is not offered Verify — another user must verify it"
+        },
+        {
           "file": "client/src/mobile/components/equipment-status-card.test.tsx",
           "kind": "it",
           "name": "EQP-6/EQP-7: reports a breakdown with a description"
@@ -2241,8 +2371,23 @@
       "id": "EQP-8",
       "priority": "P0",
       "description": "Qualification records: IQ/OQ/PQ entries with protocol/report file upload, dates, status; requalification due tracking.",
-      "testCount": 20,
+      "testCount": 24,
       "tests": [
+        {
+          "file": "server/src/modules/equipment/tests/calendar-months.spec.ts",
+          "kind": "describe",
+          "name": "EQP-4 EQP-8 EQP-9 due dates in calendar months"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calendar-months.spec.ts",
+          "kind": "it",
+          "name": "EQP-4 / EQP-8 / EQP-9: a frequency in months keeps the day of the month — 12 months after 15 Jan 2026 is 15 Jan 2027, not 5 days earlier"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calendar-months.spec.ts",
+          "kind": "it",
+          "name": "EQP-4 / EQP-8 / EQP-9: a day that a shorter month lacks becomes that month's last day (leap and common years)"
+        },
         {
           "file": "server/src/modules/equipment/tests/equipment-qualification.scanner.spec.ts",
           "kind": "describe",
@@ -2324,6 +2469,11 @@
           "name": "EQP-8: file content-type/size validation rejects an invalid protocol upload"
         },
         {
+          "file": "server/src/modules/equipment/tests/qualification.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-8: requalification falls due in calendar months — a 1-month frequency after 31 Mar 2026 is 30 Apr 2026"
+        },
+        {
           "file": "client/src/features/equipment/components/qualification-panel.test.tsx",
           "kind": "describe",
           "name": "EQP-8 QualificationPanel"
@@ -2349,8 +2499,23 @@
       "id": "EQP-9",
       "priority": "P0",
       "description": "Preventive maintenance: PM plan per equipment (frequency, checklist text), auto task generation, completion with e-sign.",
-      "testCount": 20,
+      "testCount": 23,
       "tests": [
+        {
+          "file": "server/src/modules/equipment/tests/calendar-months.spec.ts",
+          "kind": "describe",
+          "name": "EQP-4 EQP-8 EQP-9 due dates in calendar months"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calendar-months.spec.ts",
+          "kind": "it",
+          "name": "EQP-4 / EQP-8 / EQP-9: a frequency in months keeps the day of the month — 12 months after 15 Jan 2026 is 15 Jan 2027, not 5 days earlier"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calendar-months.spec.ts",
+          "kind": "it",
+          "name": "EQP-4 / EQP-8 / EQP-9: a day that a shorter month lacks becomes that month's last day (leap and common years)"
+        },
         {
           "file": "server/src/modules/equipment/tests/equipment-pm.scanner.spec.ts",
           "kind": "describe",

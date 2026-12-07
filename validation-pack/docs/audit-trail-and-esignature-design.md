@@ -136,6 +136,8 @@ when they hold the step's role:
 | Deviation (closure) | Its investigator |
 | CAPA (plan approval) | Its owner |
 | Change request | Its initiator |
+| Calibration result (EQP-4 verification, EQP-5 disposition) | Whoever recorded it |
+| Maintenance task (EQP-7 verification) | The engineer who completed it |
 
 For quality records, the user who submits the record for approval is not excluded. That is often QA
 passing the record on: for example, the QA Head who classifies a change's risk and submits it may
