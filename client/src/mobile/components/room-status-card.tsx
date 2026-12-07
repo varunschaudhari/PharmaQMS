@@ -41,6 +41,7 @@ export function RoomStatusCard({ roomId }: { roomId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [amendingEntryId, setAmendingEntryId] = useState<string | null>(null);
   const [amendmentNote, setAmendmentNote] = useState('');
+  const [didNotTakePlace, setDidNotTakePlace] = useState(false);
 
   const { data: card, isLoading } = useQuery({
     queryKey: ['room-status-card', roomId],
@@ -63,11 +64,14 @@ export function RoomStatusCard({ roomId }: { roomId: string }) {
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to log cleaning.'),
   });
 
+  const amendingEntry = card?.recentCleaningEntries.find((entry) => entry.id === amendingEntryId);
+
   const amendMutation = useMutation({
-    mutationFn: (description: string) => createRoomCleaningAmendment(roomId, amendingEntryId as string, description),
+    mutationFn: (description: string) => createRoomCleaningAmendment(roomId, amendingEntryId as string, description, didNotTakePlace),
     onSuccess: () => {
       setAmendingEntryId(null);
       setAmendmentNote('');
+      setDidNotTakePlace(false);
       invalidate();
       showToast('Correction logged.');
     },
@@ -125,14 +129,24 @@ export function RoomStatusCard({ roomId }: { roomId: string }) {
               <li key={entry.id} className="border-b border-neutral-100 pb-2 last:border-0 last:pb-0">
                 <p className={entry.entryType === 'amendment' ? 'italic' : undefined}>
                   <span className="font-medium text-neutral-800">
-                    {entry.entryType === 'amendment' ? 'Correction' : entry.cleaningType === 'full' ? 'Full clean' : 'Routine clean'}
+                    {entry.entryType === 'amendment'
+                      ? entry.cleaningDidNotTakePlace
+                        ? 'Correction — cleaning did not take place'
+                        : 'Correction'
+                      : entry.cleaningType === 'full'
+                        ? 'Full clean'
+                        : 'Routine clean'}
                   </span>
                   {' — '}
                   {entry.performedByUserFullName} ({formatDateTime(entry.occurredAt)})
                 </p>
                 {entry.remarks && <p className="text-xs text-neutral-500">{entry.remarks}</p>}
+                {entry.voidedByEntryId && <p className="text-xs font-medium text-danger-600">Did not take place (corrected)</p>}
                 {entry.entryType !== 'amendment' && (
-                  <button type="button" onClick={() => setAmendingEntryId(entry.id)} className="mt-1 text-xs text-neutral-500 underline">
+                  <button type="button" onClick={() => {
+                      setDidNotTakePlace(false);
+                      setAmendingEntryId(entry.id);
+                    }} className="mt-1 text-xs text-neutral-500 underline">
                     Correct this entry
                   </button>
                 )}
@@ -212,6 +226,15 @@ export function RoomStatusCard({ roomId }: { roomId: string }) {
               placeholder="What was wrong, and what is the correction?"
               className="w-full rounded-md border border-neutral-300 px-3 py-2 shadow-sm text-sm"
             />
+            {/* QRX-1: a cleaning logged in error is taken back out of the due dates. */}
+            {!amendingEntry?.voidedByEntryId && (
+              <label className="flex items-start gap-2 text-sm text-neutral-700">
+                <input type="checkbox" checked={didNotTakePlace} onChange={(event) => setDidNotTakePlace(event.target.checked)} className="mt-0.5" />
+                <span>
+                  This cleaning did not take place (logged in error). The room&apos;s due dates are recalculated without it.
+                </span>
+              </label>
+            )}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setAmendingEntryId(null)} className="rounded-md border border-neutral-300 px-3 py-1.5 shadow-sm text-sm">
                 Cancel

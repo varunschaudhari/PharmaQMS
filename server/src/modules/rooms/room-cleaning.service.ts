@@ -17,7 +17,7 @@ import {
 import { Model } from 'mongoose';
 import { AppException } from '../../common/exceptions/app.exception';
 import { AuditService } from '../../platform/audit/audit.service';
-import { toRoomCleaningEntryData } from './room-cleaning-mapper';
+import { toRoomCleaningEntryData, voidedCleaningEntries } from './room-cleaning-mapper';
 import { ROOM_ENTITY_TYPE } from './room-entity-types';
 import { RoomService } from './room.service';
 import { Room, RoomDocument } from './schemas/room.schema';
@@ -79,6 +79,9 @@ export class RoomCleaningService {
     schedule.fullCleaningIntervalDays = dto.fullCleaningIntervalDays;
     schedule.nextRoutineDueDate = new Date(dto.nextRoutineDueDate);
     schedule.nextFullDueDate = new Date(dto.nextFullDueDate);
+    schedule.configuredAt = new Date();
+    schedule.configuredRoutineDueDate = schedule.nextRoutineDueDate;
+    schedule.configuredFullDueDate = schedule.nextFullDueDate;
     await schedule.save();
 
     await this.auditService.record({
@@ -153,11 +156,21 @@ export class RoomCleaningService {
     actor: RoomCleaningActor,
     amendsEntryId: string,
     description: string,
+    cleaningDidNotTakePlace = false,
   ): Promise<RoomCleaningEntryData> {
     await this.roomService.findOrThrow(tenantId, roomId);
     const original = await this.entryModel.findOne({ _id: amendsEntryId, tenantId, roomId });
     if (!original) {
       throw new AppException(ErrorCode.NOT_FOUND, 'The cleaning entry being amended was not found.', HttpStatus.NOT_FOUND);
+    }
+    if (cleaningDidNotTakePlace) {
+      if (original.entryType !== RoomCleaningEntryType.CLEANING) {
+        throw new AppException(ErrorCode.VALIDATION_ERROR, 'Only a cleaning entry can be marked as not having taken place.', HttpStatus.BAD_REQUEST);
+      }
+      const alreadyVoided = await this.entryModel.exists({ tenantId, roomId, amendsEntryId: original._id, cleaningDidNotTakePlace: true });
+      if (alreadyVoided) {
+        throw new AppException(ErrorCode.VALIDATION_ERROR, 'This cleaning has already been marked as not having taken place.', HttpStatus.BAD_REQUEST);
+      }
     }
 
     const entry = await this.entryModel.create({
@@ -166,10 +179,15 @@ export class RoomCleaningService {
       entryType: RoomCleaningEntryType.AMENDMENT,
       remarks: description,
       amendsEntryId,
+      cleaningDidNotTakePlace,
       performedByUserId: actor.userId,
       performedByUserFullName: actor.fullName,
       occurredAt: new Date(),
     });
+
+    // QRX-1: a cleaning that did not take place no longer counts — the due dates it set are
+    // recalculated without it (recorded on the same audit event).
+    const dueDates = cleaningDidNotTakePlace ? await this.recalculateDueDatesWithout(tenantId, roomId, original) : null;
 
     await this.auditService.record({
       tenantId,
@@ -177,17 +195,67 @@ export class RoomCleaningService {
       entityType: ROOM_ENTITY_TYPE,
       entityId: roomId,
       action: AuditAction.ROOM_CLEANING_LOGGED,
-      before: null,
-      after: { entryType: entry.entryType, amendsEntryId },
+      before: dueDates ? dueDates.before : null,
+      after: { entryType: entry.entryType, amendsEntryId, cleaningDidNotTakePlace, ...(dueDates ? dueDates.after : {}) },
+      reason: description,
     });
 
     return toRoomCleaningEntryData(entry);
   }
 
+  // QRX-1: takes a cleaning logged in error back out of the schedule. Only a due date that this
+  // cleaning set changes; it goes back to what the remaining record supports — the latest earlier
+  // valid cleaning since QA last set the dates, otherwise the dates QA set. Where neither is known
+  // (a schedule set before this was recorded), the room is treated as due from the moment of the
+  // false entry: the safe answer when the last real cleaning cannot be established.
+  private async recalculateDueDatesWithout(
+    tenantId: string,
+    roomId: string,
+    voided: RoomCleaningEntryDocument,
+  ): Promise<{ before: Record<string, Date>; after: Record<string, Date> } | null> {
+    const schedule = await this.scheduleModel.findOne({ tenantId, roomId });
+    if (!schedule) return null;
+
+    const routineIntervalMs = ROUTINE_FREQUENCY_INTERVAL_HOURS[schedule.routineFrequency] * MILLIS_PER_HOUR;
+    const fullIntervalMs = schedule.fullCleaningIntervalDays * 24 * MILLIS_PER_HOUR;
+    const setRoutine = schedule.nextRoutineDueDate.getTime() === voided.occurredAt.getTime() + routineIntervalMs;
+    const setFull = voided.cleaningType === 'full' && schedule.nextFullDueDate.getTime() === voided.occurredAt.getTime() + fullIntervalMs;
+    if (!setRoutine && !setFull) return null; // a later cleaning, or QA, set the current dates
+
+    const all = await this.entryModel.find({ tenantId, roomId });
+    const voidedIds = voidedCleaningEntries(all);
+    const earlierValid = all
+      .filter(
+        (e) =>
+          e.entryType === RoomCleaningEntryType.CLEANING &&
+          !voidedIds.has(e._id.toString()) &&
+          e.occurredAt < voided.occurredAt &&
+          (!schedule.configuredAt || e.occurredAt > schedule.configuredAt),
+      )
+      .sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
+
+    const before = { nextRoutineDueDate: schedule.nextRoutineDueDate, nextFullDueDate: schedule.nextFullDueDate };
+    if (setRoutine) {
+      const latest = earlierValid[0];
+      schedule.nextRoutineDueDate = latest
+        ? new Date(latest.occurredAt.getTime() + routineIntervalMs)
+        : (schedule.configuredAt && schedule.configuredRoutineDueDate) || voided.occurredAt;
+    }
+    if (setFull) {
+      const latestFull = earlierValid.find((e) => e.cleaningType === 'full');
+      schedule.nextFullDueDate = latestFull
+        ? new Date(latestFull.occurredAt.getTime() + fullIntervalMs)
+        : (schedule.configuredAt && schedule.configuredFullDueDate) || voided.occurredAt;
+    }
+    await schedule.save();
+    return { before, after: { nextRoutineDueDate: schedule.nextRoutineDueDate, nextFullDueDate: schedule.nextFullDueDate } };
+  }
+
   async listForRoom(tenantId: string, roomId: string): Promise<RoomCleaningEntryData[]> {
     await this.roomService.findOrThrow(tenantId, roomId);
     const entries = await this.entryModel.find({ tenantId, roomId }).sort({ occurredAt: -1 });
-    return entries.map(toRoomCleaningEntryData);
+    const voided = voidedCleaningEntries(entries);
+    return entries.map((entry) => toRoomCleaningEntryData(entry, voided));
   }
 
   // QRX-1 scanner support: every room in the tenant with an active cleaning schedule.

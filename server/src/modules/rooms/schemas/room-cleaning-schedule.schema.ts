@@ -27,6 +27,17 @@ export class RoomCleaningSchedule {
 
   @Prop({ type: Date, required: true })
   nextFullDueDate!: Date;
+
+  // QRX-1: the due dates QA last set, and when — the starting point when a cleaning logged in error
+  // is taken back out. Null on schedules configured before this was recorded.
+  @Prop({ type: Date, default: null })
+  configuredAt!: Date | null;
+
+  @Prop({ type: Date, default: null })
+  configuredRoutineDueDate!: Date | null;
+
+  @Prop({ type: Date, default: null })
+  configuredFullDueDate!: Date | null;
 }
 
 export const RoomCleaningScheduleSchema = SchemaFactory.createForClass(RoomCleaningSchedule);

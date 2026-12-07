@@ -108,6 +108,30 @@ describe('QRX-1 RoomStatusCard', () => {
     await user.type(screen.getByPlaceholderText('What was wrong, and what is the correction?'), 'Should have been Full.');
     await user.click(screen.getByRole('button', { name: 'Log correction' }));
 
-    await waitFor(() => expect(createRoomCleaningAmendment).toHaveBeenCalledWith('room-1', 'e1', 'Should have been Full.'));
+    await waitFor(() => expect(createRoomCleaningAmendment).toHaveBeenCalledWith('room-1', 'e1', 'Should have been Full.', false));
+  });
+
+  it('QRX-1: a correction can say the cleaning did not take place, and such a cleaning is marked in the list', async () => {
+    const user = userEvent.setup();
+    fetchRoomStatusCard.mockResolvedValue(
+      baseCard({
+        recentCleaningEntries: [
+          { id: 'e2', entryType: 'cleaning', cleaningType: 'routine', occurredAt: '2026-07-12T10:00:00.000Z', performedByUserFullName: 'Olive Operator', voidedByEntryId: null },
+          { id: 'e1', entryType: 'cleaning', cleaningType: 'full', occurredAt: '2026-07-11T10:00:00.000Z', performedByUserFullName: 'Olive Operator', voidedByEntryId: 'a1' },
+          { id: 'a1', entryType: 'amendment', cleaningType: null, occurredAt: '2026-07-11T11:00:00.000Z', performedByUserFullName: 'Olive Operator', cleaningDidNotTakePlace: true, amendsEntryId: 'e1' },
+        ],
+      }),
+    );
+    createRoomCleaningAmendment.mockResolvedValue({});
+
+    renderCard();
+    expect(await screen.findByText('Did not take place (corrected)')).toBeInTheDocument();
+    expect(screen.getByText('Correction — cleaning did not take place')).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: 'Correct this entry' })[0]);
+    await user.type(screen.getByPlaceholderText('What was wrong, and what is the correction?'), 'Scanned by mistake.');
+    await user.click(screen.getByLabelText(/This cleaning did not take place/));
+    await user.click(screen.getByRole('button', { name: 'Log correction' }));
+    await waitFor(() => expect(createRoomCleaningAmendment).toHaveBeenCalledWith('room-1', 'e2', 'Scanned by mistake.', true));
   });
 });

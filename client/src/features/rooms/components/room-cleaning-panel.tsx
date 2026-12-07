@@ -29,6 +29,7 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [amendingEntryId, setAmendingEntryId] = useState<string | null>(null);
   const [amendmentNote, setAmendmentNote] = useState('');
+  const [didNotTakePlace, setDidNotTakePlace] = useState(false);
 
   const { data: schedule } = useQuery({
     queryKey: ['room-cleaning-schedule', roomId],
@@ -53,11 +54,14 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to save cleaning schedule.'),
   });
 
+  const amendingEntry = entries?.find((entry) => entry.id === amendingEntryId);
+
   const amendMutation = useMutation({
-    mutationFn: (description: string) => createRoomCleaningAmendment(roomId, amendingEntryId as string, description),
+    mutationFn: (description: string) => createRoomCleaningAmendment(roomId, amendingEntryId as string, description, didNotTakePlace),
     onSuccess: () => {
       setAmendingEntryId(null);
       setAmendmentNote('');
+      setDidNotTakePlace(false);
       invalidate();
     },
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to log the correction.'),
@@ -124,15 +128,25 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
               <li key={entry.id} className="rounded-md border border-neutral-200 bg-surface px-3 py-2">
                 <p className={entry.entryType === 'amendment' ? 'italic text-neutral-700' : 'text-neutral-800'}>
                   <span className="font-medium">
-                    {entry.entryType === 'amendment' ? 'Correction' : entry.cleaningType === 'full' ? 'Full clean' : 'Routine clean'}
+                    {entry.entryType === 'amendment'
+                      ? entry.cleaningDidNotTakePlace
+                        ? 'Correction — cleaning did not take place'
+                        : 'Correction'
+                      : entry.cleaningType === 'full'
+                        ? 'Full clean'
+                        : 'Routine clean'}
                   </span>
                   {' — '}
                   {entry.performedByUserFullName} ({formatDateTime(entry.occurredAt)})
                 </p>
                 {entry.remarks && <p className="text-xs text-neutral-500">{entry.remarks}</p>}
+                {entry.voidedByEntryId && <p className="text-xs font-medium text-danger-600">Did not take place (corrected)</p>}
                 {entry.amendsEntryId && <p className="text-xs text-neutral-400">Corrects entry {entry.amendsEntryId}</p>}
                 {entry.entryType !== 'amendment' && (
-                  <button type="button" onClick={() => setAmendingEntryId(entry.id)} className="mt-1 text-xs text-neutral-500 hover:underline">
+                  <button type="button" onClick={() => {
+                      setDidNotTakePlace(false);
+                      setAmendingEntryId(entry.id);
+                    }} className="mt-1 text-xs text-neutral-500 hover:underline">
                     Correct this entry
                   </button>
                 )}
@@ -154,6 +168,15 @@ export function RoomCleaningPanel({ roomId }: { roomId: string }) {
             <FormField label="Correction" htmlFor="room-cleaning-correction" hint="What was wrong, and what is the correction?" required>
               <Textarea id="room-cleaning-correction" value={amendmentNote} onChange={(event) => setAmendmentNote(event.target.value)} required rows={3} />
             </FormField>
+            {/* QRX-1: a cleaning logged in error is taken back out of the due dates. */}
+            {!amendingEntry?.voidedByEntryId && (
+              <label className="flex items-start gap-2 text-sm text-neutral-700">
+                <input type="checkbox" checked={didNotTakePlace} onChange={(event) => setDidNotTakePlace(event.target.checked)} className="mt-0.5" />
+                <span>
+                  This cleaning did not take place (logged in error). The room&apos;s due dates are recalculated without it.
+                </span>
+              </label>
+            )}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={() => setAmendingEntryId(null)}>
                 Cancel

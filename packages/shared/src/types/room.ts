@@ -45,6 +45,10 @@ export interface RoomCleaningEntryData {
   remarks: string | null;
   // AMENDMENT only — the entry this one corrects (never edits).
   amendsEntryId: string | null;
+  // AMENDMENT only — this correction states that the cleaning it corrects did not take place.
+  cleaningDidNotTakePlace: boolean;
+  // CLEANING only — the correction that states this cleaning did not take place, if any.
+  voidedByEntryId: string | null;
   performedByUserId: string;
   performedByUserFullName: string;
   occurredAt: string;

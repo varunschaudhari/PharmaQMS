@@ -69,7 +69,14 @@ export class RoomCleaningController {
     @Param('entryId') entryId: string,
     @Body(new ZodValidationPipe(createRoomCleaningAmendmentRequestSchema)) dto: CreateRoomCleaningAmendmentRequest,
   ) {
-    const data = await this.roomCleaningService.createAmendment(tenantId, id, { userId: user.userId, fullName: user.fullName }, entryId, dto.description);
+    const data = await this.roomCleaningService.createAmendment(
+      tenantId,
+      id,
+      { userId: user.userId, fullName: user.fullName },
+      entryId,
+      dto.description,
+      dto.cleaningDidNotTakePlace ?? false,
+    );
     return { data };
   }
 
