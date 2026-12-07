@@ -221,6 +221,17 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
     expect(v11.versionLabel).toBe('1.1');
   });
 
+  it('DOC-2: a document whose only version was cancelled shows as Cancelled, and a corrected version can then be drafted (1.0 → 1.1)', async () => {
+    const { tenantId, departmentId } = await seedTenant();
+    const document = await createSop(tenantId, departmentId);
+    await documentsService.cancelDraft(tenantId, document.latestVersion.id, actor, 'Rejected: wrong template.');
+    expect((await documentsService.getDocument(tenantId, document.id)).status).toBe(DocumentStatus.CANCELLED);
+
+    const corrected = await documentsService.createVersion(tenantId, actor, document.id, { bump: 'minor', changeSummary: 'Corrected template.' }, pdfFile());
+    expect(corrected.versionLabel).toBe('1.1');
+    expect((await documentsService.getDocument(tenantId, document.id)).status).toBe(DocumentStatus.DRAFT);
+  });
+
   it('DOC-2: a new version cannot be drafted while another is still in flight', async () => {
     const { tenantId, departmentId } = await seedTenant();
     const document = await createSop(tenantId, departmentId);

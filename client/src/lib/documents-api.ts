@@ -96,6 +96,12 @@ export async function createDocumentVersion(id: string, input: CreateVersionInpu
   return response.data.data;
 }
 
+// Iron Rule 3 / DOC-2: a draft is cancelled (never deleted); the optional reason is audited.
+export async function cancelDocumentVersion(id: string, versionId: string, reason: string): Promise<DocumentVersionData> {
+  const response = await apiClient.post(`/documents/${id}/versions/${versionId}/cancel`, reason.trim() ? { reason: reason.trim() } : {});
+  return response.data.data;
+}
+
 export async function submitDocumentVersion(id: string, versionId: string): Promise<DocumentVersionData> {
   const response = await apiClient.post(`/documents/${id}/versions/${versionId}/submit`);
   return response.data.data;

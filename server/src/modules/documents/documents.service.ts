@@ -843,6 +843,8 @@ function deriveDocumentStatus(versions: DocumentVersionDocument[]): DocumentStat
   // (everything cancelled/superseded — treat a fully-superseded-with-no-effective doc as
   // obsolete for list purposes; it can no longer serve any controlled purpose).
   if (versions.some((v) => v.state === DocumentVersionState.OBSOLETE)) return DocumentStatus.OBSOLETE;
+  // DOC-2: every version cancelled — nothing is a draft any more; a new version may be drafted.
+  if (versions.every((v) => v.state === DocumentVersionState.CANCELLED)) return DocumentStatus.CANCELLED;
   return DocumentStatus.DRAFT;
 }
 

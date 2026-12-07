@@ -50,6 +50,7 @@ export const DOCUMENT_STATUS_TONE: Record<DocumentStatus, ToneEntry> = {
   [DocumentStatus.EFFECTIVE]: { tone: 'success', label: 'Effective' },
   [DocumentStatus.UNDER_REVISION]: { tone: 'warning', label: 'Under revision' },
   [DocumentStatus.OBSOLETE]: { tone: 'danger', label: 'Obsolete' },
+  [DocumentStatus.CANCELLED]: { tone: 'neutral', label: 'Cancelled' },
 };
 
 // Preserves the exact tone meanings/label text of equipment-list-page.tsx's/equipment-detail-

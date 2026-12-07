@@ -32,4 +32,6 @@ export enum DocumentStatus {
   EFFECTIVE = 'effective',
   UNDER_REVISION = 'under_revision',
   OBSOLETE = 'obsolete',
+  // Every version was cancelled (e.g. a rejected 1.0 withdrawn before a corrected 1.1 is drafted).
+  CANCELLED = 'cancelled',
 }

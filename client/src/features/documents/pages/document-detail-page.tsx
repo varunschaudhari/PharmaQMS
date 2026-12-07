@@ -17,6 +17,7 @@ import { WorkflowStepper } from '../../../components/ui/workflow-stepper';
 import { fetchDepartments, fetchRoles } from '../../../lib/admin-api';
 import { extractErrorMessage } from '../../../lib/api-error';
 import {
+  cancelDocumentVersion,
   downloadControlledCopy,
   downloadVersionFile,
   fetchDocument,
@@ -41,6 +42,8 @@ export function DocumentDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [obsoleteReason, setObsoleteReason] = useState('');
   const [showObsoleteDialog, setShowObsoleteDialog] = useState(false);
+  const [showCancelForm, setShowCancelForm] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
 
   const { data: document } = useQuery({
     queryKey: ['document', id],
@@ -57,11 +60,14 @@ export function DocumentDetailPage() {
   const latestInFlight =
     latest &&
     [DocumentVersionState.UNDER_REVIEW, DocumentVersionState.UNDER_APPROVAL].includes(latest.state);
+  // DOC-2: while a version is a draft or on its way to Effective, no other version may be drafted.
+  const latestOpen = latestInFlight || latest?.state === DocumentVersionState.DRAFT;
 
+  // DOC-3: also loaded for drafts — a draft whose workflow is back at 'draft' was rejected.
   const { data: workflow } = useQuery({
     queryKey: ['document-version-workflow', id, latest?.id],
     queryFn: () => fetchVersionWorkflow(id as string, latest!.id),
-    enabled: Boolean(id && latest && latest.state !== DocumentVersionState.DRAFT),
+    enabled: Boolean(id && latest),
   });
 
   const { data: documentSignatures } = useQuery({
@@ -92,6 +98,19 @@ export function DocumentDetailPage() {
       showToast('Submitted for review.');
     },
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to submit.'),
+  });
+
+  // DOC-2 (Iron Rule 3): a draft is cancelled, never deleted — e.g. a rejected draft is cancelled
+  // and its corrected file drafted as a new version (a version's file never changes).
+  const cancelMutation = useMutation({
+    mutationFn: () => cancelDocumentVersion(id as string, latest!.id, cancelReason),
+    onSuccess: () => {
+      setShowCancelForm(false);
+      setCancelReason('');
+      invalidate();
+      showToast('Draft cancelled.');
+    },
+    onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to cancel the draft.'),
   });
 
   const distributionMutation = useMutation({
@@ -152,18 +171,23 @@ export function DocumentDetailPage() {
         actions={
           <>
             {latest?.state === DocumentVersionState.DRAFT && (
-              <Button type="button" variant="primary" size="sm" onClick={() => submitMutation.mutate()} isLoading={submitMutation.isPending}>
-                Submit for review
-              </Button>
+              <>
+                <Button type="button" variant="primary" size="sm" onClick={() => submitMutation.mutate()} isLoading={submitMutation.isPending}>
+                  Submit for review
+                </Button>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setShowCancelForm(true)}>
+                  Cancel draft…
+                </Button>
+              </>
             )}
             {document.effectiveVersion && (
               <Button type="button" variant="secondary" size="sm" onClick={() => void downloadControlledCopy(document.id, document.effectiveVersion!)}>
                 Print controlled copy
               </Button>
             )}
-            {document.effectiveVersion && !latestInFlight && (
+            {!latestOpen && (document.effectiveVersion || latest?.state === DocumentVersionState.CANCELLED) && (
               <ButtonLink to={`/documents/${document.id}/new-version`} variant="secondary" size="sm">
-                Revise (new version)
+                {document.effectiveVersion ? 'Revise (new version)' : 'New version'}
               </ButtonLink>
             )}
           </>
@@ -171,6 +195,38 @@ export function DocumentDetailPage() {
       />
 
       {error && <p className="text-sm text-danger-600">{error}</p>}
+
+      {latest?.state === DocumentVersionState.DRAFT && workflow?.status === 'draft' && !showCancelForm && (
+        <Card>
+          <CardHeader title={`Version ${latest.versionLabel} was returned to the author`} />
+          <p className="mt-1 text-sm text-neutral-600">
+            The reason is in the History below. The file of a version cannot be changed: to correct it, cancel this draft and
+            create a new version. To send it back unchanged, submit it for review again.
+          </p>
+        </Card>
+      )}
+
+      {showCancelForm && latest && (
+        <Card>
+          <CardHeader title={`Cancel draft version ${latest.versionLabel}`} description="The draft is kept, marked Cancelled, and stays in the history." />
+          <Textarea
+            aria-label="Reason for cancelling"
+            placeholder="Reason (optional)…"
+            value={cancelReason}
+            onChange={(event) => setCancelReason(event.target.value)}
+            rows={2}
+            className="mt-2"
+          />
+          <div className="mt-2 flex justify-end gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setShowCancelForm(false)}>
+              Keep draft
+            </Button>
+            <Button type="button" variant="danger" size="sm" isLoading={cancelMutation.isPending} onClick={() => cancelMutation.mutate()}>
+              Cancel draft
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {latest?.state === DocumentVersionState.DRAFT && (user?.permissions.includes('documents:edit') ?? false) && (
         <ChangeRequestLinkCard documentId={document.id} version={latest} onChanged={invalidate} />
