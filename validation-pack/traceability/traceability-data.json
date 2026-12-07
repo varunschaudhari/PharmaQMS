@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T08:20:26.210Z",
+  "generatedAt": "2026-12-07T10:28:27.519Z",
   "requirements": [
     {
       "id": "CAPA-1",
@@ -1552,7 +1552,7 @@
       "id": "DOC-7",
       "priority": "P0",
       "description": "Obsolescence workflow with e-signature; obsolete docs excluded from user-facing search but retained and auditable.",
-      "testCount": 12,
+      "testCount": 13,
       "tests": [
         {
           "file": "server/src/modules/documents/tests/document-transitions.spec.ts",
@@ -1603,6 +1603,11 @@
           "file": "server/src/modules/documents/tests/documents.service.spec.ts",
           "kind": "it",
           "name": "DOC-7 / TRN-1: obsoleting a document tells Training nothing is Effective any more, so new role holders are not assigned it"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-3 / DOC-7: obsoleting the document closes the pending training as \"No longer required\" (audited) and keeps the completed record"
         },
         {
           "file": "client/src/features/documents/pages/document-detail-page.test.tsx",
@@ -5466,12 +5471,27 @@
       "id": "TRN-1",
       "priority": "P0",
       "description": "Training matrix: role/department × document mapping (from DOC-9 or manual). Adding a user to a role auto-generates their pending training items.",
-      "testCount": 9,
+      "testCount": 17,
       "tests": [
         {
           "file": "server/src/modules/documents/tests/documents.service.spec.ts",
           "kind": "it",
           "name": "DOC-7 / TRN-1: obsoleting a document tells Training nothing is Effective any more, so new role holders are not assigned it"
+        },
+        {
+          "file": "server/src/modules/quality/tests/record-directory.spec.ts",
+          "kind": "it",
+          "name": "CHG-7 / TRN-1: training closed as not required counts as neither assigned nor completed"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assignment-transitions.spec.ts",
+          "kind": "describe",
+          "name": "TRN-1 TRN-2 training assignment status transition map"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assignment-transitions.spec.ts",
+          "kind": "it",
+          "name": "TRN-1: completed and not-required are final — any other transition is rejected"
         },
         {
           "file": "server/src/modules/training/tests/training.e2e-spec.ts",
@@ -5510,8 +5530,33 @@
         },
         {
           "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "describe",
+          "name": "TRN-1 / TRN-3 / TRN-5: training nobody needs any more closes as \"No longer required\""
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-1: a role taken off the distribution list closes that role's distribution training, but not CAPA retraining"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-1: an employee moved to a role off the list has that training closed and gets the new role\\'s training"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-1: a legacy assignment (no recorded source) is not closed when the employee leaves the list"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
           "kind": "it",
           "name": "TRN-1 / TRN-3: the same training target delivered again creates nothing new"
+        },
+        {
+          "file": "client/src/features/training/pages/employee-record-page.test.tsx",
+          "kind": "it",
+          "name": "TRN-1 / TRN-5: training the system closed shows \"No longer required\" with the reason and date"
         }
       ]
     },
@@ -5519,12 +5564,22 @@
       "id": "TRN-2",
       "priority": "P0",
       "description": "Read-and-understood flow: employee opens assigned document, confirms reading, e-signs with meaning \"Trained — read and understood\" (PLT-3). Works on mobile.",
-      "testCount": 12,
+      "testCount": 15,
       "tests": [
         {
           "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
           "kind": "it",
           "name": "TRN-6: scores an attempt, and a passing attempt unblocks TRN-2 completion"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assignment-transitions.spec.ts",
+          "kind": "describe",
+          "name": "TRN-1 TRN-2 training assignment status transition map"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assignment-transitions.spec.ts",
+          "kind": "it",
+          "name": "TRN-2 / TRN-5: a pending assignment can be completed or closed as not required"
         },
         {
           "file": "server/src/modules/training/tests/training.e2e-spec.ts",
@@ -5534,7 +5589,7 @@
         {
           "file": "server/src/modules/training/tests/training.e2e-spec.ts",
           "kind": "it",
-          "name": "TRN-2: the operator reads and e-signs \"Trained — read and understood\" to complete it"
+          "name": "TRN-2: the operator opens the document, then e-signs \"Trained — read and understood\" to complete it"
         },
         {
           "file": "server/src/modules/training/tests/training.e2e-spec.ts",
@@ -5549,7 +5604,7 @@
         {
           "file": "server/src/modules/training/tests/training.service.spec.ts",
           "kind": "it",
-          "name": "TRN-2: completing an assignment e-signs \"Trained — read and understood\" and marks it completed"
+          "name": "TRN-2: completing an assignment requires the document opened first (audited once), then e-signs \"Trained — read and understood\""
         },
         {
           "file": "server/src/modules/training/tests/training.service.spec.ts",
@@ -5564,6 +5619,11 @@
         {
           "file": "server/src/modules/training/tests/training.service.spec.ts",
           "kind": "it",
+          "name": "TRN-2 / TRN-3: opening version 1 does not count once the assignment has moved to version 2 — the trainee opens it again before signing"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
           "name": "PLT-3 / TRN-2 (Iron Rule 4): read and understood signs the document version by id and by its file’s SHA-256"
         },
         {
@@ -5574,7 +5634,7 @@
         {
           "file": "client/src/features/training/pages/my-trainings-page.test.tsx",
           "kind": "it",
-          "name": "TRN-2: shows a pending assignment and completes it with an e-signature (Trained — read and understood)"
+          "name": "TRN-2: the trainee opens the document, then completes it with an e-signature (Trained — read and understood)"
         },
         {
           "file": "client/src/features/training/pages/my-trainings-page.test.tsx",
@@ -5587,7 +5647,7 @@
       "id": "TRN-3",
       "priority": "P0",
       "description": "New effective version of a document auto-triggers retraining for all mapped users; their status flips to \"Training due\".",
-      "testCount": 8,
+      "testCount": 12,
       "tests": [
         {
           "file": "server/src/modules/documents/tests/documents-lifecycle.e2e-spec.ts",
@@ -5610,6 +5670,11 @@
           "name": "TRN-3: a new Effective version (v2.0) flips the completed assignment back to a fresh pending task"
         },
         {
+          "file": "server/src/modules/training/tests/training.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-3 / DOC-7: obsoleting the document closes the pending training as \"No longer required\" (audited) and keeps the completed record"
+        },
+        {
           "file": "server/src/modules/training/tests/training.service.spec.ts",
           "kind": "describe",
           "name": "TRN-1 TRN-2 TRN-3 TRN-5 TrainingService"
@@ -5622,7 +5687,22 @@
         {
           "file": "server/src/modules/training/tests/training.service.spec.ts",
           "kind": "it",
+          "name": "TRN-2 / TRN-3: opening version 1 does not count once the assignment has moved to version 2 — the trainee opens it again before signing"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
           "name": "TRN-3: \"status flips to training due\" — a user already COMPLETED on the old version gets a fresh PENDING row for the new version"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "describe",
+          "name": "TRN-1 / TRN-3 / TRN-5: training nobody needs any more closes as \"No longer required\""
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-3: making the document obsolete closes its pending training (audited with the reason) and keeps completed training"
         },
         {
           "file": "server/src/modules/training/tests/training.service.spec.ts",
@@ -5688,8 +5768,13 @@
       "id": "TRN-5",
       "priority": "P0",
       "description": "Overdue tracking: configurable grace period; overdue list on QA dashboard; notifications to employee + department head.",
-      "testCount": 11,
+      "testCount": 15,
       "tests": [
+        {
+          "file": "server/src/modules/training/tests/training-assignment-transitions.spec.ts",
+          "kind": "it",
+          "name": "TRN-2 / TRN-5: a pending assignment can be completed or closed as not required"
+        },
         {
           "file": "server/src/modules/training/tests/training-overdue.scanner.spec.ts",
           "kind": "describe",
@@ -5741,9 +5826,24 @@
           "name": "TRN-5: an assignment still within the grace period is not overdue"
         },
         {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "describe",
+          "name": "TRN-1 / TRN-3 / TRN-5: training nobody needs any more closes as \"No longer required\""
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-5: the daily check closes a deactivated employee\\'s pending training (any source); reactivated, the next re-send assigns it again"
+        },
+        {
           "file": "client/src/features/dashboard/pages/qa-home-page.test.tsx",
           "kind": "it",
           "name": "EQP-4/TRN-5/DOC-6: shows overdue calibrations (filtered from due_soon+overdue), training overdue, and review-due widgets when permitted"
+        },
+        {
+          "file": "client/src/features/training/pages/employee-record-page.test.tsx",
+          "kind": "it",
+          "name": "TRN-1 / TRN-5: training the system closed shows \"No longer required\" with the reason and date"
         }
       ]
     },
@@ -5865,12 +5965,22 @@
       "id": "CHG-7",
       "priority": "P1",
       "description": "Training impact: when a linked document version becomes Effective, TRN-3 retraining runs as today; the change request shows the training-completion status of its linked versions.",
-      "testCount": 1,
+      "testCount": 3,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
           "kind": "it",
           "name": "CHG-5 / CHG-7 / CHG-8: once the SOP is Effective and the dryer requalified, QA closes the change with an e-signature"
+        },
+        {
+          "file": "server/src/modules/quality/tests/record-directory.spec.ts",
+          "kind": "describe",
+          "name": "CHG-7 RecordDirectoryService training counts"
+        },
+        {
+          "file": "server/src/modules/quality/tests/record-directory.spec.ts",
+          "kind": "it",
+          "name": "CHG-7 / TRN-1: training closed as not required counts as neither assigned nor completed"
         }
       ]
     },
@@ -6545,7 +6655,7 @@
       "id": "QRX-2",
       "priority": "P1",
       "description": "Material status QR label: generated against a material/lot entry with status Quarantine/Approved/Rejected; scan shows status + QA sign-off details. **View + status-change by QA only. No quantities. No movement.** (See Non-Goals.)",
-      "testCount": 27,
+      "testCount": 31,
       "tests": [
         {
           "file": "server/src/modules/materials/tests/material-lot-transitions.spec.ts",
@@ -6565,7 +6675,12 @@
         {
           "file": "server/src/modules/materials/tests/material-lot-transitions.spec.ts",
           "kind": "it",
-          "name": "QRX-2: Approved and Rejected are both terminal — no transitions out (Iron Rule 3)"
+          "name": "QRX-2: QA can put an Approved lot back on hold (Quarantine) or reject it — never straight back to Under Test"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot-transitions.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: Rejected is final — no transitions out (Iron Rule 3)"
         },
         {
           "file": "server/src/modules/materials/tests/material-lot-transitions.spec.ts",
@@ -6605,6 +6720,11 @@
         {
           "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
           "kind": "it",
+          "name": "QRX-2: QA puts an Approved lot back on hold — e-signed with a reason; the reason is mandatory and an operator cannot"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.e2e-spec.ts",
+          "kind": "it",
           "name": "QRX-2: list is tenant-scoped and paginated"
         },
         {
@@ -6635,7 +6755,12 @@
         {
           "file": "server/src/modules/materials/tests/material-lot.service.spec.ts",
           "kind": "it",
-          "name": "QRX-2: Approved and Rejected are terminal — no further disposition is possible"
+          "name": "QRX-2: an Approved lot can be put back on hold, tested and approved again, or rejected — each e-signed and audited"
+        },
+        {
+          "file": "server/src/modules/materials/tests/material-lot.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-2: Rejected is final — no further disposition is possible"
         },
         {
           "file": "server/src/modules/materials/tests/material-lot.service.spec.ts",
@@ -6656,6 +6781,11 @@
           "file": "client/src/features/materials/pages/material-lot-detail-page.test.tsx",
           "kind": "it",
           "name": "QRX-2: a QA user sees status-change buttons and completes a note-then-signature disposition"
+        },
+        {
+          "file": "client/src/features/materials/pages/material-lot-detail-page.test.tsx",
+          "kind": "it",
+          "name": "QRX-2: QA can put an Approved lot back on hold (told it must be tested again) or reject it (told that is final)"
         },
         {
           "file": "client/src/features/materials/pages/material-lot-detail-page.test.tsx",
@@ -6688,7 +6818,7 @@
       "id": "TRN-6",
       "priority": "P1",
       "description": "Assessments: optional MCQ quiz per document; pass mark configurable; failed = retrain.",
-      "testCount": 24,
+      "testCount": 30,
       "tests": [
         {
           "file": "server/src/modules/training/tests/training-assessment-transitions.spec.ts",
@@ -6736,6 +6866,11 @@
           "name": "TRN-6: another user cannot fetch or attempt someone else\\'s assignment quiz"
         },
         {
+          "file": "server/src/modules/training/tests/training-assessment.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-6: after every attempt fails, QA allows new attempts with a reason (audited); the trainee themself and a reasonless request are refused"
+        },
+        {
           "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
           "kind": "describe",
           "name": "TRN-6 TrainingAssessmentService"
@@ -6771,6 +6906,21 @@
           "name": "TRN-6 (a): a new Effective version carries forward the assessment as a fresh Draft, requiring re-approval"
         },
         {
+          "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: a pass on an earlier version's assessment does not complete training on the new version"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: failed attempts on an earlier version's assessment do not count towards the new version's limit"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-6: QA or the trainee's department head allows a fresh set of attempts once all are used — audited with the reason; anyone else is refused"
+        },
+        {
           "file": "client/src/features/training/components/training-assessment-panel.test.tsx",
           "kind": "describe",
           "name": "TRN-6 TrainingAssessmentPanel"
@@ -6804,6 +6954,16 @@
           "file": "client/src/features/training/components/training-assessment-quiz.test.tsx",
           "kind": "it",
           "name": "TRN-6: a failing attempt shows the score and remaining attempts, without calling onPassed"
+        },
+        {
+          "file": "client/src/features/training/pages/employee-record-page.test.tsx",
+          "kind": "it",
+          "name": "TRN-6: a viewer the server allows reopens a failed assessment, giving a reason"
+        },
+        {
+          "file": "client/src/features/training/pages/employee-record-page.test.tsx",
+          "kind": "it",
+          "name": "TRN-6: other viewers see that every attempt failed, but no button"
         },
         {
           "file": "client/src/features/training/pages/my-trainings-page.test.tsx",
