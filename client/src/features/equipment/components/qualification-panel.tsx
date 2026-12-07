@@ -13,7 +13,7 @@ import {
   openQualificationFile,
   recordQualification,
 } from '../../../lib/equipment-api';
-import { formatDate } from '../../../lib/tenant-time';
+import { formatDate, plantToday } from '../../../lib/tenant-time';
 
 const EDIT_PERMISSION = 'equipment:edit';
 
@@ -111,7 +111,8 @@ export function QualificationPanel({ equipmentId }: { equipmentId: string }) {
             </Select>
           </FormField>
           <FormField label="Performed date" htmlFor="qual-performed" required>
-            <Input id="qual-performed" name="performedDate" type="date" required />
+            {/* EQP-8: a qualification cannot be dated after today at the plant (the server refuses it). */}
+            <Input id="qual-performed" name="performedDate" type="date" required max={plantToday()} />
           </FormField>
           <FormField label="Requalification frequency (months)" htmlFor="qual-frequency" hint="PQ only.">
             <Input id="qual-frequency" name="requalificationFrequencyMonths" type="number" min={1} />

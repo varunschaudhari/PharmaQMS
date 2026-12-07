@@ -25,6 +25,7 @@ import { EquipmentService } from '../equipment.service';
 import { LogbookEntry, LogbookEntrySchema } from '../schemas/logbook-entry.schema';
 import { PmPlan, PmPlanSchema } from '../schemas/pm-plan.schema';
 import { QualificationService } from '../qualification.service';
+import { formatDateInTimezone } from '../../../platform/notifications/due-date/due-date-scan.service';
 import { QualificationRecord, QualificationRecordDocument, QualificationRecordSchema } from '../schemas/qualification-record.schema';
 
 class MemoryFileStorage implements FileStorage {
@@ -248,5 +249,24 @@ describe('EQP-8 QualificationService', () => {
       protocolFile(), null,
     );
     expect((await qualificationService.getSummary(tenantId, equipmentId)).nextRequalificationDueDate).toBe('2026-04-30T00:00:00.000Z');
+  });
+  it('EQP-8: a qualification dated after today at the plant is refused — it would push the requalification due date past reality; today is accepted', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    const plantDay = (offsetDays: number) => formatDateInTimezone(new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000), 'Asia/Kolkata');
+    await expect(
+      qualificationService.recordQualification(
+        tenantId, equipmentId, actor,
+        { qualificationType: QualificationType.PQ, performedDate: plantDay(1), result: QualificationResult.PASS, requalificationFrequencyMonths: 12 },
+        protocolFile(), null,
+      ),
+    ).rejects.toThrow('The qualification date cannot be in the future');
+    expect(await recordModel.countDocuments({ tenantId, equipmentId })).toBe(0);
+
+    const today = await qualificationService.recordQualification(
+      tenantId, equipmentId, actor,
+      { qualificationType: QualificationType.PQ, performedDate: plantDay(0), result: QualificationResult.PASS, requalificationFrequencyMonths: 12 },
+      protocolFile(), null,
+    );
+    expect(today.result).toBe(QualificationResult.PASS);
   });
 });

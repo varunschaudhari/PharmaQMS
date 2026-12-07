@@ -17,6 +17,7 @@ import { FILE_STORAGE, type FileStorage } from '../../common/storage/file-storag
 import { AuditService } from '../../platform/audit/audit.service';
 import { EQUIPMENT_ENTITY_TYPE } from './equipment-entity-types';
 import { EquipmentService } from './equipment.service';
+import { assertNotAfterPlantToday } from './plant-date.util';
 import { computeQualificationSummary } from './qualification-summary.util';
 import { QualificationRecord, QualificationRecordDocument } from './schemas/qualification-record.schema';
 
@@ -79,6 +80,8 @@ export class QualificationService {
     reportFile: UploadedQualificationFile | null,
   ): Promise<QualificationRecordData> {
     await this.equipmentService.findOrThrow(tenantId, equipmentId);
+    // EQP-8: a future date would push the requalification due date past reality.
+    assertNotAfterPlantToday(dto.performedDate, await this.equipmentService.tenantTimeZone(tenantId), 'qualification');
     this.assertValidFile(protocolFile, 'protocol');
     if (reportFile) {
       this.assertValidFile(reportFile, 'report');

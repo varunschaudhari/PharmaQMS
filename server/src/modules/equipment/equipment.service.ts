@@ -5,6 +5,7 @@ import {
   CalibrationStatus,
   EquipmentStatus,
   ErrorCode,
+  DEFAULT_TENANT_TIMEZONE,
   MaintenanceTaskStatus,
   assertEquipmentStatusTransition,
   manualEquipmentStatusTransitions,
@@ -336,6 +337,12 @@ export class EquipmentService {
     ]);
     const calibrationStatus = deriveCalibrationStatus(schedule ? schedule.nextDueDate.toISOString() : null);
     return calibrationStatus === CalibrationStatus.OVERDUE && resolveBlockUsageWhenCalibrationOverdue(tenant);
+  }
+
+  // Iron Rule 6: the tenant's plant timezone (PLT-8 setting).
+  async tenantTimeZone(tenantId: string): Promise<string> {
+    const tenant = await this.tenantModel.findById(tenantId, { settings: 1 }).lean();
+    return tenant?.settings?.timezone ?? DEFAULT_TENANT_TIMEZONE;
   }
 
   async findOrThrow(tenantId: string, equipmentId: string): Promise<EquipmentDocument> {
