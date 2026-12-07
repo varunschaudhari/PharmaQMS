@@ -27,6 +27,11 @@ export interface WorkflowRecordChange {
 // - buildSignatureSnapshot (PLT-3 / Iron Rule 4) returns the record's signed content, built on
 //   the server from the stored record. An approval signs this snapshot's SHA-256, never the one
 //   the caller sent, so the signature is bound to what the record actually holds.
+// - excludedApprovers (optional; segregation of duties) names the users who may never approve or
+//   reject this record's steps — its author(s), as the module defines them, and typically whoever
+//   submitted it. The engine refuses them (even holding the step's role), never reassigns a step
+//   to them, and leaves the record out of their task list. Record types without it have no such
+//   rule.
 // A record type with a binding is submitted only through its own module, which checks the record
 // first; the generic submit endpoint refuses it (see WorkflowController.submit).
 // Contract for implementations: query ONLY within change.tenantId (Iron Rule 5).
@@ -34,6 +39,7 @@ export interface WorkflowRecordBinding {
   assertCanApply(change: WorkflowRecordChange): Promise<void>;
   apply(change: WorkflowRecordChange): Promise<void>;
   buildSignatureSnapshot(tenantId: string, entityId: string): Promise<Record<string, unknown>>;
+  excludedApprovers?(tenantId: string, entityId: string, submittedByUserId: string | null): Promise<string[]>;
 }
 
 // PLT-4: business modules register a binding per entity type in their module's onModuleInit (like

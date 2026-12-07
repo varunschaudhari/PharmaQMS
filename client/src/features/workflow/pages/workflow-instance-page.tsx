@@ -83,7 +83,13 @@ export function WorkflowInstancePage() {
     return <p className="text-sm text-neutral-500">Loading…</p>;
   }
 
-  const canAct = instance.status === 'in_progress' && instance.currentStep;
+  // PLT-4 segregation of duties (the server refuses it too): a document version's author and its
+  // submitter never approve or reject it. Other record types have no such rule yet.
+  const isOwnRecord =
+    isDocumentVersion &&
+    Boolean(user?.userId) &&
+    (instance.submittedByUserId === user?.userId || documentVersion?.createdByUserId === user?.userId);
+  const canAct = instance.status === 'in_progress' && instance.currentStep && !isOwnRecord;
   const recordRoute =
     RECORD_ROUTES[instance.entityType]?.(instance.entityId) ??
     (isDocumentVersion && documentVersion ? `/documents/${documentVersion.documentId}` : null);
@@ -105,6 +111,10 @@ export function WorkflowInstancePage() {
       <WorkflowStepper instance={instance} />
 
       {error && <p className="text-sm text-danger-600">{error}</p>}
+
+      {instance.status === 'in_progress' && isOwnRecord && (
+        <p className="text-sm text-neutral-600">You submitted or wrote this record, so another user must approve or reject it.</p>
+      )}
 
       {canAct && (
         <div className="flex gap-2">

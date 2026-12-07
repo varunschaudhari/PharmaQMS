@@ -290,6 +290,18 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
     expect(version!.state).toBe(DocumentVersionState.DRAFT);
   });
 
+  it('PLT-4 / DOC-3 segregation of duties: a review step cannot be reassigned to the version author (who also submitted it)', async () => {
+    const { documentId, versionId } = await createDocument('Line clearance for packing');
+    const instanceId = await submit(documentId, versionId);
+    const authorId = (await request(server()).get(`/api/v1/documents/${documentId}`).set('Authorization', `Bearer ${authorToken}`)).body.data.authorId as string;
+
+    // The author also holds admin rights, so they may reassign — but never to themselves.
+    const reassign = await act(authorToken, instanceId, { action: WorkflowAction.REASSIGN, userId: authorId, reason: 'Reviewer away.' });
+    expect(reassign.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(reassign.body.error.message).toBe('This user wrote or submitted the record, so the step cannot be reassigned to them.');
+    expect((await request(server()).get(`/api/v1/workflow/instances/${instanceId}`).set('Authorization', `Bearer ${authorToken}`)).body.data.overrideAssigneeUserId).toBeNull();
+  });
+
   it('PLT-3 / DOC-3 (Iron Rule 4): every approval signature is bound to the version content — the server-built snapshot with the file SHA-256, whatever the browser sends', async () => {
     const { documentId, versionId } = await createDocument('Compressed air sampling');
     const instanceId = await submit(documentId, versionId);

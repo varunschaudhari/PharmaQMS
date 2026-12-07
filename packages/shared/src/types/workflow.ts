@@ -32,6 +32,9 @@ export interface WorkflowInstanceData {
   currentStep: WorkflowTemplateStepData | null;
   overrideAssigneeUserId: string | null;
   totalSteps: number;
+  // PLT-4 segregation of duties: who submitted the record (null on instances never submitted, or
+  // submitted before this was recorded). That user may not approve or reject its steps.
+  submittedByUserId: string | null;
 }
 
 // PLT-4: a pending approval as shown to its assignee (GET /workflow/my-pending-tasks): the

@@ -401,6 +401,71 @@ describe('PLT-4 WorkflowService', () => {
       'No active workflow template configured for entityType "ChangeRequest:unknown".',
     );
   });
+  it('PLT-4 segregation of duties: users a record\'s module names (its author, its submitter) can never approve or reject it — even holding the step role — nor be reassigned it, and do not get it as a task', async () => {
+    const tenant = tenantId();
+    const reviewer = await seedActor(tenant, 'Owned Reviewer');
+    const deputy = await seedActor(tenant, 'Owned Deputy');
+    // The deputy holds the same review role.
+    deputy.actor.roleId = reviewer.actor.roleId;
+    await userModel.updateOne({ _id: deputy.actor.userId }, { $set: { roleId: reviewer.actor.roleId } });
+    await workflowService.createTemplate({
+      tenantId: tenant,
+      entityType: 'OwnedRecord',
+      name: 'Owned record approval',
+      steps: [{ name: 'Review', roleId: reviewer.actor.roleId, signatureMeaning: SignatureMeaning.REVIEWED_BY, rejectToStepIndex: null }],
+    });
+    const excludedFor: Array<{ tenantId: string; entityId: string; submittedByUserId: string | null }> = [];
+    moduleRef.get(WorkflowRecordBindingRegistry).register('OwnedRecord', {
+      assertCanApply: async () => undefined,
+      apply: async () => undefined,
+      buildSignatureSnapshot: async () => ({}),
+      excludedApprovers: async (excludedTenantId, entityId, submittedByUserId) => {
+        excludedFor.push({ tenantId: excludedTenantId, entityId, submittedByUserId });
+        return submittedByUserId ? [submittedByUserId] : [];
+      },
+    });
+
+    // The reviewer submits a record their own role reviews.
+    const submitted = await workflowService.submit(tenant, 'OwnedRecord', 'rec-own', reviewer.actor);
+    expect(submitted.after.submittedByUserId).toBe(reviewer.actor.userId);
+    const token = await signingTokenFor(tenant, reviewer.actor, reviewer.password);
+
+    const ownApproval = workflowService.actOnStep(tenant, submitted.after.id, reviewer.actor, { action: WorkflowAction.APPROVE, signingToken: token, entitySnapshot: {} });
+    await expect(ownApproval).rejects.toThrow('You wrote or submitted this record, so another user must approve or reject it.');
+    await expect(ownApproval).rejects.toMatchObject({ status: HttpStatus.FORBIDDEN });
+    await expect(workflowService.actOnStep(tenant, submitted.after.id, reviewer.actor, { action: WorkflowAction.REJECT, comment: 'Withdrawing.' })).rejects.toThrow(
+      'another user must approve or reject it',
+    );
+    expect(await esignService.findForEntity(tenant, 'OwnedRecord', 'rec-own')).toHaveLength(0);
+    // The refused approval did not burn the token.
+    await expect(esignService.verifyAndConsumeSigningToken(token, reviewer.actor.userId)).resolves.toMatchObject({ userId: reviewer.actor.userId });
+
+    // Not in the submitter's queue; in the deputy's.
+    expect((await workflowService.myPendingTasks(tenant, reviewer.actor)).some((task) => task.id === submitted.after.id)).toBe(false);
+    expect((await workflowService.myPendingTasks(tenant, deputy.actor)).some((task) => task.id === submitted.after.id)).toBe(true);
+
+    // A reassignment cannot hand the step to them.
+    await expect(
+      workflowService.actOnStep(tenant, submitted.after.id, deputy.actor, { action: WorkflowAction.REASSIGN, userId: reviewer.actor.userId, reason: 'On leave.' }),
+    ).rejects.toThrow('cannot be reassigned to them');
+
+    // The deputy signs as normal; every lookup stayed in the tenant.
+    const deputyToken = await signingTokenFor(tenant, deputy.actor, deputy.password);
+    const approval = await workflowService.actOnStep(tenant, submitted.after.id, deputy.actor, { action: WorkflowAction.APPROVE, signingToken: deputyToken, entitySnapshot: {} });
+    expect(approval.after.status).toBe(WorkflowInstanceStatus.APPROVED);
+    expect(excludedFor.every((call) => call.tenantId === tenant && call.entityId === 'rec-own')).toBe(true);
+  });
+
+  it('PLT-4: a record type whose module names no excluded approvers keeps its existing rule — the step role decides', async () => {
+    const tenant = tenantId();
+    const { deptHead } = await seedTwoStepTemplate(tenant);
+    // The dept head submits a 'Document' (no binding in this spec) and may still sign its review.
+    const submitted = await workflowService.submit(tenant, 'Document', 'doc-unbound', deptHead.actor);
+    const token = await signingTokenFor(tenant, deptHead.actor, deptHead.password);
+    const approval = await workflowService.actOnStep(tenant, submitted.after.id, deptHead.actor, { action: WorkflowAction.APPROVE, signingToken: token, entitySnapshot: {} });
+    expect(approval.after.currentStepIndex).toBe(1);
+  });
+
   describe('PLT-4 record bindings (the record follows its workflow inside the approve/reject call)', () => {
     async function seedBoundTemplate(tenant: string, entityType: string) {
       const reviewer = await seedActor(tenant, `${entityType} Reviewer`);

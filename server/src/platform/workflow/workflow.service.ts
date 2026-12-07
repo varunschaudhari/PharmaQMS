@@ -186,7 +186,7 @@ export class WorkflowService {
   // PLT-4: the caller's own queue only (assigned by role or by reassignment), each task carrying
   // a readable label for its record from the owning module (see WorkflowEntityLabelRegistry).
   async myPendingTasks(tenantId: string, actor: WorkflowActor): Promise<PendingWorkflowTaskData[]> {
-    const instances = await this.instanceModel
+    let instances = await this.instanceModel
       .find({
         tenantId,
         status: WorkflowInstanceStatus.IN_PROGRESS,
@@ -197,6 +197,13 @@ export class WorkflowService {
       })
       .sort({ updatedAt: 1 })
       .exec();
+
+    // Segregation of duties: records the caller may never approve (their own) are not their tasks.
+    const actionable: typeof instances = [];
+    for (const instance of instances) {
+      if (!(await this.excludedApprovers(instance)).includes(actor.userId)) actionable.push(instance);
+    }
+    instances = actionable;
 
     const templateIds = [...new Set(instances.map((instance) => instance.templateId.toString()))];
     const templates = await this.templateModel.find({ tenantId, _id: { $in: templateIds } });
@@ -241,6 +248,7 @@ export class WorkflowService {
   ) {
     assertWorkflowActionAllowed(instance.status, WorkflowAction.APPROVE);
     const step = this.currentStepOrThrow(template, instance.currentStepIndex);
+    await this.assertNotExcludedApprover(instance, actor.userId);
     this.assertEligibleAssignee(instance, step, actor);
 
     const isFinalStep = instance.currentStepIndex >= template.steps.length - 1;
@@ -303,6 +311,7 @@ export class WorkflowService {
   ) {
     assertWorkflowActionAllowed(instance.status, WorkflowAction.REJECT);
     const step = this.currentStepOrThrow(template, instance.currentStepIndex);
+    await this.assertNotExcludedApprover(instance, actor.userId);
     this.assertEligibleAssignee(instance, step, actor);
 
     const backToDraft = step.rejectToStepIndex === null || step.rejectToStepIndex === undefined;
@@ -355,6 +364,14 @@ export class WorkflowService {
     if (!targetUser) {
       throw new AppException(ErrorCode.NOT_FOUND, 'Target user not found or inactive.', HttpStatus.NOT_FOUND);
     }
+    // Segregation of duties: a step is never handed to a user who may not approve the record.
+    if ((await this.excludedApprovers(instance)).includes(targetUserId)) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        'This user wrote or submitted the record, so the step cannot be reassigned to them.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
 
     const before = instanceSnapshot(instance);
     instance.overrideAssigneeUserId = targetUserId;
@@ -399,6 +416,24 @@ export class WorkflowService {
       throw new AppException(
         ErrorCode.PERMISSION_DENIED,
         'You are not an eligible assignee for this workflow step.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+  }
+
+  // PLT-4 segregation of duties (decision recorded 2026-12-06 with the developer): the users the
+  // record's module names as never approving it — e.g. a document version's author and submitter.
+  private async excludedApprovers(instance: WorkflowInstanceDocument): Promise<string[]> {
+    const binding = this.recordBindings.get(instance.entityType);
+    if (!binding?.excludedApprovers) return [];
+    return binding.excludedApprovers(instance.tenantId.toString(), instance.entityId, instance.submittedByUserId ?? null);
+  }
+
+  private async assertNotExcludedApprover(instance: WorkflowInstanceDocument, userId: string): Promise<void> {
+    if ((await this.excludedApprovers(instance)).includes(userId)) {
+      throw new AppException(
+        ErrorCode.PERMISSION_DENIED,
+        'You wrote or submitted this record, so another user must approve or reject it.',
         HttpStatus.FORBIDDEN,
       );
     }
@@ -570,5 +605,6 @@ function toInstanceData(instance: WorkflowInstanceDocument, template: WorkflowTe
     currentStep,
     overrideAssigneeUserId: instance.overrideAssigneeUserId,
     totalSteps: templateData.steps.length,
+    submittedByUserId: instance.submittedByUserId ?? null,
   };
 }

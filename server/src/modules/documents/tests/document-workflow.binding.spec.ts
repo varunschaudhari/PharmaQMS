@@ -1,5 +1,6 @@
 import { DocumentVersionState, WorkflowAction, WorkflowInstanceStatus } from '@pharmaqms/shared';
-import { planVersionStates } from '../document-workflow.binding';
+import { DocumentVersionWorkflowBinding, planVersionStates } from '../document-workflow.binding';
+import type { DocumentsService } from '../documents.service';
 
 const S = DocumentVersionState;
 // Default: a two-step template (review, then approval).
@@ -36,5 +37,18 @@ describe('DOC-3 document version ↔ PLT-4 workflow binding', () => {
       expect(() => planVersionStates(state, approve(WorkflowInstanceStatus.APPROVED))).toThrow(`the version is ${state}, not awaiting approval`);
       expect(() => planVersionStates(state, reject(WorkflowInstanceStatus.DRAFT))).toThrow('not awaiting approval');
     }
+  });
+  it('PLT-4 / DOC-3 segregation of duties: the version author and whoever submitted it may never approve or reject it', async () => {
+    const documentsService = {
+      findVersionOrThrow: jest.fn().mockResolvedValue({ state: S.UNDER_REVIEW, createdByUserId: 'author-1', majorVersion: 1, minorVersion: 0, documentId: 'doc-1' }),
+    } as unknown as DocumentsService;
+    const binding = new DocumentVersionWorkflowBinding(documentsService);
+
+    expect(await binding.excludedApprovers('t1', 'ver-1', 'submitter-1')).toEqual(['author-1', 'submitter-1']);
+    // Usually the author submits it themselves.
+    expect(await binding.excludedApprovers('t1', 'ver-1', 'author-1')).toEqual(['author-1']);
+    // An instance submitted before submitters were recorded still excludes the author.
+    expect(await binding.excludedApprovers('t1', 'ver-1', null)).toEqual(['author-1']);
+    expect(documentsService.findVersionOrThrow).toHaveBeenCalledWith('t1', 'ver-1');
   });
 });

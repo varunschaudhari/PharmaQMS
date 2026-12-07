@@ -20,6 +20,7 @@ function makeInstance(overrides: Partial<WorkflowInstanceData>): WorkflowInstanc
     },
     overrideAssigneeUserId: null,
     totalSteps: 2,
+    submittedByUserId: null,
     ...overrides,
   };
 }

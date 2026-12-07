@@ -64,6 +64,7 @@ function baseInstance() {
     },
     overrideAssigneeUserId: null,
     totalSteps: 2,
+    submittedByUserId: 'author-1',
   };
 }
 
@@ -181,5 +182,35 @@ describe('PLT-4 WorkflowInstancePage', () => {
     await waitFor(() => expect(screen.getByText('Step 1 of 2: Dept Head Review')).toBeInTheDocument());
     expect(screen.queryByRole('link', { name: 'Open record' })).not.toBeInTheDocument();
     expect(fetchDocumentVersion).not.toHaveBeenCalled();
+  });
+  it('PLT-4 / DOC-3: the user who submitted a document version is told another user must act, and gets no Approve/Reject', async () => {
+    // The signed-in test user is user-1.
+    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), entityType: 'DocumentVersion', entityId: 'version-1', submittedByUserId: 'user-1' });
+    fetchDocumentVersion.mockResolvedValue({ id: 'version-1', documentId: 'document-9', versionLabel: '1.0', createdByUserId: 'author-1' });
+
+    renderPage(['documents:view']);
+
+    expect(await screen.findByText('You submitted or wrote this record, so another user must approve or reject it.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^approve$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^reject$/i })).not.toBeInTheDocument();
+  });
+
+  it('PLT-4: for other record types (no segregation rule yet) the submitter still sees Approve and Reject', async () => {
+    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), submittedByUserId: 'user-1' });
+
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: /^approve$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/another user must approve or reject it/)).not.toBeInTheDocument();
+  });
+
+  it('PLT-4 / DOC-3: the author of a document version gets no Approve/Reject even when someone else submitted it', async () => {
+    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), entityType: 'DocumentVersion', entityId: 'version-1' });
+    fetchDocumentVersion.mockResolvedValue({ id: 'version-1', documentId: 'document-9', versionLabel: '1.0', createdByUserId: 'user-1' });
+
+    renderPage(['documents:view']);
+
+    expect(await screen.findByText('You submitted or wrote this record, so another user must approve or reject it.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^approve$/i })).not.toBeInTheDocument();
   });
 });
