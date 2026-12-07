@@ -8,7 +8,8 @@ import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { downloadEmployeeTrainingRecordPdf, fetchEmployeeTrainingRecord } from '../../../lib/training-api';
 import { TRAINING_ASSIGNMENT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
-import { AllowNewAttemptsButton, hasUsedEveryAttempt } from '../components/allow-new-attempts-button';
+import { hasUsedEveryAttempt } from '../assessment-status';
+import { AllowNewAttemptsButton } from '../components/allow-new-attempts-button';
 import { ExternalTrainingPanel } from '../components/external-training-panel';
 import { formatDate, formatDateTime } from '../../../lib/tenant-time';
 

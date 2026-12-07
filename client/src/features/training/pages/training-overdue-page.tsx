@@ -7,7 +7,8 @@ import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { useAuth } from '../../auth/context/auth-context';
 import { fetchOverdueTraining } from '../../../lib/training-api';
-import { AllowNewAttemptsButton, hasUsedEveryAttempt } from '../components/allow-new-attempts-button';
+import { hasUsedEveryAttempt } from '../assessment-status';
+import { AllowNewAttemptsButton } from '../components/allow-new-attempts-button';
 import { formatDueRelative } from '../../../lib/relative-time';
 import { formatDate } from '../../../lib/tenant-time';
 

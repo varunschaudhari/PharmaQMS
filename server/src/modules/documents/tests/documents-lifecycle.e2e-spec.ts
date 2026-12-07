@@ -564,7 +564,8 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
     await submit(documentId, versionId);
     const instanceModel = app.get<Model<WorkflowInstanceDocument>>(getModelToken(WorkflowInstance.name));
     const real = await instanceModel.findOne({ tenantId, entityType: 'DocumentVersion', entityId: versionId }).lean();
-    const { _id: _ignored, ...copy } = real!;
+    const copy: Record<string, unknown> = { ...real! };
+    delete copy._id;
     // Such instances could be created through the generic submit endpoint before it refused bound types.
     await instanceModel.create({ ...copy, entityId: 'doc-42' });
 

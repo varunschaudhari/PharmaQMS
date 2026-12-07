@@ -1,4 +1,4 @@
-import { TrainingAssignmentStatus, type TrainingAssignmentData } from '@pharmaqms/shared';
+import type { TrainingAssignmentData } from '@pharmaqms/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../../components/ui/button';
@@ -37,9 +37,4 @@ export function AllowNewAttemptsButton({ assignment }: { assignment: TrainingAss
       )}
     </>
   );
-}
-
-// TRN-6: the same condition everywhere the button can appear.
-export function hasUsedEveryAttempt(assignment: TrainingAssignmentData): boolean {
-  return assignment.status === TrainingAssignmentStatus.PENDING && Boolean(assignment.assessment?.maxAttemptsReached) && !assignment.assessment?.passed;
 }
