@@ -8,17 +8,20 @@ import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { downloadEmployeeTrainingRecordPdf, fetchEmployeeTrainingRecord } from '../../../lib/training-api';
 import { TRAINING_ASSIGNMENT_STATUS_TONE, toneFor } from '../../../lib/status-tone';
+import { AllowNewAttemptsButton, hasUsedEveryAttempt } from '../components/allow-new-attempts-button';
 import { ExternalTrainingPanel } from '../components/external-training-panel';
 import { formatDate, formatDateTime } from '../../../lib/tenant-time';
 
 // TRN-4: per-employee training record — "the first thing auditors ask for" (SPEC §7.2).
 export function EmployeeRecordPage() {
   const { userId } = useParams<{ userId: string }>();
-  const { data: assignments, isLoading } = useQuery({
+  const { data: record, isLoading } = useQuery({
     queryKey: ['employee-training-record', userId],
     queryFn: () => fetchEmployeeTrainingRecord(userId as string),
     enabled: Boolean(userId),
   });
+  const assignments = record?.data;
+  const canAllowNewAttempts = record?.meta.canAllowNewAssessmentAttempts ?? false;
 
   const employeeName = assignments?.[0]?.userFullName;
 
@@ -53,6 +56,13 @@ export function EmployeeRecordPage() {
                   <Td>{assignment.versionLabel}</Td>
                   <Td>
                     <StatusBadge {...toneFor(TRAINING_ASSIGNMENT_STATUS_TONE, assignment.status)} />
+                    {/* TRN-6: every assessment attempt failed — QA or the department head can reopen it. */}
+                    {hasUsedEveryAttempt(assignment) && (
+                      <div className="mt-1 space-y-1">
+                        <p className="text-xs text-danger-600">Every assessment attempt used without a pass</p>
+                        {canAllowNewAttempts && <AllowNewAttemptsButton assignment={assignment} />}
+                      </div>
+                    )}
                   </Td>
                   <Td>{formatDate(assignment.assignedAt)}</Td>
                   <Td>{assignment.completedAt ? formatDate(assignment.completedAt) : '—'}</Td>

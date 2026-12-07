@@ -1,5 +1,11 @@
 import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
-import { PermissionAction, PermissionModule, type AuthenticatedUser } from '@pharmaqms/shared';
+import {
+  PermissionAction,
+  PermissionModule,
+  allowNewAssessmentAttemptsRequestSchema,
+  type AllowNewAssessmentAttemptsRequest,
+  type AuthenticatedUser,
+} from '@pharmaqms/shared';
 import { CurrentTenant } from '../../common/decorators/current-tenant.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -66,6 +72,25 @@ export class TrainingAssessmentController {
     @Body(new ZodValidationPipe(submitTrainingAssessmentAttemptRequestSchema)) dto: SubmitTrainingAssessmentAttemptRequest,
   ) {
     const data = await this.assessmentService.submitAttempt(tenantId, id, { userId: user.userId, fullName: user.fullName }, dto);
+    return { data };
+  }
+
+  // TRN-6 "failed = retrain": QA (training:approve) or the trainee's department head allows a fresh
+  // set of attempts — who may is decided in the service (a department head need not hold the
+  // permission). Audited there with the mandatory reason.
+  @Post('assignments/:id/assessment/allow-new-attempts')
+  async allowNewAttempts(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(allowNewAssessmentAttemptsRequestSchema)) dto: AllowNewAssessmentAttemptsRequest,
+  ) {
+    const data = await this.assessmentService.allowNewAttempts(
+      tenantId,
+      id,
+      { userId: user.userId, fullName: user.fullName, permissions: user.permissions },
+      dto.reason,
+    );
     return { data };
   }
 }

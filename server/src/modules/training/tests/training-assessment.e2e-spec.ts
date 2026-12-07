@@ -8,6 +8,7 @@ import mongoose, { Model } from 'mongoose';
 import request from 'supertest';
 import { AppModule } from '../../../app.module';
 import { AllExceptionsFilter } from '../../../common/filters/all-exceptions.filter';
+import { AuditEvent } from '../../../platform/audit/schemas/audit-event.schema';
 import { Role, RoleDocument } from '../../../platform/auth/schemas/role.schema';
 import { User, UserDocument } from '../../../platform/auth/schemas/user.schema';
 import { TrainingAssignment, TrainingAssignmentDocument } from '../schemas/training-assignment.schema';
@@ -138,6 +139,74 @@ describe('TRN-6 Assessments HTTP surface', () => {
   it('TRN-6: another user cannot fetch or attempt someone else\'s assignment quiz', async () => {
     const getAttempt = await request(server()).get(`/api/v1/training/assignments/${assignmentId}/assessment`).set('Authorization', `Bearer ${qaToken}`);
     expect(getAttempt.status).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it("TRN-6: after every attempt fails, QA allows new attempts with a reason (audited); the trainee themself and a reasonless request are refused", async () => {
+    const roleModel = app.get<Model<RoleDocument>>(getModelToken(Role.name));
+    const userModel = app.get<Model<UserDocument>>(getModelToken(User.name));
+    const assignmentModel = app.get<Model<TrainingAssignmentDocument>>(getModelToken(TrainingAssignment.name));
+    const auditModel = app.get<Model<AuditEvent>>(getModelToken(AuditEvent.name));
+    const role = await roleModel.findOne({ tenantId, name: 'Operator' });
+    const passwordHash = await bcrypt.hash(PASSWORD, 10);
+    const struggler = await userModel.create({ tenantId, email: 'struggler@example.com', fullName: 'Sid Struggler', passwordHash, roleId: role!._id });
+    const assignment = await assignmentModel.create({
+      tenantId,
+      userId: struggler._id.toString(),
+      documentId: DOC_ID,
+      docNumber: 'SOP-QA-001',
+      documentTitle: 'Cleaning of pH meters',
+      versionId: VER_ID,
+      versionLabel: '1.0',
+      status: 'pending',
+      assignedAt: new Date(),
+    });
+    const id = assignment._id.toString();
+    const strugglerToken = await login('struggler@example.com');
+    const quiz = await request(server()).get(`/api/v1/training/assignments/${id}/assessment`).set('Authorization', `Bearer ${strugglerToken}`);
+    const wrong = { answers: [{ questionId: quiz.body.data.questions[0].id, selectedOptionIndex: 1 }] };
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await request(server()).post(`/api/v1/training/assignments/${id}/assessment/attempts`).set('Authorization', `Bearer ${strugglerToken}`).send(wrong);
+    }
+
+    const bySelf = await request(server())
+      .post(`/api/v1/training/assignments/${id}/assessment/allow-new-attempts`)
+      .set('Authorization', `Bearer ${strugglerToken}`)
+      .send({ reason: 'Let me try again' });
+    expect(bySelf.status).toBe(HttpStatus.FORBIDDEN);
+
+    const noReason = await request(server())
+      .post(`/api/v1/training/assignments/${id}/assessment/allow-new-attempts`)
+      .set('Authorization', `Bearer ${qaToken}`)
+      .send({ reason: '  ' });
+    expect(noReason.status).toBe(HttpStatus.BAD_REQUEST);
+
+    const unauthenticated = await request(server()).post(`/api/v1/training/assignments/${id}/assessment/allow-new-attempts`).send({ reason: 'x' });
+    expect(unauthenticated.status).toBe(HttpStatus.UNAUTHORIZED);
+
+    // The employee record tells each viewer whether they may reopen attempts there.
+    const asQa = await request(server()).get(`/api/v1/training/employees/${struggler._id.toString()}/record`).set('Authorization', `Bearer ${qaToken}`);
+    expect(asQa.body.meta).toEqual({ canAllowNewAssessmentAttempts: true });
+    const asSelf = await request(server()).get(`/api/v1/training/employees/${struggler._id.toString()}/record`).set('Authorization', `Bearer ${strugglerToken}`);
+    expect(asSelf.body.meta).toEqual({ canAllowNewAssessmentAttempts: false });
+
+    const allowed = await request(server())
+      .post(`/api/v1/training/assignments/${id}/assessment/allow-new-attempts`)
+      .set('Authorization', `Bearer ${qaToken}`)
+      .send({ reason: 'Retrained by QA on 2026-12-07.' });
+    expect(allowed.status).toBe(HttpStatus.CREATED);
+    expect(allowed.body.data).toMatchObject({ attemptCount: 0, maxAttemptsReached: false });
+
+    const events = await auditModel.find({ tenantId, entityId: id, action: 'training_assessment_attempts_reset' });
+    expect(events).toHaveLength(1);
+    expect(events[0].reason).toBe('Retrained by QA on 2026-12-07.');
+    expect(events[0].actorName).toBe('Quinn Qahead');
+
+    const passing = await request(server())
+      .post(`/api/v1/training/assignments/${id}/assessment/attempts`)
+      .set('Authorization', `Bearer ${strugglerToken}`)
+      .send({ answers: [{ questionId: quiz.body.data.questions[0].id, selectedOptionIndex: 0 }] });
+    expect(passing.status).toBe(HttpStatus.CREATED);
+    expect(passing.body.data.attempt).toMatchObject({ attemptNumber: 1, passed: true });
   });
 
   it('PLT-8 tenant isolation: another tenant cannot reach this assignment or assessment', async () => {

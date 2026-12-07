@@ -1,8 +1,9 @@
 import type {
   CreateTrainingSessionRequest,
-  EmployeeTrainingRecordEntry,
+  EmployeeTrainingRecordResponse,
   ExternalTrainingRecordData,
   PaginationMeta,
+  TrainingAssignmentAssessmentSummary,
   TrainingAssignmentData,
   TrainingMatrixEntryData,
   TrainingSessionAttendanceData,
@@ -31,8 +32,15 @@ export async function fetchOverdueTraining(): Promise<TrainingAssignmentData[]> 
   return response.data.data;
 }
 
-export async function fetchEmployeeTrainingRecord(userId: string): Promise<EmployeeTrainingRecordEntry[]> {
+// TRN-4: the record, plus what this viewer may do on it (TRN-6: allow new assessment attempts).
+export async function fetchEmployeeTrainingRecord(userId: string): Promise<EmployeeTrainingRecordResponse> {
   const response = await apiClient.get(`/training/employees/${userId}/record`);
+  return response.data;
+}
+
+// TRN-6: QA or the trainee's department head allows a fresh set of assessment attempts (audited reason).
+export async function allowNewAssessmentAttempts(assignmentId: string, reason: string): Promise<TrainingAssignmentAssessmentSummary> {
+  const response = await apiClient.post(`/training/assignments/${assignmentId}/assessment/allow-new-attempts`, { reason });
   return response.data.data;
 }
 

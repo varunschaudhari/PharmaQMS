@@ -47,6 +47,17 @@ export interface EmployeeTrainingRecordEntry extends TrainingAssignmentData {
   signature: SignatureData | null;
 }
 
+// TRN-4 / TRN-6: what the viewer of an employee record may do there — whether they may allow a
+// fresh set of assessment attempts (QA, or the employee's department head; never the employee).
+export interface EmployeeTrainingRecordMeta {
+  canAllowNewAssessmentAttempts: boolean;
+}
+
+export interface EmployeeTrainingRecordResponse {
+  data: EmployeeTrainingRecordEntry[];
+  meta: EmployeeTrainingRecordMeta;
+}
+
 // TRN-6: one MCQ question as shown to a TRAINEE — never carries the answer key.
 export interface TrainingAssessmentQuestionData {
   id: string;

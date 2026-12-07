@@ -64,6 +64,8 @@ export enum AuditAction {
   TRAINING_ASSESSMENT_UPSERTED = 'training_assessment_upserted',
   TRAINING_ASSESSMENT_APPROVED = 'training_assessment_approved',
   TRAINING_ASSESSMENT_ATTEMPTED = 'training_assessment_attempted',
+  // TRN-6: QA or the trainee's department head allowed a fresh set of attempts (reason mandatory).
+  TRAINING_ASSESSMENT_ATTEMPTS_RESET = 'training_assessment_attempts_reset',
   // EQP-11: recorded against the CalibrationAgency for accreditation-certificate uploads.
   CALIBRATION_CERTIFICATE_UPLOADED = 'calibration_certificate_uploaded',
   // TRN-7: recorded against the ExternalTrainingRecord itself when a classroom/external training

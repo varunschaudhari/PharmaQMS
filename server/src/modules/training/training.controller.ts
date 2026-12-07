@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpStatus, Param, Post, Res, UseGuards } from '@nestjs/common';
-import { ErrorCode, PermissionAction, PermissionModule, type AuthenticatedUser } from '@pharmaqms/shared';
+import { ErrorCode, PermissionAction, PermissionModule, type AuthenticatedUser, type EmployeeTrainingRecordMeta } from '@pharmaqms/shared';
 import type { Response } from 'express';
 import {
   CurrentSigningContext,
@@ -15,6 +15,7 @@ import {
   completeTrainingAssignmentRequestSchema,
   type CompleteTrainingAssignmentRequest,
 } from './dto/training.dto';
+import { TrainingAssessmentService } from './training-assessment.service';
 import { TrainingService } from './training.service';
 import { contentDisposition } from '../../common/http/content-disposition';
 
@@ -24,7 +25,10 @@ const TRAINING_VIEW_PERMISSION = `${PermissionModule.TRAINING}:${PermissionActio
 // the matrix/overdue dashboard and other employees' records require training:view.
 @Controller('training')
 export class TrainingController {
-  constructor(private readonly trainingService: TrainingService) {}
+  constructor(
+    private readonly trainingService: TrainingService,
+    private readonly assessmentService: TrainingAssessmentService,
+  ) {}
 
   @Get('my-assignments')
   async myAssignments(@CurrentTenant() tenantId: string, @CurrentUser() user: AuthenticatedUser) {
@@ -70,7 +74,11 @@ export class TrainingController {
   ) {
     this.assertCanViewRecord(user, userId);
     const data = await this.trainingService.employeeRecord(tenantId, userId);
-    return { data };
+    // TRN-6: tells the page whether this viewer may allow new assessment attempts here.
+    const meta: EmployeeTrainingRecordMeta = {
+      canAllowNewAssessmentAttempts: await this.assessmentService.canAllowNewAttempts(tenantId, user, userId),
+    };
+    return { data, meta };
   }
 
   @Get('employees/:userId/record.pdf')

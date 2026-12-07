@@ -43,6 +43,11 @@ export class TrainingAssignment {
 
   @Prop({ type: Date, default: null })
   completedAt!: Date | null;
+
+  // TRN-6: when QA or the department head last allowed a fresh set of assessment attempts —
+  // attempts before this no longer count towards the limit.
+  @Prop({ type: Date, default: null })
+  assessmentAttemptsResetAt!: Date | null;
 }
 
 export const TrainingAssignmentSchema = SchemaFactory.createForClass(TrainingAssignment);

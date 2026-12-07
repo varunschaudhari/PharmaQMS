@@ -77,3 +77,10 @@ export const listTrainingSessionsQuerySchema = z.object({
   search: z.string().optional(),
 });
 export type ListTrainingSessionsQuery = z.infer<typeof listTrainingSessionsQuerySchema>;
+
+// TRN-6 "failed = retrain": after a trainee has used every attempt without passing, QA or their
+// department head allows a fresh set of attempts, giving the reason (e.g. the retraining given).
+export const allowNewAssessmentAttemptsRequestSchema = z.object({
+  reason: z.string().trim().min(1, 'A reason is required to allow new attempts.').max(1000),
+});
+export type AllowNewAssessmentAttemptsRequest = z.infer<typeof allowNewAssessmentAttemptsRequestSchema>;

@@ -6,6 +6,7 @@ import {
   ErrorCode,
   NotificationEvent,
   TrainingAssessmentStatus,
+  TrainingAssignmentStatus,
   type SubmitTrainingAssessmentAttemptRequest,
   type TrainingAssessmentAttemptResultData,
   type TrainingAssessmentData,
@@ -178,7 +179,8 @@ export class TrainingAssessmentService {
     const maxAttempts = resolveTrainingAssessmentMaxAttempts(tenant);
     const passMarkPercentage = resolveTrainingAssessmentPassMarkPercentage(tenant);
 
-    const priorAttempts = await this.attemptModel.countDocuments({ tenantId, assignmentId });
+    // TRN-6: only this version's assessment counts, since the last time new attempts were allowed.
+    const priorAttempts = await this.attemptModel.countDocuments(this.attemptScope(tenantId, assignment, assessment._id));
     if (priorAttempts >= maxAttempts) {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,
@@ -230,9 +232,99 @@ export class TrainingAssessmentService {
     };
   }
 
-  async hasPassingAttempt(tenantId: string, assignmentId: string): Promise<boolean> {
-    const passing = await this.attemptModel.findOne({ tenantId, assignmentId, passed: true });
+  // TRN-6: a pass on THIS version's assessment — a pass on an earlier version's quiz (the same
+  // assignment, retargeted when a new version became Effective) does not count.
+  async hasPassingAttempt(tenantId: string, assignmentId: string, versionId: string): Promise<boolean> {
+    const assessment = await this.assessmentModel.findOne({ tenantId, versionId, status: TrainingAssessmentStatus.APPROVED });
+    if (!assessment) return false;
+    const passing = await this.attemptModel.findOne({ tenantId, assignmentId, assessmentId: assessment._id, passed: true });
     return Boolean(passing);
+  }
+
+  // TRN-6 "failed = retrain" (decision recorded 2026-12-07 with the developer): once a trainee has
+  // used every attempt on this version's assessment without passing, QA (training:approve) or the
+  // trainee's department head allows a fresh set, giving the reason. Earlier attempts stay on
+  // record; they just no longer count towards the limit.
+  async allowNewAttempts(
+    tenantId: string,
+    assignmentId: string,
+    actor: TrainingAssessmentActor & { permissions: string[] },
+    reason: string,
+  ): Promise<TrainingAssignmentAssessmentSummary> {
+    const assignment = await this.assignmentModel.findOne({ _id: assignmentId, tenantId });
+    if (!assignment) {
+      throw new AppException(ErrorCode.NOT_FOUND, 'Training assignment not found.', HttpStatus.NOT_FOUND);
+    }
+    if (!(await this.canAllowNewAttempts(tenantId, actor, assignment.userId))) {
+      throw new AppException(
+        ErrorCode.PERMISSION_DENIED,
+        assignment.userId === actor.userId
+          ? 'You cannot allow new attempts on your own training.'
+          : 'Only QA or the trainee\'s department head can allow new attempts.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    const assessment = await this.assessmentModel.findOne({ tenantId, versionId: assignment.versionId, status: TrainingAssessmentStatus.APPROVED });
+    const summary = (await this.getAssignmentAssessmentSummaries(tenantId, [{ id: assignmentId, versionId: assignment.versionId }])).get(assignmentId);
+    if (assignment.status !== TrainingAssignmentStatus.PENDING || !assessment || !summary?.maxAttemptsReached) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        'New attempts can be allowed only once every attempt on this version\'s assessment has been used without a pass.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    const before = { assessmentAttemptsResetAt: assignment.assessmentAttemptsResetAt ?? null };
+    assignment.assessmentAttemptsResetAt = new Date();
+    await assignment.save();
+    await this.auditService.record({
+      tenantId,
+      actor: { userId: actor.userId, fullName: actor.fullName },
+      entityType: TRAINING_ASSIGNMENT_ENTITY_TYPE,
+      entityId: assignmentId,
+      action: AuditAction.TRAINING_ASSESSMENT_ATTEMPTS_RESET,
+      before,
+      after: { assessmentAttemptsResetAt: assignment.assessmentAttemptsResetAt },
+      reason,
+    });
+    await this.notificationsService.notify({
+      tenantId,
+      userId: assignment.userId,
+      event: NotificationEvent.TASK_ASSIGNED,
+      entityType: TRAINING_ASSIGNMENT_ENTITY_TYPE,
+      entityId: assignmentId,
+      title: `Assessment reopened: ${assignment.docNumber}`,
+      body: `You can take the assessment for ${assignment.docNumber} — ${assignment.documentTitle} again.`,
+      actor: { userId: actor.userId, fullName: actor.fullName },
+    });
+    return (await this.getAssignmentAssessmentSummaries(tenantId, [{ id: assignmentId, versionId: assignment.versionId }])).get(assignmentId)!;
+  }
+
+  // TRN-6: QA (training:approve) or the trainee's department head — never the trainee themself.
+  async canAllowNewAttempts(tenantId: string, actor: { userId: string; permissions: readonly string[] }, traineeUserId: string): Promise<boolean> {
+    if (actor.userId === traineeUserId) return false;
+    return actor.permissions.includes('training:approve') || this.isDepartmentHeadOf(tenantId, actor.userId, traineeUserId);
+  }
+
+  // TRN-6: the attempts that count — this assessment's, since new attempts were last allowed.
+  private attemptScope(
+    tenantId: string,
+    assignment: { _id: unknown; assessmentAttemptsResetAt?: Date | null },
+    assessmentId: unknown,
+  ): Record<string, unknown> {
+    return {
+      tenantId,
+      assignmentId: assignment._id,
+      assessmentId,
+      ...(assignment.assessmentAttemptsResetAt ? { occurredAt: { $gt: assignment.assessmentAttemptsResetAt } } : {}),
+    };
+  }
+
+  private async isDepartmentHeadOf(tenantId: string, actorUserId: string, traineeUserId: string): Promise<boolean> {
+    const trainee = await this.userModel.findOne({ _id: traineeUserId, tenantId }, { departmentId: 1 });
+    if (!trainee?.departmentId) return false;
+    const department = await this.departmentModel.findOne({ _id: trainee.departmentId, tenantId }, { headUserId: 1 });
+    return department?.headUserId === actorUserId;
   }
 
   // TRN-6: whether this version even HAS a usable (Approved) assessment — the gate
@@ -269,9 +361,21 @@ export class TrainingAssessmentService {
 
     const relevantAssignmentIds = assignments.filter((a) => assessmentByVersionId.has(a.versionId)).map((a) => a.id);
     const attempts = await this.attemptModel.find({ tenantId, assignmentId: { $in: relevantAssignmentIds } });
+    // TRN-6: count only the current version's assessment, since new attempts were last allowed.
+    const resetAtByAssignment = new Map(
+      (await this.assignmentModel.find({ tenantId, _id: { $in: relevantAssignmentIds } }, { assessmentAttemptsResetAt: 1 })).map((a) => [
+        a._id.toString(),
+        a.assessmentAttemptsResetAt ?? null,
+      ]),
+    );
+    const versionByAssignment = new Map(assignments.map((a) => [a.id, a.versionId]));
     const attemptsByAssignment = new Map<string, TrainingAssessmentAttemptDocument[]>();
     for (const attempt of attempts) {
       const key = attempt.assignmentId.toString();
+      const current = assessmentByVersionId.get(versionByAssignment.get(key) ?? '');
+      const resetAt = resetAtByAssignment.get(key);
+      if (!current || attempt.assessmentId.toString() !== current._id.toString()) continue;
+      if (resetAt && attempt.occurredAt <= resetAt) continue;
       const list = attemptsByAssignment.get(key) ?? [];
       list.push(attempt);
       attemptsByAssignment.set(key, list);
@@ -306,9 +410,17 @@ export class TrainingAssessmentService {
     const tenant = await this.tenantModel.findById(tenantId);
     const maxAttempts = resolveTrainingAssessmentMaxAttempts(tenant);
 
+    const resetAtByAssignment = new Map(
+      (await this.assignmentModel.find({ tenantId, _id: { $in: [...new Set(attempts.map((a) => a.assignmentId.toString()))] } }, { assessmentAttemptsResetAt: 1 })).map(
+        (a) => [a._id.toString(), a.assessmentAttemptsResetAt ?? null],
+      ),
+    );
+    // TRN-6: attempts count per assignment AND assessment (version), since new attempts were last allowed.
     const attemptsByAssignment = new Map<string, TrainingAssessmentAttemptDocument[]>();
     for (const attempt of attempts) {
-      const key = attempt.assignmentId.toString();
+      const resetAt = resetAtByAssignment.get(attempt.assignmentId.toString());
+      if (resetAt && attempt.occurredAt <= resetAt) continue;
+      const key = `${attempt.assignmentId.toString()}:${attempt.assessmentId.toString()}`;
       const list = attemptsByAssignment.get(key) ?? [];
       list.push(attempt);
       attemptsByAssignment.set(key, list);

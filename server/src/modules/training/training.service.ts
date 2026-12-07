@@ -266,7 +266,7 @@ export class TrainingService {
     // an Approved assessment, a passing attempt must already exist (last line of defense, same
     // "service re-checks what the client enforces" pattern as DOC-8's changeSummary).
     if (await this.trainingAssessmentService.hasApprovedAssessment(tenantId, assignment.versionId)) {
-      const hasPassed = await this.trainingAssessmentService.hasPassingAttempt(tenantId, assignment._id.toString());
+      const hasPassed = await this.trainingAssessmentService.hasPassingAttempt(tenantId, assignment._id.toString(), assignment.versionId);
       if (!hasPassed) {
         throw new AppException(
           ErrorCode.VALIDATION_ERROR,
