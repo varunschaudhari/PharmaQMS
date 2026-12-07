@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { getModelToken, MongooseModule } from '@nestjs/mongoose';
@@ -18,6 +19,7 @@ import { AuditService } from '../../../platform/audit/audit.service';
 import { AuditEvent, AuditEventDocument, AuditEventSchema } from '../../../platform/audit/schemas/audit-event.schema';
 import { esignConfig } from '../../../platform/esign/config/esign.config';
 import { EsignService } from '../../../platform/esign/esign.service';
+import { hashEntitySnapshot } from '../../../platform/esign/snapshot-hash.util';
 import { Signature, SignatureSchema } from '../../../platform/esign/schemas/signature.schema';
 import { SigningTokenUsage, SigningTokenUsageSchema } from '../../../platform/esign/schemas/signing-token-usage.schema';
 import { NumberingService } from '../../../platform/numbering/numbering.service';
@@ -43,7 +45,7 @@ import { QualificationRecord, QualificationRecordSchema } from '../schemas/quali
 import { ReauthenticationModule } from '../../../platform/auth/reauthentication.module';
 
 class MemoryFileStorage implements FileStorage {
-  private readonly files = new Map<string, StoredFile>();
+  readonly files = new Map<string, StoredFile>();
   async put(key: string, buffer: Buffer, contentType: string): Promise<void> {
     this.files.set(key, { buffer, contentType });
   }
@@ -507,5 +509,67 @@ describe('EQP-4 EQP-5 CalibrationService', () => {
     const passed = await calibrationService.recordResult(tenantId, equipmentId, actor, '2026-01-15', CalibrationResult.PASS, null, null, certificate());
     await calibrationService.verify(tenantId, equipmentId, passed.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
     expect((await scheduleModel.findOne({ tenantId, equipmentId }))!.nextDueDate.toISOString()).toBe('2027-01-15T00:00:00.000Z');
+  });
+  describe('PLT-3 (Iron Rule 4) QA signatures on a calibration cover the result and its certificate', () => {
+    const sha256 = (buffer: Buffer) => createHash('sha256').update(buffer).digest('hex');
+    async function recorded(result: CalibrationResult) {
+      const seeded = await seedEquipment();
+      await calibrationService.upsertSchedule(seeded.tenantId, seeded.equipmentId, actor, {
+        frequencyMonths: 12, parameters: 'pH 4/7/10 buffers', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-01',
+      });
+      const record = await calibrationService.recordResult(
+        seeded.tenantId, seeded.equipmentId, actor, '2026-02-01', result, 'Max deviation 0.02 pH',
+        result === CalibrationResult.FAIL ? 'Drift beyond tolerance.' : null, certificate(),
+      );
+      return { ...seeded, record };
+    }
+    const expectedCalibration = (equipmentId: string, recordId: string, result: CalibrationResult) => ({
+      recordId,
+      equipmentId,
+      performedDate: '2026-02-01T00:00:00.000Z',
+      result,
+      toleranceNotes: 'Max deviation 0.02 pH',
+      impactAssessmentNote: result === CalibrationResult.FAIL ? 'Drift beyond tolerance.' : null,
+      recordedByUserId: actor.userId,
+      parameters: 'pH 4/7/10 buffers',
+      toleranceClass: 'Class A',
+      certificate: { name: 'cert.pdf', contentType: 'application/pdf', sha256: sha256(certificate().buffer) },
+    });
+
+    it('PLT-3 / EQP-4: the certificate hash is recorded at upload, and QA verification signs the readings, notes, recorder, schedule and certificate hash', async () => {
+      const { tenantId, equipmentId, record } = await recorded(CalibrationResult.PASS);
+      expect((await recordModel.findById(record.id))!.certificateSha256).toBe(sha256(certificate().buffer));
+
+      await calibrationService.verify(tenantId, equipmentId, record.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
+      const [signature] = await moduleRef.get(EsignService).findForEntity(tenantId, 'Equipment', equipmentId);
+      expect(signature.snapshotHash).toBe(hashEntitySnapshot({ action: 'verify', calibration: expectedCalibration(equipmentId, record.id, CalibrationResult.PASS) }));
+    });
+
+    it('PLT-3 / EQP-5: a QA disposition signs the decision and the failed result it was made on', async () => {
+      const { tenantId, equipmentId, record } = await recorded(CalibrationResult.FAIL);
+      await calibrationService.disposition(tenantId, equipmentId, record.id, { userId: qa.userId, tenantId, fullName: qa.fullName }, {
+        signingToken: 'unused-in-unit-test', outcome: CalibrationDispositionOutcome.RETAIN_DO_NOT_USE, note: 'Keep quarantined.', deviationRef: 'DEV-0007',
+      });
+      const [signature] = await moduleRef.get(EsignService).findForEntity(tenantId, 'Equipment', equipmentId);
+      expect(signature.snapshotHash).toBe(hashEntitySnapshot({
+        action: 'disposition',
+        outcome: CalibrationDispositionOutcome.RETAIN_DO_NOT_USE,
+        note: 'Keep quarantined.',
+        deviationRef: 'DEV-0007',
+        calibration: expectedCalibration(equipmentId, record.id, CalibrationResult.FAIL),
+      }));
+    });
+
+    it('PLT-3 (Iron Rule 4): a calibration whose stored certificate no longer matches the upload cannot be signed', async () => {
+      const { tenantId, equipmentId, record } = await recorded(CalibrationResult.PASS);
+      const stored = await recordModel.findById(record.id);
+      const storage = moduleRef.get<MemoryFileStorage>(FILE_STORAGE);
+      storage.files.set(stored!.certificateFileKey, { buffer: Buffer.from('ALTERED'), contentType: 'application/pdf' });
+
+      await expect(
+        calibrationService.verify(tenantId, equipmentId, record.id, { userId: qa.userId, tenantId, fullName: qa.fullName }),
+      ).rejects.toThrow('The stored calibration certificate no longer matches the file that was uploaded');
+      expect((await recordModel.findById(record.id))!.status).toBe(CalibrationRecordStatus.PENDING_QA_VERIFICATION);
+    });
   });
 });
