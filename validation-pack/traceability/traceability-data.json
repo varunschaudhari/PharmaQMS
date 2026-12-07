@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T07:25:59.919Z",
+  "generatedAt": "2026-12-07T08:20:26.210Z",
   "requirements": [
     {
       "id": "CAPA-1",
@@ -1761,7 +1761,7 @@
       "id": "EQP-3",
       "priority": "P0",
       "description": "**Status card (on scan):** live calibration status (Valid until DD-MMM / DUE / OVERDUE — color-coded), qualification status, PM due date, current status, last 5 logbook entries, action buttons per user role.",
-      "testCount": 10,
+      "testCount": 11,
       "tests": [
         {
           "file": "server/src/modules/equipment/tests/equipment-status.spec.ts",
@@ -1794,6 +1794,11 @@
           "name": "EQP-3: the status card reports NOT_SCHEDULED calibration and role-gated action stubs"
         },
         {
+          "file": "server/src/modules/equipment/tests/equipment.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-3 / EQP-6: the status card says why usage cannot start, and retired equipment offers no actions at all"
+        },
+        {
           "file": "client/src/mobile/components/equipment-status-card.test.tsx",
           "kind": "describe",
           "name": "EQP-3 EquipmentStatusCard"
@@ -1819,7 +1824,7 @@
       "id": "EQP-4",
       "priority": "P0",
       "description": "Calibration: schedule per equipment (frequency, parameters, tolerance class, internal/external agency); auto-generate due tasks; record results + certificate upload; QA verification sign-off (e-sign). Overdue calibration flips equipment card to OVERDUE and (configurable) blocks usage logging with a warning.",
-      "testCount": 35,
+      "testCount": 36,
       "tests": [
         {
           "file": "server/src/modules/equipment/tests/calendar-months.spec.ts",
@@ -1895,6 +1900,11 @@
           "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
           "kind": "it",
           "name": "EQP-4: a verified calibration is next due the same calendar day a frequency later (12 months after 15 Jan 2026 is 15 Jan 2027)"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-3 / EQP-4: the certificate hash is recorded at upload, and QA verification signs the readings, notes, recorder, schedule and certificate hash"
         },
         {
           "file": "server/src/modules/equipment/tests/equipment-calibration.scanner.spec.ts",
@@ -2002,7 +2012,7 @@
       "id": "EQP-5",
       "priority": "P0",
       "description": "Out-of-tolerance (OOT) handling: failed calibration requires an impact-assessment note and flags the equipment \"Do Not Use\" until QA disposition (e-sign). (Full deviation linkage arrives in Phase 2 — design the reference field now.)",
-      "testCount": 25,
+      "testCount": 26,
       "tests": [
         {
           "file": "server/src/modules/equipment/tests/calibration.e2e-spec.ts",
@@ -2063,6 +2073,11 @@
           "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
           "kind": "it",
           "name": "EQP-4 / EQP-5 segregation of duties: whoever recorded a calibration can neither verify nor disposition it; another QA user can"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-3 / EQP-5: a QA disposition signs the decision and the failed result it was made on"
         },
         {
           "file": "server/src/modules/equipment/tests/equipment-transitions.spec.ts",
@@ -2135,8 +2150,13 @@
       "id": "EQP-6",
       "priority": "P0",
       "description": "**Digital logbook via QR:** authenticated operator scans → logs `Usage start/stop (product/batch ref free-text in v1)`, `Cleaning done (type: routine/full)`, `Breakdown report (description + photo)`. Every entry: auto user + server timestamp; entries immutable — corrections via strike-through-style amendment entry, never edit.",
-      "testCount": 24,
+      "testCount": 28,
       "tests": [
+        {
+          "file": "server/src/modules/equipment/tests/equipment.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-3 / EQP-6: the status card says why usage cannot start, and retired equipment offers no actions at all"
+        },
         {
           "file": "server/src/modules/equipment/tests/logbook-maintenance.e2e-spec.ts",
           "kind": "describe",
@@ -2256,6 +2276,21 @@
           "file": "client/src/mobile/components/equipment-status-card.test.tsx",
           "kind": "it",
           "name": "EQP-6: a correction logs a NEW amendment entry, never edits the original"
+        },
+        {
+          "file": "client/src/mobile/components/equipment-status-card.test.tsx",
+          "kind": "describe",
+          "name": "EQP-6 / EQP-7 usage blocked"
+        },
+        {
+          "file": "client/src/mobile/components/equipment-status-card.test.tsx",
+          "kind": "it",
+          "name": "EQP-6 / EQP-7: equipment Under Maintenance offers no Start Usage and says why"
+        },
+        {
+          "file": "client/src/mobile/components/equipment-status-card.test.tsx",
+          "kind": "it",
+          "name": "EQP-6: a session left open can still be stopped while usage is blocked"
         }
       ]
     },
@@ -2263,7 +2298,7 @@
       "id": "EQP-7",
       "priority": "P0",
       "description": "Breakdown entry auto-creates a maintenance task assigned to maintenance role; closure requires engineer completion note + (configurable) QA/user verification.",
-      "testCount": 20,
+      "testCount": 22,
       "tests": [
         {
           "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
@@ -2364,6 +2399,16 @@
           "file": "client/src/mobile/components/equipment-status-card.test.tsx",
           "kind": "it",
           "name": "EQP-6/EQP-7: reports a breakdown with a description"
+        },
+        {
+          "file": "client/src/mobile/components/equipment-status-card.test.tsx",
+          "kind": "describe",
+          "name": "EQP-6 / EQP-7 usage blocked"
+        },
+        {
+          "file": "client/src/mobile/components/equipment-status-card.test.tsx",
+          "kind": "it",
+          "name": "EQP-6 / EQP-7: equipment Under Maintenance offers no Start Usage and says why"
         }
       ]
     },
@@ -2371,7 +2416,7 @@
       "id": "EQP-8",
       "priority": "P0",
       "description": "Qualification records: IQ/OQ/PQ entries with protocol/report file upload, dates, status; requalification due tracking.",
-      "testCount": 24,
+      "testCount": 25,
       "tests": [
         {
           "file": "server/src/modules/equipment/tests/calendar-months.spec.ts",
@@ -2472,6 +2517,11 @@
           "file": "server/src/modules/equipment/tests/qualification.service.spec.ts",
           "kind": "it",
           "name": "EQP-8: requalification falls due in calendar months — a 1-month frequency after 31 Mar 2026 is 30 Apr 2026"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/qualification.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-8: a qualification dated after today at the plant is refused — it would push the requalification due date past reality; today is accepted"
         },
         {
           "file": "client/src/features/equipment/components/qualification-panel.test.tsx",
@@ -3503,7 +3553,7 @@
       "id": "PLT-3",
       "priority": "P0",
       "description": "Re-auth challenge, signature manifest, record-hash binding",
-      "testCount": 94,
+      "testCount": 99,
       "tests": [
         {
           "file": "server/src/common/database/append-only.plugin.spec.ts",
@@ -3626,6 +3676,26 @@
           "name": "PLT-3: a version uploaded before file hashes were recorded is hashed from its stored file when signed"
         },
         {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "describe",
+          "name": "PLT-3 (Iron Rule 4) QA signatures on a calibration cover the result and its certificate"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-3 / EQP-4: the certificate hash is recorded at upload, and QA verification signs the readings, notes, recorder, schedule and certificate hash"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-3 / EQP-5: a QA disposition signs the decision and the failed result it was made on"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-3 (Iron Rule 4): a calibration whose stored certificate no longer matches the upload cannot be signed"
+        },
+        {
           "file": "server/src/modules/equipment/tests/equipment-history-report-html.spec.ts",
           "kind": "it",
           "name": "EQP-10 / PLT-3 (SPEC §5.2): the report ends with the e-signature manifest for this equipment"
@@ -3654,6 +3724,11 @@
           "file": "server/src/modules/training/tests/training.e2e-spec.ts",
           "kind": "it",
           "name": "TRN-4 / PLT-3: the employee record shows each completed training with its read-and-understood signature; pending rows have none"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-3 / TRN-2 (Iron Rule 4): read and understood signs the document version by id and by its file’s SHA-256"
         },
         {
           "file": "server/src/platform/auth/tests/reauthentication.service.spec.ts",
@@ -5444,7 +5519,7 @@
       "id": "TRN-2",
       "priority": "P0",
       "description": "Read-and-understood flow: employee opens assigned document, confirms reading, e-signs with meaning \"Trained — read and understood\" (PLT-3). Works on mobile.",
-      "testCount": 11,
+      "testCount": 12,
       "tests": [
         {
           "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
@@ -5485,6 +5560,11 @@
           "file": "server/src/modules/training/tests/training.service.spec.ts",
           "kind": "it",
           "name": "TRN-2: an already-completed assignment cannot be completed again"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-3 / TRN-2 (Iron Rule 4): read and understood signs the document version by id and by its file’s SHA-256"
         },
         {
           "file": "client/src/features/training/pages/my-trainings-page.test.tsx",

@@ -115,6 +115,15 @@ snapshot the browser sends is ignored.
 Document obsolescence (DOC-7) and periodic-review reaffirmation (DOC-6) sign the same document
 content for the version they act on.
 
+Two other signatures are also built from stored content:
+- **Calibration verification (EQP-4) and disposition (EQP-5)** cover the result as recorded: ids,
+  performed date, result, tolerance and impact notes, who recorded it, the schedule's parameters and
+  tolerance class, and the certificate's name, type and SHA-256. A disposition also covers its
+  outcome, note and deviation reference. The certificate's hash is recorded at upload; if the stored
+  certificate no longer matches it, signing is refused.
+- **Read and understood (TRN-2)** covers the assignment, document and version, and the SHA-256 of the
+  version's file when it is the document's Effective version.
+
 **Document files.**
 - Each document version records the SHA-256 of its file when it is uploaded.
 - When the version is signed, the server hashes the file as stored at that moment and puts that
