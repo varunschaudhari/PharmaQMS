@@ -148,6 +148,8 @@ export class LogbookService {
       doc._id.toString(),
       actor,
     );
+    // EQP-7: out of use until the maintenance task is closed.
+    await this.equipmentService.takeOutForMaintenance(tenantId, equipmentId, actor);
 
     return { entry: toLogbookEntryData(doc), maintenanceTask };
   }
@@ -241,6 +243,21 @@ export class LogbookService {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,
         'Equipment is flagged Do Not Use pending QA disposition — usage logging is blocked.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    // EQP-7 (decision recorded 2026-12-07 with the developer): equipment out of use is not used.
+    if (status === EquipmentStatus.UNDER_MAINTENANCE) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        'Equipment is Under Maintenance — usage logging is blocked until its maintenance is complete.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    if (status === EquipmentStatus.UNDER_QUALIFICATION) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        'Equipment is Under Qualification — usage logging is blocked until it is released to Active.',
         HttpStatus.BAD_REQUEST,
       );
     }

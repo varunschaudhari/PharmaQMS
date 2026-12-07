@@ -94,6 +94,11 @@ describe('EQP-6 EQP-7 Logbook + Maintenance HTTP surface', () => {
 
   let usageStartEntryId: string;
 
+  async function equipmentStatus(): Promise<string> {
+    const card = await request(server()).get(`/api/v1/equipment/${equipmentId}/status-card`).set('Authorization', `Bearer ${operatorToken}`);
+    return card.body.data.status as string;
+  }
+
   it('EQP-6: an authenticated operator (no elevated permission) starts and stops a usage session', async () => {
     const start = await request(server())
       .post(`/api/v1/equipment/${equipmentId}/logbook/usage-start`)
@@ -155,6 +160,15 @@ describe('EQP-6 EQP-7 Logbook + Maintenance HTTP surface', () => {
     const maintainerLogin = await login('maintainer@lgblive.example');
     const notifications = await request(server()).get('/api/v1/notifications?limit=20').set('Authorization', `Bearer ${maintainerLogin}`);
     expect(notifications.body.data.some((n: { event: string }) => n.event === 'task_assigned')).toBe(true);
+
+    // EQP-7: the breakdown takes the equipment out of use until its maintenance task is closed.
+    expect(await equipmentStatus()).toBe('under_maintenance');
+    const refused = await request(server())
+      .post(`/api/v1/equipment/${equipmentId}/logbook/usage-start`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({ productBatchRef: 'BATCH-101' });
+    expect(refused.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(refused.body.error.message).toContain('Under Maintenance');
   });
 
   it('EQP-6: the status card shows the last 5 logbook entries', async () => {
@@ -191,6 +205,8 @@ describe('EQP-6 EQP-7 Logbook + Maintenance HTTP surface', () => {
       .send({ completionNote: 'Replaced the door seal.' });
     expect(closed.status).toBe(HttpStatus.CREATED);
     expect(closed.body.data.status).toBe('pending_verification');
+    // EQP-7: still out of use until QA verifies the repair.
+    expect(await equipmentStatus()).toBe('under_maintenance');
   });
 
   it('EQP-7 / PLT-1: only QA (equipment:approve) can verify — the engineer cannot; QA verification closes it', async () => {
@@ -210,6 +226,8 @@ describe('EQP-6 EQP-7 Logbook + Maintenance HTTP surface', () => {
       .send({ signingToken: qaSigningToken, note: 'Confirmed operational.' });
     expect(verified.status).toBe(HttpStatus.CREATED);
     expect(verified.body.data.status).toBe('closed');
+    // EQP-7: verified — back in use.
+    expect(await equipmentStatus()).toBe('active');
   });
 
   it('EQP-7: the open-maintenance-tasks queue no longer lists the closed task', async () => {

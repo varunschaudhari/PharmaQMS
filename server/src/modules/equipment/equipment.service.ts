@@ -5,6 +5,7 @@ import {
   CalibrationStatus,
   EquipmentStatus,
   ErrorCode,
+  MaintenanceTaskStatus,
   assertEquipmentStatusTransition,
   manualEquipmentStatusTransitions,
   deriveCalibrationStatus,
@@ -31,6 +32,7 @@ import { CalibrationSchedule, CalibrationScheduleDocument } from './schemas/cali
 import { Equipment, EquipmentDocument } from './schemas/equipment.schema';
 import { LogbookEntry, LogbookEntryDocument } from './schemas/logbook-entry.schema';
 import { PmPlan, PmPlanDocument } from './schemas/pm-plan.schema';
+import { MaintenanceTask, MaintenanceTaskDocument } from './schemas/maintenance-task.schema';
 import { QualificationRecord, QualificationRecordDocument } from './schemas/qualification-record.schema';
 
 const RECENT_LOGBOOK_ENTRY_LIMIT = 5;
@@ -51,6 +53,7 @@ export class EquipmentService {
     @InjectModel(LogbookEntry.name) private readonly logbookEntryModel: Model<LogbookEntryDocument>,
     @InjectModel(QualificationRecord.name) private readonly qualificationRecordModel: Model<QualificationRecordDocument>,
     @InjectModel(PmPlan.name) private readonly pmPlanModel: Model<PmPlanDocument>,
+    @InjectModel(MaintenanceTask.name) private readonly maintenanceTaskModel: Model<MaintenanceTaskDocument>,
     private readonly numberingService: NumberingService,
     private readonly qrService: QrService,
     private readonly auditService: AuditService,
@@ -171,6 +174,57 @@ export class EquipmentService {
     actor: { userId: string; fullName: string },
     reason?: string,
   ): Promise<EquipmentData> {
+    if (toStatus === EquipmentStatus.DO_NOT_USE) {
+      return this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.DO_NOT_USE, actor,
+        reason ?? 'Out-of-tolerance calibration result — equipment quarantined pending QA disposition.');
+    }
+    // EQP-7: released from quarantine, but a breakdown still awaiting its maintenance task keeps
+    // the equipment out of use.
+    const released = reason ?? 'QA disposition released the equipment back to Active.';
+    return (await this.hasOpenMaintenance(tenantId, equipmentId))
+      ? this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.UNDER_MAINTENANCE, actor,
+          `${released} It stays Under Maintenance until its open maintenance task is closed.`)
+      : this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.ACTIVE, actor, released);
+  }
+
+  // EQP-7 (decision recorded 2026-12-07 with the developer): a breakdown report takes Active
+  // equipment out of use until its maintenance task is closed.
+  async takeOutForMaintenance(tenantId: string, equipmentId: string, actor: { userId: string; fullName: string }): Promise<void> {
+    const equipment = await this.findOrThrow(tenantId, equipmentId);
+    if (equipment.status !== EquipmentStatus.ACTIVE) return; // already out of use (or retired)
+    await this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.UNDER_MAINTENANCE, actor,
+      'Breakdown reported — out of use until its maintenance task is closed.');
+  }
+
+  // EQP-7: once the last open maintenance task is closed (verified, where verification is
+  // required), equipment that a breakdown put Under Maintenance returns to Active.
+  async returnFromMaintenance(tenantId: string, equipmentId: string, actor: { userId: string; fullName: string }): Promise<void> {
+    const equipment = await this.findOrThrow(tenantId, equipmentId);
+    if (equipment.status !== EquipmentStatus.UNDER_MAINTENANCE) return;
+    if (await this.hasOpenMaintenance(tenantId, equipmentId)) return;
+    await this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.ACTIVE, actor,
+      'Maintenance task closed — equipment returned to Active.');
+  }
+
+  private async hasOpenMaintenance(tenantId: string, equipmentId: string): Promise<boolean> {
+    const open = await this.maintenanceTaskModel.exists({
+      tenantId,
+      equipmentId,
+      status: { $in: [MaintenanceTaskStatus.OPEN, MaintenanceTaskStatus.PENDING_VERIFICATION] },
+    });
+    return open !== null;
+  }
+
+  // A status change the system makes as the consequence of a recorded action (never a manual
+  // choice): checked against the transition map and audited with its reason. Never reached through
+  // a controller's @Audited() decorator, so it writes its own audit event.
+  private async setStatusBySystem(
+    tenantId: string,
+    equipmentId: string,
+    toStatus: EquipmentStatus,
+    actor: { userId: string; fullName: string },
+    reason: string,
+  ): Promise<EquipmentData> {
     const equipment = await this.findOrThrow(tenantId, equipmentId);
     const fromStatus = equipment.status;
     assertEquipmentStatusTransition(fromStatus, toStatus);
@@ -186,11 +240,7 @@ export class EquipmentService {
       action: AuditAction.STATUS_CHANGE,
       before: { status: fromStatus },
       after: { status: toStatus },
-      reason:
-        reason ??
-        (toStatus === EquipmentStatus.DO_NOT_USE
-          ? 'Out-of-tolerance calibration result — equipment quarantined pending QA disposition.'
-          : 'QA disposition released the equipment back to Active.'),
+      reason,
     });
 
     return this.toData(tenantId, equipment);

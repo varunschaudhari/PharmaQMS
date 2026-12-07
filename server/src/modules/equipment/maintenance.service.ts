@@ -21,6 +21,7 @@ import {
   resolveRequireMaintenanceVerification,
 } from '../../platform/tenant/tenant-settings.util';
 import { EQUIPMENT_ENTITY_TYPE } from './equipment-entity-types';
+import { EquipmentService } from './equipment.service';
 import { MaintenanceTask, MaintenanceTaskDocument } from './schemas/maintenance-task.schema';
 
 export interface MaintenanceActor {
@@ -41,6 +42,7 @@ export class MaintenanceService {
     private readonly auditService: AuditService,
     private readonly esignService: EsignService,
     private readonly notificationsService: NotificationsService,
+    private readonly equipmentService: EquipmentService,
   ) {}
 
   // EQP-7: called by LogbookService immediately after a BREAKDOWN entry is created. Snapshots
@@ -137,6 +139,10 @@ export class MaintenanceService {
       before: { status: MaintenanceTaskStatus.OPEN },
       after: { status: task.status, completionNote },
     });
+    // EQP-7: no verification needed — the equipment can go back into use.
+    if (task.status === MaintenanceTaskStatus.CLOSED) {
+      await this.equipmentService.returnFromMaintenance(tenantId, task.equipmentId.toString(), actor);
+    }
 
     return toMaintenanceTaskData(task);
   }
@@ -184,6 +190,8 @@ export class MaintenanceService {
       before: { status: MaintenanceTaskStatus.PENDING_VERIFICATION },
       after: { status: task.status },
     });
+    // EQP-7: verified — the equipment can go back into use.
+    await this.equipmentService.returnFromMaintenance(tenantId, task.equipmentId.toString(), { userId: signer.userId, fullName: signer.fullName });
 
     return toMaintenanceTaskData(task);
   }

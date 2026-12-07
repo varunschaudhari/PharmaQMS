@@ -14,7 +14,9 @@ export const EQUIPMENT_STATUS_TRANSITIONS: Record<EquipmentStatus, readonly Equi
   ],
   [EquipmentStatus.UNDER_MAINTENANCE]: [EquipmentStatus.ACTIVE, EquipmentStatus.RETIRED, EquipmentStatus.DO_NOT_USE],
   [EquipmentStatus.UNDER_QUALIFICATION]: [EquipmentStatus.ACTIVE, EquipmentStatus.RETIRED, EquipmentStatus.DO_NOT_USE],
-  [EquipmentStatus.DO_NOT_USE]: [EquipmentStatus.ACTIVE, EquipmentStatus.RETIRED],
+  // EQP-5/EQP-7: QA's release goes to Under Maintenance instead of Active while a breakdown's
+  // maintenance task is still open.
+  [EquipmentStatus.DO_NOT_USE]: [EquipmentStatus.ACTIVE, EquipmentStatus.UNDER_MAINTENANCE, EquipmentStatus.RETIRED],
   [EquipmentStatus.RETIRED]: [],
 };
 

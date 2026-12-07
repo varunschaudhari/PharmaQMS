@@ -35,6 +35,7 @@ import { EquipmentService } from '../equipment.service';
 import { CalibrationAgency, CalibrationAgencySchema } from '../schemas/calibration-agency.schema';
 import { CalibrationRecord, CalibrationRecordDocument, CalibrationRecordSchema } from '../schemas/calibration-record.schema';
 import { CalibrationSchedule, CalibrationScheduleDocument, CalibrationScheduleSchema } from '../schemas/calibration-schedule.schema';
+import { MaintenanceTask, MaintenanceTaskSchema } from '../schemas/maintenance-task.schema';
 import { Equipment, EquipmentSchema } from '../schemas/equipment.schema';
 import { LogbookEntry, LogbookEntrySchema } from '../schemas/logbook-entry.schema';
 import { PmPlan, PmPlanSchema } from '../schemas/pm-plan.schema';
@@ -76,6 +77,8 @@ describe('EQP-4 EQP-5 CalibrationService', () => {
         ReauthenticationModule,
         MongooseModule.forFeature([
           { name: Equipment.name, schema: EquipmentSchema },
+          // EQP-7: EquipmentService checks for open maintenance tasks.
+          { name: MaintenanceTask.name, schema: MaintenanceTaskSchema },
           { name: Department.name, schema: DepartmentSchema },
           { name: Tenant.name, schema: TenantSchema },
           { name: User.name, schema: UserSchema },
@@ -461,5 +464,19 @@ describe('EQP-4 EQP-5 CalibrationService', () => {
 
     const today = await calibrationService.recordResult(tenantId, equipmentId, actor, plantDay(0), CalibrationResult.PASS, null, null, certificate());
     expect(today.result).toBe(CalibrationResult.PASS);
+  });
+  it('EQP-5 / EQP-7: QA\'s release keeps the equipment Under Maintenance while a breakdown\'s maintenance task is still open', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    await calibrationService.upsertSchedule(tenantId, equipmentId, actor, {
+      frequencyMonths: 12, parameters: 'pH 4/7/10', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-01',
+    });
+    await moduleRef.get(getModelToken(MaintenanceTask.name)).create({
+      tenantId, equipmentId, equipmentCode: 'EQP-0001', equipmentName: 'pH Meter', sourceLogbookEntryId: id(), status: 'open', verificationRequired: true,
+    });
+    const failed = await calibrationService.recordResult(tenantId, equipmentId, actor, '2026-01-01', CalibrationResult.FAIL, null, 'Drift.', certificate());
+    await calibrationService.disposition(tenantId, equipmentId, failed.id, { userId: qa.userId, tenantId, fullName: qa.fullName }, {
+      signingToken: 'unused-in-unit-test', outcome: CalibrationDispositionOutcome.RELEASE, note: 'Within acceptable risk.',
+    });
+    expect((await equipmentService.get(tenantId, equipmentId)).status).toBe(EquipmentStatus.UNDER_MAINTENANCE);
   });
 });

@@ -23,6 +23,7 @@ import { User, UserSchema } from '../../../platform/auth/schemas/user.schema';
 import { Department, DepartmentDocument, DepartmentSchema } from '../../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantSchema } from '../../../platform/tenant/schemas/tenant.schema';
 import { CalibrationSchedule, CalibrationScheduleSchema } from '../schemas/calibration-schedule.schema';
+import { MaintenanceTask, MaintenanceTaskSchema } from '../schemas/maintenance-task.schema';
 import { Equipment, EquipmentSchema } from '../schemas/equipment.schema';
 import { EquipmentService } from '../equipment.service';
 import { LogbookEntry, LogbookEntrySchema } from '../schemas/logbook-entry.schema';
@@ -53,6 +54,8 @@ describe('EQP-9 PmService', () => {
         ReauthenticationModule,
         MongooseModule.forFeature([
           { name: Equipment.name, schema: EquipmentSchema },
+          // EQP-7: EquipmentService checks for open maintenance tasks.
+          { name: MaintenanceTask.name, schema: MaintenanceTaskSchema },
           { name: Department.name, schema: DepartmentSchema },
           { name: Tenant.name, schema: TenantSchema },
           { name: User.name, schema: UserSchema },

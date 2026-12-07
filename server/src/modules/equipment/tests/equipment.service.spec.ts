@@ -18,6 +18,7 @@ import { Tenant, TenantSchema } from '../../../platform/tenant/schemas/tenant.sc
 import { ConfigModule } from '@nestjs/config';
 import { EquipmentService } from '../equipment.service';
 import { CalibrationSchedule, CalibrationScheduleSchema } from '../schemas/calibration-schedule.schema';
+import { MaintenanceTask, MaintenanceTaskSchema } from '../schemas/maintenance-task.schema';
 import { Equipment, EquipmentDocument, EquipmentSchema } from '../schemas/equipment.schema';
 import { LogbookEntry, LogbookEntrySchema } from '../schemas/logbook-entry.schema';
 import { PmPlan, PmPlanSchema } from '../schemas/pm-plan.schema';
@@ -40,6 +41,8 @@ describe('EQP-1 EQP-2 EQP-3 EquipmentService', () => {
         MongooseModule.forRoot(mongod.getUri()),
         MongooseModule.forFeature([
           { name: Equipment.name, schema: EquipmentSchema },
+          // EQP-7: EquipmentService checks for open maintenance tasks.
+          { name: MaintenanceTask.name, schema: MaintenanceTaskSchema },
           { name: Department.name, schema: DepartmentSchema },
           { name: Tenant.name, schema: TenantSchema },
           { name: CalibrationSchedule.name, schema: CalibrationScheduleSchema },
