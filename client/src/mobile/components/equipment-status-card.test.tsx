@@ -235,4 +235,32 @@ describe('EQP-3 EquipmentStatusCard', () => {
 
     await waitFor(() => expect(createLogbookAmendment).toHaveBeenCalledWith('eq-1', 'e1', 'Should have been Full.'));
   });
+  describe('EQP-6 / EQP-7 usage blocked', () => {
+    const blockedCard = {
+      id: 'eq-1', equipmentCode: 'EQP-0001', name: 'Autoclave', location: 'Sterile Suite', departmentId: 'dept-1', isGmpCritical: true,
+      status: 'under_maintenance', calibrationStatus: 'valid', calibrationNextDueDate: '2027-06-01T00:00:00.000Z', calibrationBlocksUsage: false,
+      qualificationStatus: 'qualified', qualificationNextDueDate: null, pmStatus: 'not_scheduled', pmDueDate: null,
+      usageBlockedReason: 'Equipment is Under Maintenance — usage logging is blocked until its maintenance is complete.',
+      availableActions: ['log_usage', 'log_cleaning', 'report_breakdown'],
+    };
+
+    it('EQP-6 / EQP-7: equipment Under Maintenance offers no Start Usage and says why', async () => {
+      fetchEquipmentStatusCard.mockResolvedValue({ ...blockedCard, recentLogbookEntries: [] });
+      renderCard();
+      expect(await screen.findByText(blockedCard.usageBlockedReason)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Start Usage' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Log Cleaning' })).toBeInTheDocument();
+    });
+
+    it('EQP-6: a session left open can still be stopped while usage is blocked', async () => {
+      fetchEquipmentStatusCard.mockResolvedValue({
+        ...blockedCard,
+        recentLogbookEntries: [
+          { id: 'e1', tenantId: 't1', equipmentId: 'eq-1', entryType: 'usage_start', productBatchRef: 'BATCH-1', cleaningType: null, description: null, photoFileName: null, amendsEntryId: null, performedByUserId: 'u1', performedByUserFullName: 'Omkar Operator', occurredAt: '2026-12-07T05:00:00.000Z' },
+        ],
+      });
+      renderCard();
+      expect(await screen.findByRole('button', { name: 'Stop Usage' })).toBeInTheDocument();
+    });
+  });
 });

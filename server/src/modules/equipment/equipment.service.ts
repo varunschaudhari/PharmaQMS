@@ -8,6 +8,7 @@ import {
   DEFAULT_TENANT_TIMEZONE,
   MaintenanceTaskStatus,
   assertEquipmentStatusTransition,
+  equipmentUsageBlockReason,
   manualEquipmentStatusTransitions,
   deriveCalibrationStatus,
   derivePmStatus,
@@ -303,8 +304,9 @@ export class EquipmentService {
 
     // "Authenticated operator" may log entries (EQP-6/7) without any elevated permission — the
     // scan itself is the access control. QA-type actions require the equipment permission matrix.
-    const availableActions = ['log_usage', 'log_cleaning', 'report_breakdown'];
-    if (actor.permissions.includes('equipment:approve') || actor.permissions.includes('equipment:edit')) {
+    // Retired equipment takes no further entries or work.
+    const availableActions = equipment.status === EquipmentStatus.RETIRED ? [] : ['log_usage', 'log_cleaning', 'report_breakdown'];
+    if (equipment.status !== EquipmentStatus.RETIRED && (actor.permissions.includes('equipment:approve') || actor.permissions.includes('equipment:edit'))) {
       availableActions.push('record_calibration', 'complete_pm');
     }
 
@@ -324,6 +326,7 @@ export class EquipmentService {
       pmStatus,
       pmDueDate,
       recentLogbookEntries: recentEntries.map(toLogbookEntryData),
+      usageBlockedReason: equipmentUsageBlockReason(equipment.status, calibrationBlocksUsage),
       availableActions,
     };
   }

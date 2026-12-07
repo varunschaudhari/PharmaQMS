@@ -172,6 +172,23 @@ describe('EQP-1 EQP-2 EQP-3 EquipmentService', () => {
     expect(qaCard.availableActions).toEqual(
       expect.arrayContaining(['log_usage', 'record_calibration', 'complete_pm']),
     );
+    expect(qaCard.usageBlockedReason).toBeNull();
+  });
+
+  it('EQP-3 / EQP-6: the status card says why usage cannot start, and retired equipment offers no actions at all', async () => {
+    const { tenantId, departmentId } = await seedTenant();
+    const equipment = await equipmentService.create(tenantId, { name: 'Mixer', location: 'Granulation', departmentId, isGmpCritical: true });
+    const qa = { userId: id(), fullName: 'Quinn Qahead', permissions: ['equipment:approve'] };
+
+    await equipmentService.transitionStatus(tenantId, equipment.id, EquipmentStatus.UNDER_QUALIFICATION);
+    const underQualification = await equipmentService.getStatusCard(tenantId, equipment.id, qa);
+    expect(underQualification.usageBlockedReason).toBe('Equipment is Under Qualification — usage logging is blocked until it is released to Active.');
+    expect(underQualification.availableActions).toContain('log_cleaning');
+
+    await equipmentService.transitionStatus(tenantId, equipment.id, EquipmentStatus.RETIRED);
+    const retired = await equipmentService.getStatusCard(tenantId, equipment.id, qa);
+    expect(retired.usageBlockedReason).toBe('Equipment is Retired — no further logbook entries may be logged.');
+    expect(retired.availableActions).toEqual([]);
   });
 
   it('EQP-1: list supports status/department filters and search, tenant-scoped', async () => {

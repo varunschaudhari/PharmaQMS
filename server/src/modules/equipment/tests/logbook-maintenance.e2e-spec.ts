@@ -176,6 +176,8 @@ describe('EQP-6 EQP-7 Logbook + Maintenance HTTP surface', () => {
     expect(card.status).toBe(HttpStatus.OK);
     expect(card.body.data.recentLogbookEntries.length).toBeGreaterThan(0);
     expect(card.body.data.recentLogbookEntries[0].entryType).toBe('breakdown');
+    // EQP-6/EQP-7: the card says why usage cannot start while the breakdown is open.
+    expect(card.body.data.usageBlockedReason).toBe('Equipment is Under Maintenance — usage logging is blocked until its maintenance is complete.');
   });
 
   it('EQP-6: a correction is logged as a NEW amendment entry, never an edit', async () => {

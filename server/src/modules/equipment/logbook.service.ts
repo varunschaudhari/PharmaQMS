@@ -8,6 +8,7 @@ import {
   LogbookEntryType,
   type LogbookEntryData,
   type MaintenanceTaskData,
+  equipmentUsageBlockReason,
 } from '@pharmaqms/shared';
 import { Model } from 'mongoose';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -53,14 +54,13 @@ export class LogbookService {
   // Session 15's calibrationBlocksUsage flag was built ahead of.
   async logUsageStart(tenantId: string, equipmentId: string, actor: LogbookActor, productBatchRef: string): Promise<LogbookEntryData> {
     const equipment = await this.equipmentService.findOrThrow(tenantId, equipmentId);
-    this.assertUsageAllowed(equipment.status);
-
-    if (await this.equipmentService.isUsageBlockedByCalibration(tenantId, equipmentId)) {
-      throw new AppException(
-        ErrorCode.VALIDATION_ERROR,
-        'Calibration is overdue for this equipment — usage logging is blocked until it is resolved.',
-        HttpStatus.BAD_REQUEST,
-      );
+    // EQP-4/EQP-5/EQP-7: the same rule the scan card shows (equipmentUsageBlockReason).
+    const blockedReason = equipmentUsageBlockReason(
+      equipment.status,
+      await this.equipmentService.isUsageBlockedByCalibration(tenantId, equipmentId),
+    );
+    if (blockedReason) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, blockedReason, HttpStatus.BAD_REQUEST);
     }
 
     const openSession = await this.findOpenUsageSession(tenantId, equipmentId);
@@ -236,32 +236,6 @@ export class LogbookService {
       .findOne({ tenantId, equipmentId, entryType: { $in: [LogbookEntryType.USAGE_START, LogbookEntryType.USAGE_STOP] } })
       .sort({ occurredAt: -1 });
     return latest && latest.entryType === LogbookEntryType.USAGE_START ? latest : null;
-  }
-
-  private assertUsageAllowed(status: EquipmentStatus): void {
-    if (status === EquipmentStatus.DO_NOT_USE) {
-      throw new AppException(
-        ErrorCode.VALIDATION_ERROR,
-        'Equipment is flagged Do Not Use pending QA disposition — usage logging is blocked.',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-    // EQP-7 (decision recorded 2026-12-07 with the developer): equipment out of use is not used.
-    if (status === EquipmentStatus.UNDER_MAINTENANCE) {
-      throw new AppException(
-        ErrorCode.VALIDATION_ERROR,
-        'Equipment is Under Maintenance — usage logging is blocked until its maintenance is complete.',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-    if (status === EquipmentStatus.UNDER_QUALIFICATION) {
-      throw new AppException(
-        ErrorCode.VALIDATION_ERROR,
-        'Equipment is Under Qualification — usage logging is blocked until it is released to Active.',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-    this.assertNotRetired(status);
   }
 
   private assertNotRetired(status: EquipmentStatus): void {
