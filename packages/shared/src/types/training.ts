@@ -36,6 +36,9 @@ export interface TrainingAssignmentData {
   dueDate: string | null;
   isOverdue: boolean;
   completedAt: string | null;
+  // TRN-2: when the trainee first opened THIS version's document; null until then (and again after
+  // the assignment moves to a new version). Signing requires it.
+  openedAt: string | null;
   // TRN-6: null when this version has no configured assessment.
   assessment: TrainingAssignmentAssessmentSummary | null;
 }

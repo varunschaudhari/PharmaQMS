@@ -176,7 +176,8 @@ const ROLE_DEFINITIONS: Array<{ name: string; permissions: PermissionKey[] }> = 
   {
     // EQP-7: closing a maintenance task requires equipment:edit.
     name: 'Maintenance Engineer',
-    permissions: perms(EQUIPMENT, [VIEW, EDIT]),
+    // TRN-2: every role that receives training must be able to open the documents it trains on.
+    permissions: [...perms(DOCUMENTS, [VIEW]), ...perms(EQUIPMENT, [VIEW, EDIT])],
   },
 ];
 

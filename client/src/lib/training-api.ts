@@ -22,6 +22,37 @@ export async function completeTrainingAssignment(id: string, signingToken: strin
   return response.data.data;
 }
 
+// TRN-2: "employee opens assigned document" — the version's file comes from Documents (needs
+// documents:view) and is saved for the trainee to read; once it has arrived, Training records
+// that it was opened (signing read-and-understood requires that).
+export async function openAssignedDocument(
+  assignment: Pick<TrainingAssignmentData, 'id' | 'documentId' | 'versionId' | 'docNumber' | 'versionLabel'>,
+): Promise<TrainingAssignmentData> {
+  const file = await apiClient.get(`/documents/${assignment.documentId}/versions/${assignment.versionId}/file`, { responseType: 'blob' });
+  const url = URL.createObjectURL(file.data as Blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileNameFromDisposition(file.headers['content-disposition']) ?? `${assignment.docNumber} v${assignment.versionLabel}`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+  const response = await apiClient.post(`/training/assignments/${assignment.id}/opened`);
+  return response.data.data;
+}
+
+// RFC 6266: prefer filename*=UTF-8''… (the exact name), else the plain filename="…".
+function fileNameFromDisposition(header: unknown): string | null {
+  if (typeof header !== 'string') return null;
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1]);
+    } catch {
+      // fall through to the plain name
+    }
+  }
+  return /filename="([^"]+)"/i.exec(header)?.[1] ?? null;
+}
+
 export async function fetchTrainingMatrix(): Promise<TrainingMatrixEntryData[]> {
   const response = await apiClient.get('/training/matrix');
   return response.data.data;

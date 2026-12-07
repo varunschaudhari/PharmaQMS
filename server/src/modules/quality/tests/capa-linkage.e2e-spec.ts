@@ -228,6 +228,7 @@ describe('CAPA-6 CAPA-7 retraining and document-revision actions', () => {
     for (const token of [traineeToken, operatorToken]) {
       const mine = (await request(server()).get('/api/v1/training/my-assignments').set(auth(token))).body.data as Array<{ id: string; versionId: string }>;
       const assignment = mine.find((entry) => entry.versionId === effectiveVersionId)!;
+      await request(server()).post(`/api/v1/training/assignments/${assignment.id}/opened`).set(auth(token)).expect(HttpStatus.CREATED);
       await request(server())
         .post(`/api/v1/training/assignments/${assignment.id}/complete`)
         .set(auth(token))

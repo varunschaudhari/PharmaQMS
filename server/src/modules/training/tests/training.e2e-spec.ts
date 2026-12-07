@@ -203,10 +203,28 @@ describe('TRN-1 TRN-2 TRN-3 TRN-4 TRN-5 Training HTTP surface', () => {
     expect(assignment!.versionLabel).toBe('1.0');
   });
 
-  it('TRN-2: the operator reads and e-signs "Trained — read and understood" to complete it', async () => {
+  it('TRN-2: the operator opens the document, then e-signs "Trained — read and understood" to complete it', async () => {
     const assignment = await waitForAssignment(operatorToken, 'SOP-QA-001');
-    const signingToken = await challenge(operatorToken);
 
+    const unopened = await request(server())
+      .post(`/api/v1/training/assignments/${assignment!.id}/complete`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({ signingToken: await challenge(operatorToken) });
+    expect(unopened.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(unopened.body.error.message).toBe('Open the document before signing that you have read and understood it.');
+
+    // Nobody else can mark it opened for the trainee.
+    const byAdmin = await request(server()).post(`/api/v1/training/assignments/${assignment!.id}/opened`).set('Authorization', `Bearer ${adminToken}`);
+    expect(byAdmin.status).toBe(HttpStatus.FORBIDDEN);
+    const opened = await request(server()).post(`/api/v1/training/assignments/${assignment!.id}/opened`).set('Authorization', `Bearer ${operatorToken}`);
+    expect(opened.status).toBe(HttpStatus.CREATED);
+    expect(opened.body.data.openedAt).not.toBeNull();
+    const history = await request(server())
+      .get(`/api/v1/audit/TrainingAssignment/${assignment!.id}/history?limit=50`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect((history.body.data as Array<{ action: string }>).map((event) => event.action)).toContain('training_document_opened');
+
+    const signingToken = await challenge(operatorToken);
     const complete = await request(server())
       .post(`/api/v1/training/assignments/${assignment!.id}/complete`)
       .set('Authorization', `Bearer ${operatorToken}`)

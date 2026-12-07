@@ -185,7 +185,8 @@ describe('TRN-6 TrainingAssessmentService', () => {
     const authoring = await assessmentService.getForAuthoring(tenantId, 'ver-1');
     const [q1, q2] = authoring!.questions;
 
-    // Blocked before any passing attempt exists.
+    // Blocked before any passing attempt exists (the document itself has been opened).
+    await trainingService.recordDocumentOpened(tenantId, { userId, fullName: 'Olive Operator' }, assignmentId);
     await expect(
       trainingService.completeAssignment(tenantId, { userId, tenantId, fullName: 'Olive Operator' }, assignmentId),
     ).rejects.toThrow(/Complete and pass the assessment/);
@@ -199,6 +200,8 @@ describe('TRN-6 TrainingAssessmentService', () => {
     expect(result.attempt.scorePercentage).toBe(100);
     expect(result.attempt.passed).toBe(true);
     expect(result.attempt.attemptNumber).toBe(1);
+
+    await trainingService.recordDocumentOpened(tenantId, { userId, fullName: 'Olive Operator' }, assignmentId);
 
     const completed = await trainingService.completeAssignment(tenantId, { userId, tenantId, fullName: 'Olive Operator' }, assignmentId);
     expect(completed.status).toBe('completed');
@@ -341,12 +344,14 @@ describe('TRN-6 TrainingAssessmentService', () => {
 
     await retarget(assignmentId, 'ver-2', '2.0');
     expect(await assessmentService.hasPassingAttempt(tenantId, assignmentId, 'ver-2')).toBe(false);
+    await trainingService.recordDocumentOpened(tenantId, trainee, assignmentId);
     await expect(
       trainingService.completeAssignment(tenantId, { userId, tenantId, fullName: 'Olive Operator' }, assignmentId),
     ).rejects.toThrow(/Complete and pass the assessment/);
 
     const passedV2 = await assessmentService.submitAttempt(tenantId, assignmentId, trainee, await answers(tenantId, 'ver-2', true));
     expect(passedV2.attempt.attemptNumber).toBe(1);
+    await trainingService.recordDocumentOpened(tenantId, { userId, fullName: 'Olive Operator' }, assignmentId);
     const completed = await trainingService.completeAssignment(tenantId, { userId, tenantId, fullName: 'Olive Operator' }, assignmentId);
     expect(completed.status).toBe('completed');
   });

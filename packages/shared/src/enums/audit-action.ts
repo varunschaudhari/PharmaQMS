@@ -30,6 +30,9 @@ export enum AuditAction {
   // TRN-2: recorded against the TrainingAssignment when the e-signed read-and-understood
   // flow completes.
   TRAINING_COMPLETED = 'training_completed',
+  // TRN-2: the trainee opened the assigned document version (first time per version) — signing
+  // read-and-understood requires it.
+  TRAINING_DOCUMENT_OPENED = 'training_document_opened',
   // EQP-4: recorded against the Equipment when a calibration schedule is created/updated, or a
   // result is recorded.
   CALIBRATION_SCHEDULED = 'calibration_scheduled',

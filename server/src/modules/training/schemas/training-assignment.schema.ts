@@ -44,6 +44,14 @@ export class TrainingAssignment {
   @Prop({ type: Date, default: null })
   completedAt!: Date | null;
 
+  // TRN-2: when the trainee first opened the document, and which version it was — opening an
+  // earlier version does not count once the assignment has moved to a new one.
+  @Prop({ type: Date, default: null })
+  openedAt!: Date | null;
+
+  @Prop({ type: String, default: null })
+  openedVersionId!: string | null;
+
   // TRN-6: when QA or the department head last allowed a fresh set of assessment attempts —
   // attempts before this no longer count towards the limit.
   @Prop({ type: Date, default: null })
