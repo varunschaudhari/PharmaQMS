@@ -2,7 +2,6 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   DocumentVersionState,
   ErrorCode,
-  WorkflowAction,
   WorkflowInstanceStatus,
   formatVersionLabel,
   isDocumentVersionTransitionAllowed,
@@ -18,31 +17,35 @@ import type { DocumentVersionDocument } from './schemas/document-version.schema'
 // The only version states an approval step can act on.
 const AWAITING_APPROVAL_STATES = [DocumentVersionState.UNDER_REVIEW, DocumentVersionState.UNDER_APPROVAL];
 
+// DOC-3: a version is Under Approval only while its workflow is at the FINAL step; every earlier
+// step is review (decision recorded 2026-12-06 with the developer for templates of 3+ steps).
+export function stateForStep(stepIndex: number, stepCount: number): DocumentVersionState {
+  return stepIndex === stepCount - 1 ? DocumentVersionState.UNDER_APPROVAL : DocumentVersionState.UNDER_REVIEW;
+}
+
 // DOC-3: the version states one approve/reject step moves a version through, in order (empty when
 // it is already there). Throws when the version cannot follow the step, e.g. it is not awaiting
 // approval at all, or the shared transition map does not allow the move.
 export function planVersionStates(
   currentState: DocumentVersionState,
-  change: Pick<WorkflowRecordChange, 'action' | 'toStatus'>,
+  change: Pick<WorkflowRecordChange, 'action' | 'toStatus' | 'toStepIndex' | 'stepCount'>,
 ): DocumentVersionState[] {
   if (!AWAITING_APPROVAL_STATES.includes(currentState)) {
     throw new Error(`the version is ${currentState}, not awaiting approval`);
   }
 
   let targets: DocumentVersionState[];
-  if (change.action === WorkflowAction.APPROVE) {
-    // Final approval → Effective (DOC-2 auto-supersede happens inside the service). A step that
-    // approves straight from review passes through under_approval, so the map is honoured.
-    targets =
-      change.toStatus === WorkflowInstanceStatus.APPROVED
-        ? [DocumentVersionState.UNDER_APPROVAL, DocumentVersionState.EFFECTIVE]
-        : [DocumentVersionState.UNDER_APPROVAL];
+  if (change.toStatus === WorkflowInstanceStatus.APPROVED) {
+    // Final approval → Effective (DOC-2 auto-supersede happens inside the service). A version
+    // still Under Review passes through under_approval, so the map is honoured.
+    targets = [DocumentVersionState.UNDER_APPROVAL, DocumentVersionState.EFFECTIVE];
+  } else if (change.toStatus === WorkflowInstanceStatus.DRAFT) {
+    // §7.1 acceptance: a rejection to the author returns the version to Draft.
+    targets = [DocumentVersionState.DRAFT];
   } else {
-    // §7.1 acceptance: a rejection to the author returns the version to Draft; a rejection back to
-    // an earlier step returns it to review.
-    targets = [
-      change.toStatus === WorkflowInstanceStatus.DRAFT ? DocumentVersionState.DRAFT : DocumentVersionState.UNDER_REVIEW,
-    ];
+    // Moved on to a later step, or rejected back to an earlier one: approval at the final step,
+    // review before it.
+    targets = [stateForStep(change.toStepIndex, change.stepCount)];
   }
 
   const path: DocumentVersionState[] = [];

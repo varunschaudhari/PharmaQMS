@@ -318,8 +318,13 @@ export class DocumentsService {
 
     // Validates an active DocumentVersion template exists and moves the instance to step 0
     // (emits the step-changed event that notifies the first reviewers — PLT-6).
-    await this.workflowService.submit(tenantId, DOCUMENT_VERSION_ENTITY_TYPE, versionId, actor);
-    return this.transitionVersion(tenantId, versionId, DocumentVersionState.UNDER_REVIEW, actor, null);
+    const { after: instance } = await this.workflowService.submit(tenantId, DOCUMENT_VERSION_ENTITY_TYPE, versionId, actor);
+    const submitted = await this.transitionVersion(tenantId, versionId, DocumentVersionState.UNDER_REVIEW, actor, null);
+    // DOC-3: under a one-step template the first step is already the final (approval) step.
+    if (instance.totalSteps === 1) {
+      return this.transitionVersion(tenantId, versionId, DocumentVersionState.UNDER_APPROVAL, actor, null);
+    }
+    return submitted;
   }
 
   // DOC-7: e-signed obsolescence — the caller re-authenticated via PLT-3 (SignatureGuard);

@@ -2,19 +2,24 @@ import { DocumentVersionState, WorkflowAction, WorkflowInstanceStatus } from '@p
 import { planVersionStates } from '../document-workflow.binding';
 
 const S = DocumentVersionState;
-const approve = (toStatus: WorkflowInstanceStatus) => ({ action: WorkflowAction.APPROVE as const, toStatus });
-const reject = (toStatus: WorkflowInstanceStatus) => ({ action: WorkflowAction.REJECT as const, toStatus });
+// Default: a two-step template (review, then approval).
+const approve = (toStatus: WorkflowInstanceStatus, toStepIndex = 1, stepCount = 2) => ({ action: WorkflowAction.APPROVE as const, toStatus, toStepIndex, stepCount });
+const reject = (toStatus: WorkflowInstanceStatus, toStepIndex = 0, stepCount = 2) => ({ action: WorkflowAction.REJECT as const, toStatus, toStepIndex, stepCount });
 
 describe('DOC-3 document version ↔ PLT-4 workflow binding', () => {
   it('DOC-3: approving the review step moves the version to Under Approval', () => {
     expect(planVersionStates(S.UNDER_REVIEW, approve(WorkflowInstanceStatus.IN_PROGRESS))).toEqual([S.UNDER_APPROVAL]);
   });
 
-  it('DOC-3: approving a later non-final step leaves a version already Under Approval where it is', () => {
-    expect(planVersionStates(S.UNDER_APPROVAL, approve(WorkflowInstanceStatus.IN_PROGRESS))).toEqual([]);
+  it('DOC-3: with three or more steps the version stays Under Review until the workflow reaches the final step', () => {
+    // Steps: dept head review (0) → QA review (1) → QA head approval (2).
+    expect(planVersionStates(S.UNDER_REVIEW, approve(WorkflowInstanceStatus.IN_PROGRESS, 1, 3))).toEqual([]);
+    expect(planVersionStates(S.UNDER_REVIEW, approve(WorkflowInstanceStatus.IN_PROGRESS, 2, 3))).toEqual([S.UNDER_APPROVAL]);
+    // Rejected from the final step back to the QA review step.
+    expect(planVersionStates(S.UNDER_APPROVAL, reject(WorkflowInstanceStatus.IN_PROGRESS, 1, 3))).toEqual([S.UNDER_REVIEW]);
   });
 
-  it('DOC-3: final approval makes the version Effective — passing through Under Approval when a 1-step template approves straight from review', () => {
+  it('DOC-3: final approval makes the version Effective — passing through Under Approval for a version still Under Review (submitted under a one-step template before one-step submissions went straight to approval)', () => {
     expect(planVersionStates(S.UNDER_APPROVAL, approve(WorkflowInstanceStatus.APPROVED))).toEqual([S.EFFECTIVE]);
     expect(planVersionStates(S.UNDER_REVIEW, approve(WorkflowInstanceStatus.APPROVED))).toEqual([S.UNDER_APPROVAL, S.EFFECTIVE]);
   });

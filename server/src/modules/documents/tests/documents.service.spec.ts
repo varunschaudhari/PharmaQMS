@@ -232,6 +232,26 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
     expect((await documentsService.getDocument(tenantId, document.id)).status).toBe(DocumentStatus.DRAFT);
   });
 
+  it('DOC-3: on submission a version is Under Review — or straight Under Approval under a one-step template, whose first step is the final one', async () => {
+    const { tenantId, departmentId } = await seedTenant();
+    const workflow = moduleRef.get(WorkflowService) as unknown as { submit: jest.Mock };
+    const submitter = { ...actor, roleId: id() };
+
+    workflow.submit = jest.fn().mockResolvedValue({ before: null, after: { totalSteps: 2 } });
+    const twoStep = await createSop(tenantId, departmentId, 'Two-step procedure');
+    expect((await documentsService.submitVersion(tenantId, submitter, twoStep.latestVersion.id)).state).toBe(DocumentVersionState.UNDER_REVIEW);
+
+    workflow.submit = jest.fn().mockResolvedValue({ before: null, after: { totalSteps: 1 } });
+    const oneStep = await createSop(tenantId, departmentId, 'One-step procedure');
+    expect((await documentsService.submitVersion(tenantId, submitter, oneStep.latestVersion.id)).state).toBe(DocumentVersionState.UNDER_APPROVAL);
+    // Both moves are audited.
+    const moves = await auditEventModel.find({ tenantId, entityId: oneStep.id, action: AuditAction.STATUS_CHANGE }).sort({ occurredAt: 1 }).lean();
+    expect(moves.map((event) => (event as unknown as { changes: Array<{ field: string; newValue: unknown }> }).changes.find((change) => change.field === 'state')?.newValue)).toEqual([
+      DocumentVersionState.UNDER_REVIEW,
+      DocumentVersionState.UNDER_APPROVAL,
+    ]);
+  });
+
   it('DOC-2: a new version cannot be drafted while another is still in flight', async () => {
     const { tenantId, departmentId } = await seedTenant();
     const document = await createSop(tenantId, departmentId);
