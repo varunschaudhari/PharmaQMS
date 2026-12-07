@@ -136,7 +136,9 @@ export class DocumentVersionWorkflowBinding implements WorkflowRecordBinding {
       throw new AppException(ErrorCode.VALIDATION_ERROR, 'Only the final approval sets an effective date.', HttpStatus.BAD_REQUEST);
     }
     const timeZone = await this.documentsService.tenantTimeZone(change.tenantId);
-    const today = formatDateInTimezone(new Date(), timeZone);
+    // The step's decision time, not a fresh clock read: the check before signing and the move
+    // after it must agree on "today" even either side of plant midnight.
+    const today = formatDateInTimezone(change.decidedAt, timeZone);
     if (change.effectiveDate < today) {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,

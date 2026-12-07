@@ -18,6 +18,10 @@ export interface WorkflowRecordChange {
   // DOC-2/DOC-3: the plant-local day (YYYY-MM-DD) the approver chose for the record to become
   // effective; only sent on a final approval, and only for record types whose binding takes one.
   effectiveDate: string | null;
+  // Iron Rule 6: the server time the step was decided, read once by the engine. Bindings use it
+  // instead of reading the clock again, so assertCanApply and apply always see the same moment
+  // (e.g. the same plant day either side of midnight).
+  decidedAt: Date;
 }
 
 // PLT-4: how a business module keeps a record's own lifecycle in step with its approval workflow.
@@ -26,7 +30,9 @@ export interface WorkflowRecordChange {
 // - assertCanApply runs before the signing token is consumed, the signature is written or the
 //   instance is saved. Throw (an AppException) to refuse the step; nothing has changed yet.
 // - apply runs after the instance is saved and before the step-changed event is emitted; an error
-//   reaches the caller instead of being logged and lost.
+//   reaches the caller instead of being logged and lost, and the engine undoes the step (audited)
+//   so the instance never stays ahead of its record. Anything apply could refuse belongs in
+//   assertCanApply, which sees the same change (decidedAt included).
 // - buildSignatureSnapshot (PLT-3 / Iron Rule 4) returns the record's signed content, built on
 //   the server from the stored record. An approval signs this snapshot's SHA-256, never the one
 //   the caller sent, so the signature is bound to what the record actually holds.

@@ -21,6 +21,8 @@ import { Role, RoleDocument, RoleSchema } from '../../auth/schemas/role.schema';
 import { User, UserDocument, UserSchema } from '../../auth/schemas/user.schema';
 import { esignConfig } from '../../esign/config/esign.config';
 import { EsignService } from '../../esign/esign.service';
+import { AuditService } from '../../audit/audit.service';
+import { AuditEvent, AuditEventDocument, AuditEventSchema } from '../../audit/schemas/audit-event.schema';
 import { hashEntitySnapshot } from '../../esign/snapshot-hash.util';
 import { Signature, SignatureSchema } from '../../esign/schemas/signature.schema';
 import { SigningTokenUsage, SigningTokenUsageSchema } from '../../esign/schemas/signing-token-usage.schema';
@@ -58,9 +60,10 @@ describe('PLT-4 WorkflowService', () => {
           { name: Tenant.name, schema: TenantSchema },
           { name: Signature.name, schema: SignatureSchema },
           { name: SigningTokenUsage.name, schema: SigningTokenUsageSchema },
+          { name: AuditEvent.name, schema: AuditEventSchema },
         ]),
       ],
-      providers: [WorkflowService, EsignService, WorkflowEntityLabelRegistry, WorkflowRecordBindingRegistry, WorkflowExcludedApproversRegistry],
+      providers: [WorkflowService, EsignService, AuditService, WorkflowEntityLabelRegistry, WorkflowRecordBindingRegistry, WorkflowExcludedApproversRegistry],
     }).compile();
 
     workflowService = moduleRef.get(WorkflowService);
@@ -578,13 +581,17 @@ describe('PLT-4 WorkflowService', () => {
       expect(checked[1].comment).toBe('Back to review.');
     });
 
-    it('PLT-4: when the record cannot follow a saved step, the error reaches the caller instead of being logged and lost', async () => {
+    it('PLT-4: when the record cannot follow a saved step, the step is undone (audited) and the error reaches the caller; the approver can act again', async () => {
       const tenant = tenantId();
       const { reviewer } = await seedBoundTemplate(tenant, 'FailingRecord');
+      let failuresLeft = 1;
       moduleRef.get(WorkflowRecordBindingRegistry).register('FailingRecord', {
         assertCanApply: async () => undefined,
         apply: async () => {
-          throw new Error('Record store unavailable');
+          if (failuresLeft > 0) {
+            failuresLeft -= 1;
+            throw new Error('Record store unavailable');
+          }
         },
         buildSignatureSnapshot: async () => ({}),
       });
@@ -600,8 +607,21 @@ describe('PLT-4 WorkflowService', () => {
       ).rejects.toThrow('Record store unavailable');
       emitter.off(WORKFLOW_STEP_CHANGED_EVENT, listener);
 
-      // Nobody is told the step happened.
+      // Nobody is told the step happened, and the instance is back where it was.
       expect(emitted).toHaveLength(0);
+      const instance = await workflowService.getInstance(tenant, submitted.after.id);
+      expect(instance).toMatchObject({ status: WorkflowInstanceStatus.IN_PROGRESS, currentStepIndex: 0 });
+      const auditModel = moduleRef.get<Model<AuditEventDocument>>(getModelToken(AuditEvent.name));
+      const undone = await auditModel.findOne({ tenantId: tenant, entityId: 'rec-failing', action: 'workflow_step_rolled_back' });
+      expect(undone!.reason).toBe('The record could not follow this approve step, so the step was undone: Record store unavailable');
+
+      // The approver can act again once the record can follow.
+      const retry = await workflowService.actOnStep(tenant, submitted.after.id, reviewer.actor, {
+        action: WorkflowAction.APPROVE,
+        signingToken: await signingTokenFor(tenant, reviewer.actor, reviewer.password),
+        entitySnapshot: {},
+      });
+      expect(retry.after.currentStepIndex).toBe(1);
     });
 
     it('PLT-3 / PLT-4 (Iron Rule 4): a bound record is signed over the snapshot its module builds on the server, never the one the caller sends', async () => {

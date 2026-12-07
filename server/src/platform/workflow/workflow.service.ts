@@ -18,6 +18,7 @@ import {
 import { Model } from 'mongoose';
 import { AppException } from '../../common/exceptions/app.exception';
 import { User, UserDocument } from '../auth/schemas/user.schema';
+import { AuditService } from '../audit/audit.service';
 import { EsignService } from '../esign/esign.service';
 import {
   WorkflowInstance,
@@ -58,6 +59,7 @@ export class WorkflowService {
     @InjectModel(WorkflowInstance.name) private readonly instanceModel: Model<WorkflowInstanceDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     private readonly esignService: EsignService,
+    private readonly auditService: AuditService,
     private readonly eventEmitter: EventEmitter2,
     private readonly labelRegistry: WorkflowEntityLabelRegistry,
     private readonly recordBindings: WorkflowRecordBindingRegistry,
@@ -319,6 +321,7 @@ export class WorkflowService {
 
     const before = instanceSnapshot(instance);
     const fromStepIndex = instance.currentStepIndex;
+    const previous = instancePosition(instance);
 
     if (isFinalStep) {
       instance.status = WorkflowInstanceStatus.APPROVED;
@@ -331,7 +334,7 @@ export class WorkflowService {
     await instance.save();
 
     // PLT-4: the record follows its workflow inside this request, before anyone is notified.
-    await binding?.apply(change);
+    await this.applyOrUndo(binding, change, instance, previous);
     await this.emitStepChanged(instance, template, WorkflowAction.APPROVE, before.status as WorkflowInstanceStatus, fromStepIndex, actor, comment);
 
     return {
@@ -365,6 +368,7 @@ export class WorkflowService {
 
     const before = instanceSnapshot(instance);
     const fromStepIndex = instance.currentStepIndex;
+    const previous = instancePosition(instance);
 
     if (backToDraft) {
       instance.status = WorkflowInstanceStatus.DRAFT;
@@ -379,7 +383,7 @@ export class WorkflowService {
     await instance.save();
 
     // PLT-4: the record follows its workflow inside this request, before anyone is notified.
-    await binding?.apply(change);
+    await this.applyOrUndo(binding, change, instance, previous);
     await this.emitStepChanged(instance, template, WorkflowAction.REJECT, before.status as WorkflowInstanceStatus, fromStepIndex, actor, comment);
 
     return {
@@ -388,6 +392,37 @@ export class WorkflowService {
       auditAction: AuditAction.WORKFLOW_REJECTED,
       comment,
     };
+  }
+
+  // PLT-4: moves the record with its saved step. If the record cannot follow, the step is undone
+  // (audited, with the cause) so the instance never stays ahead of its record and the approver
+  // can act again; the error then reaches the caller. Signatures are append-only, so one given
+  // for an undone step stays on record (the audit event says why).
+  private async applyOrUndo(
+    binding: ReturnType<WorkflowRecordBindingRegistry['get']>,
+    change: WorkflowRecordChange,
+    instance: WorkflowInstanceDocument,
+    previous: InstancePosition,
+  ): Promise<void> {
+    if (!binding) return;
+    try {
+      await binding.apply(change);
+    } catch (error) {
+      const undone = instancePosition(instance);
+      Object.assign(instance, previous);
+      await instance.save();
+      await this.auditService.record({
+        tenantId: change.tenantId,
+        actor: change.actor,
+        entityType: instance.entityType,
+        entityId: instance.entityId,
+        action: AuditAction.WORKFLOW_STEP_ROLLED_BACK,
+        before: { ...undone },
+        after: { ...previous },
+        reason: `The record could not follow this ${change.action} step, so the step was undone: ${error instanceof Error ? error.message : String(error)}`,
+      });
+      throw error;
+    }
   }
 
   private async reassign(
@@ -587,6 +622,24 @@ function recordChange(
     actor: { userId: actor.userId, fullName: actor.fullName },
     comment,
     effectiveDate: to.effectiveDate,
+    decidedAt: new Date(),
+  };
+}
+
+// PLT-4: where an instance stands — what applyOrUndo puts back if the record cannot follow a step.
+interface InstancePosition {
+  status: WorkflowInstanceStatus;
+  currentStepIndex: number;
+  currentStepRoleId: string | null;
+  overrideAssigneeUserId: string | null;
+}
+
+function instancePosition(instance: WorkflowInstanceDocument): InstancePosition {
+  return {
+    status: instance.status,
+    currentStepIndex: instance.currentStepIndex,
+    currentStepRoleId: instance.currentStepRoleId ?? null,
+    overrideAssigneeUserId: instance.overrideAssigneeUserId ?? null,
   };
 }
 

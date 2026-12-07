@@ -51,6 +51,40 @@ describe('DOC-3 document version ↔ PLT-4 workflow binding', () => {
     expect(await binding.excludedApprovers('t1', 'ver-1', null)).toEqual(['author-1']);
     expect(documentsService.findVersionOrThrow).toHaveBeenCalledWith('t1', 'ver-1');
   });
+  it("DOC-2 / PLT-4: the effective-date check and the move use the step's decision time, so they agree either side of plant midnight", async () => {
+    const documentsService = {
+      findVersionOrThrow: jest.fn().mockResolvedValue({ state: S.UNDER_APPROVAL, createdByUserId: 'author-1', majorVersion: 1, minorVersion: 0, documentId: { toString: () => 'doc-1' } }),
+      tenantTimeZone: jest.fn().mockResolvedValue('Asia/Kolkata'),
+      assertDocumentNotObsolete: jest.fn().mockResolvedValue(undefined),
+      transitionVersion: jest.fn().mockResolvedValue(undefined),
+    } as unknown as DocumentsService;
+    const binding = new DocumentVersionWorkflowBinding(documentsService);
+    // Decided at 23:59 on 1 Jan 2026 at the plant (18:29 UTC), choosing that same day: "today",
+    // even though the clock has long since moved on by the time these lines run.
+    const change = {
+      tenantId: 't1',
+      entityType: 'DocumentVersion',
+      entityId: 'ver-1',
+      action: WorkflowAction.APPROVE as const,
+      fromStatus: WorkflowInstanceStatus.IN_PROGRESS,
+      toStatus: WorkflowInstanceStatus.APPROVED,
+      fromStepIndex: 1,
+      toStepIndex: 1,
+      stepCount: 2,
+      actor: { userId: 'qa-1', fullName: 'Quinn' },
+      comment: 'Approved.',
+      effectiveDate: '2026-01-01',
+      decidedAt: new Date('2026-01-01T18:29:00.000Z'),
+    };
+
+    await expect(binding.assertCanApply(change)).resolves.toBeUndefined();
+    await binding.apply(change);
+    expect(documentsService.transitionVersion).toHaveBeenCalledWith('t1', 'ver-1', S.EFFECTIVE, change.actor, 'Approved.', { plannedEffectiveDate: undefined });
+
+    // The day before the decision is still refused.
+    await expect(binding.assertCanApply({ ...change, effectiveDate: '2025-12-31' })).rejects.toThrow('The effective date cannot be in the past (today is 2026-01-01 at the plant).');
+  });
+
   it('DOC-2: with a future effective date the final approval leaves the version Approved instead of Effective', () => {
     expect(planVersionStates(S.UNDER_APPROVAL, approve(WorkflowInstanceStatus.APPROVED), true)).toEqual([S.APPROVED]);
     expect(planVersionStates(S.UNDER_REVIEW, approve(WorkflowInstanceStatus.APPROVED), true)).toEqual([S.UNDER_APPROVAL, S.APPROVED]);
