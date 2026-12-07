@@ -466,6 +466,26 @@ describe('PLT-4 WorkflowService', () => {
     expect(approval.after.currentStepIndex).toBe(1);
   });
 
+  it('DOC-3 / PLT-4: withdraw takes an in-progress submission back to draft and announces it as a withdrawal; only while in progress; it can be submitted again', async () => {
+    const tenant = tenantId();
+    await seedTwoStepTemplate(tenant);
+    const submitted = await workflowService.submit(tenant, 'Document', 'doc-withdrawn', author);
+    const emitted: WorkflowStepChangedEvent[] = [];
+    const emitter = moduleRef.get(EventEmitter2);
+    const listener = (event: WorkflowStepChangedEvent) => emitted.push(event);
+    emitter.on(WORKFLOW_STEP_CHANGED_EVENT, listener);
+
+    const { before, after } = await workflowService.withdraw(tenant, 'Document', 'doc-withdrawn', author, 'Wrong attachment.');
+    emitter.off(WORKFLOW_STEP_CHANGED_EVENT, listener);
+    expect(before).toMatchObject({ status: WorkflowInstanceStatus.IN_PROGRESS, currentStepIndex: 0 });
+    expect(after).toMatchObject({ id: submitted.after.id, status: WorkflowInstanceStatus.DRAFT, currentStepIndex: -1 });
+    expect(emitted).toEqual([expect.objectContaining({ action: WorkflowAction.WITHDRAW, toStatus: WorkflowInstanceStatus.DRAFT, comment: 'Wrong attachment.' })]);
+
+    await expect(workflowService.withdraw(tenant, 'Document', 'doc-withdrawn', author, 'Again.')).rejects.toThrow('Invalid workflow transition');
+    await expect(workflowService.withdraw(tenant, 'Document', 'doc-never-submitted', author, 'x')).rejects.toThrow('Workflow instance not found.');
+    expect((await workflowService.submit(tenant, 'Document', 'doc-withdrawn', author)).after.status).toBe(WorkflowInstanceStatus.IN_PROGRESS);
+  });
+
   describe('PLT-4 record bindings (the record follows its workflow inside the approve/reject call)', () => {
     async function seedBoundTemplate(tenant: string, entityType: string) {
       const reviewer = await seedActor(tenant, `${entityType} Reviewer`);

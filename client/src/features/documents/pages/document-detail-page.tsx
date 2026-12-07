@@ -26,6 +26,7 @@ import {
   obsoleteDocument,
   submitDocumentVersion,
   updateDocumentDistribution,
+  withdrawDocumentVersion,
 } from '../../../lib/documents-api';
 import { fetchSignatures } from '../../../lib/esign-api';
 import { TrainingAssessmentPanel } from '../../training/components/training-assessment-panel';
@@ -44,6 +45,8 @@ export function DocumentDetailPage() {
   const [showObsoleteDialog, setShowObsoleteDialog] = useState(false);
   const [showCancelForm, setShowCancelForm] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [showWithdrawForm, setShowWithdrawForm] = useState(false);
+  const [withdrawReason, setWithdrawReason] = useState('');
 
   const { data: document } = useQuery({
     queryKey: ['document', id],
@@ -114,6 +117,18 @@ export function DocumentDetailPage() {
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to cancel the draft.'),
   });
 
+  // DOC-3: the author or submitter takes a version back from review/approval to Draft.
+  const withdrawMutation = useMutation({
+    mutationFn: () => withdrawDocumentVersion(id as string, latest!.id, withdrawReason),
+    onSuccess: () => {
+      setShowWithdrawForm(false);
+      setWithdrawReason('');
+      invalidate();
+      showToast('Version withdrawn to Draft.');
+    },
+    onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to withdraw the version.'),
+  });
+
   const distributionMutation = useMutation({
     mutationFn: (payload: { roleIds: string[]; departmentIds: string[] }) =>
       updateDocumentDistribution(id as string, payload),
@@ -148,6 +163,8 @@ export function DocumentDetailPage() {
   }
 
   const signatures = [...(versionSignatures ?? []), ...(documentSignatures ?? [])];
+  const canWithdraw =
+    latestInFlight && Boolean(user?.userId) && (latest?.createdByUserId === user?.userId || workflow?.submittedByUserId === user?.userId);
   // DOC-7: a newer version still on its way to Effective blocks obsolescence (the server refuses).
   const revisionInProgress =
     latest &&
@@ -180,6 +197,11 @@ export function DocumentDetailPage() {
                   Cancel draft…
                 </Button>
               </>
+            )}
+            {canWithdraw && (
+              <Button type="button" variant="secondary" size="sm" onClick={() => setShowWithdrawForm(true)}>
+                Withdraw…
+              </Button>
             )}
             {document.effectiveVersion && (
               <Button type="button" variant="secondary" size="sm" onClick={() => void downloadControlledCopy(document.id, document.effectiveVersion!)}>
@@ -214,6 +236,31 @@ export function DocumentDetailPage() {
             The reason is in the History below. The file of a version cannot be changed: to correct it, cancel this draft and
             create a new version. To send it back unchanged, submit it for review again.
           </p>
+        </Card>
+      )}
+
+      {showWithdrawForm && latest && (
+        <Card>
+          <CardHeader
+            title={`Withdraw version ${latest.versionLabel} to Draft`}
+            description="Approval stops; signatures already given stay on record. Submitting it again starts every step afresh."
+          />
+          <Textarea
+            aria-label="Reason for withdrawing"
+            placeholder="Reason (required)…"
+            value={withdrawReason}
+            onChange={(event) => setWithdrawReason(event.target.value)}
+            rows={2}
+            className="mt-2"
+          />
+          <div className="mt-2 flex justify-end gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setShowWithdrawForm(false)}>
+              Keep in approval
+            </Button>
+            <Button type="button" variant="danger" size="sm" disabled={!withdrawReason.trim()} isLoading={withdrawMutation.isPending} onClick={() => withdrawMutation.mutate()}>
+              Withdraw
+            </Button>
+          </div>
         </Card>
       )}
 

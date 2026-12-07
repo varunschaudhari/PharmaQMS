@@ -162,6 +162,37 @@ export class WorkflowService {
     return { before, after: toInstanceData(instance, template) };
   }
 
+  // DOC-3 (decision recorded 2026-12-07 with the developer): the record's module takes a submission
+  // back to draft — its own endpoint decides who may (e.g. a document version's author or
+  // submitter) and audits it. Nothing is signed; the instance can be submitted again.
+  async withdraw(
+    tenantId: string,
+    entityType: string,
+    entityId: string,
+    actor: WorkflowActor,
+    reason: string,
+  ): Promise<{ before: Record<string, unknown>; after: WorkflowInstanceData }> {
+    const instance = await this.instanceModel.findOne({ tenantId, entityType, entityId });
+    if (!instance) {
+      throw new AppException(ErrorCode.NOT_FOUND, 'Workflow instance not found.', HttpStatus.NOT_FOUND);
+    }
+    try {
+      assertWorkflowActionAllowed(instance.status, WorkflowAction.WITHDRAW);
+    } catch (error) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, error instanceof Error ? error.message : 'Cannot withdraw.', HttpStatus.BAD_REQUEST);
+    }
+    const template = await this.findTemplateByIdOrThrow(tenantId, instance.templateId.toString());
+    const before = instanceSnapshot(instance);
+    const fromStepIndex = instance.currentStepIndex;
+    instance.status = WorkflowInstanceStatus.DRAFT;
+    instance.currentStepIndex = -1;
+    instance.currentStepRoleId = null;
+    instance.overrideAssigneeUserId = null;
+    await instance.save();
+    await this.emitStepChanged(instance, template, WorkflowAction.WITHDRAW, before.status as WorkflowInstanceStatus, fromStepIndex, actor, reason);
+    return { before, after: toInstanceData(instance, template) };
+  }
+
   async getInstance(tenantId: string, instanceId: string): Promise<WorkflowInstanceData> {
     const instance = await this.findInstanceOrThrow(tenantId, instanceId);
     const template = await this.findTemplateByIdOrThrow(tenantId, instance.templateId.toString());

@@ -51,6 +51,13 @@ export const obsoleteDocumentRequestSchema = z.object({
 });
 export type ObsoleteDocumentRequest = z.infer<typeof obsoleteDocumentRequestSchema>;
 
+// DOC-3 (decision recorded 2026-12-07 with the developer): the author or submitter withdraws a
+// version under review or approval back to Draft; the reason is mandatory and audited.
+export const withdrawDocumentVersionRequestSchema = z.object({
+  reason: z.string().trim().min(1, 'A reason is required to withdraw a version.').max(1000),
+});
+export type WithdrawDocumentVersionRequest = z.infer<typeof withdrawDocumentVersionRequestSchema>;
+
 // Iron Rule 3: a never-submitted draft version is cancelled, never deleted. The optional reason
 // lands in the audit event, so it is validated at the edge like every other body (Iron Rule 7).
 export const cancelDocumentVersionRequestSchema = z.object({

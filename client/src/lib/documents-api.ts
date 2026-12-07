@@ -105,6 +105,12 @@ export async function cancelDocumentVersion(id: string, versionId: string, reaso
   return response.data.data;
 }
 
+// DOC-3: the author or submitter takes a version back from review/approval to Draft (reason required).
+export async function withdrawDocumentVersion(id: string, versionId: string, reason: string): Promise<DocumentVersionData> {
+  const response = await apiClient.post(`/documents/${id}/versions/${versionId}/withdraw`, { reason: reason.trim() });
+  return response.data.data;
+}
+
 export async function submitDocumentVersion(id: string, versionId: string): Promise<DocumentVersionData> {
   const response = await apiClient.post(`/documents/${id}/versions/${versionId}/submit`);
   return response.data.data;

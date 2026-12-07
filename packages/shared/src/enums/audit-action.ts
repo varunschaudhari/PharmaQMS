@@ -17,6 +17,8 @@ export enum AuditAction {
   WORKFLOW_APPROVED = 'workflow_approved',
   WORKFLOW_REJECTED = 'workflow_rejected',
   WORKFLOW_REASSIGNED = 'workflow_reassigned',
+  // DOC-3: the author or submitter took the submission back to draft (reason mandatory).
+  WORKFLOW_WITHDRAWN = 'workflow_withdrawn',
   // DOC-2: recorded against the Document when a new version is drafted.
   VERSION_CREATED = 'version_created',
   // DOC-4: who printed which controlled-copy version, when.

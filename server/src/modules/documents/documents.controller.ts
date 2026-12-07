@@ -23,6 +23,8 @@ import {
   obsoleteDocumentRequestSchema,
   cancelDocumentVersionRequestSchema,
   type CancelDocumentVersionRequest,
+  withdrawDocumentVersionRequestSchema,
+  type WithdrawDocumentVersionRequest,
   reaffirmDocumentRequestSchema,
   updateDocumentDistributionRequestSchema,
   updateDocumentRequestSchema,
@@ -187,6 +189,27 @@ export class DocumentsController {
       tenantId,
       { userId: user.userId, fullName: user.fullName, roleId: user.roleId },
       versionId,
+    );
+    return { data };
+  }
+
+  // DOC-3: the author or submitter withdraws a version from review/approval back to Draft
+  // (audited in-service: the workflow change on the version, the state change on the document).
+  @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.EDIT)
+  @Post(':id/versions/:versionId/withdraw')
+  async withdrawVersion(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('versionId') versionId: string,
+    @Body(new ZodValidationPipe(withdrawDocumentVersionRequestSchema)) dto: WithdrawDocumentVersionRequest,
+  ) {
+    const data = await this.documentsService.withdrawVersion(
+      tenantId,
+      { userId: user.userId, fullName: user.fullName, roleId: user.roleId },
+      id,
+      versionId,
+      dto.reason,
     );
     return { data };
   }

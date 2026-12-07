@@ -14,12 +14,14 @@ const {
   fetchVersionWorkflow,
   submitDocumentVersion,
   cancelDocumentVersion,
+  withdrawDocumentVersion,
   obsoleteDocument,
   downloadVersionFile,
   downloadControlledCopy,
   updateDocumentDistribution,
 } = vi.hoisted(() => ({
   cancelDocumentVersion: vi.fn(),
+  withdrawDocumentVersion: vi.fn(),
   fetchDocument: vi.fn(),
   fetchDocumentVersions: vi.fn(),
   fetchVersionWorkflow: vi.fn(),
@@ -44,6 +46,7 @@ vi.mock('../../../lib/documents-api', () => ({
   fetchVersionWorkflow,
   submitDocumentVersion,
   cancelDocumentVersion,
+  withdrawDocumentVersion,
   obsoleteDocument,
   downloadVersionFile,
   downloadControlledCopy,
@@ -273,5 +276,32 @@ describe('DOC-3 DocumentDetailPage', () => {
 
     expect(await screen.findByText('Title: Gowning and degowning')).toBeInTheDocument();
     expect(screen.queryByText('Title: Gowning procedure')).not.toBeInTheDocument();
+  });
+  it('DOC-3: the author of a version under review can withdraw it to Draft, giving a reason', async () => {
+    // The signed-in test user is user-1, the version's author.
+    const underReview = { ...draftVersion, state: 'under_review', createdByUserId: 'user-1' };
+    mockPageData(draftDocument({ status: 'under_review', latestVersion: underReview }), [underReview], {
+      id: 'wf-1', status: 'in_progress', currentStepIndex: 0, totalSteps: 2, currentStep: null, submittedByUserId: 'user-1',
+    });
+    withdrawDocumentVersion.mockResolvedValue({ ...underReview, state: 'draft' });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /withdraw…/i }));
+    const confirm = screen.getByRole('button', { name: /^withdraw$/i });
+    expect(confirm).toBeDisabled();
+    await user.type(screen.getByLabelText('Reason for withdrawing'), 'Wrong attachment.');
+    await user.click(confirm);
+    await waitFor(() => expect(withdrawDocumentVersion).toHaveBeenCalledWith('doc-1', 'ver-1', 'Wrong attachment.'));
+  });
+
+  it('DOC-3: someone who neither wrote nor submitted the version gets no Withdraw', async () => {
+    const underReview = { ...draftVersion, state: 'under_review', createdByUserId: 'author-9' };
+    mockPageData(draftDocument({ status: 'under_review', latestVersion: underReview }), [underReview], {
+      id: 'wf-1', status: 'in_progress', currentStepIndex: 0, totalSteps: 2, currentStep: null, submittedByUserId: 'author-9',
+    });
+    renderPage();
+    expect(await screen.findByText('SOP-QA-001 — Cleaning of pH meters')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /withdraw…/i })).not.toBeInTheDocument();
   });
 });

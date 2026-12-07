@@ -463,6 +463,48 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
     expect((signatures.body.data as Array<{ meaning: string }>).map((signature) => signature.meaning)).toEqual([SignatureMeaning.REVIEWED_BY]);
   });
 
+  it('DOC-3 / DOC-7: the author withdraws a version under review back to Draft — reason required, audited, out of the reviewer\'s queue — which lets the document be obsoleted', async () => {
+    const { documentId, versionId: v1 } = await createDocument('Disinfectant rotation');
+    const v1Instance = await submit(documentId, v1);
+    await act(deptHeadToken, v1Instance, { action: WorkflowAction.APPROVE, signingToken: await challenge(deptHeadToken), entitySnapshot: {} });
+    await act(qaHeadToken, v1Instance, { action: WorkflowAction.APPROVE, signingToken: await challenge(qaHeadToken), entitySnapshot: {} });
+    const revision = await request(server())
+      .post(`/api/v1/documents/${documentId}/versions`)
+      .set('Authorization', `Bearer ${authorToken}`)
+      .field('bump', 'major')
+      .field('changeSummary', 'New disinfectant.')
+      .attach('file', Buffer.from('%PDF-1.7 Disinfectant rotation v2'), { filename: 'sop-v2.pdf', contentType: 'application/pdf' });
+    const v2 = revision.body.data.id as string;
+    await submit(documentId, v2);
+
+    const obsolete = () =>
+      challenge(qaHeadToken).then((signingToken) =>
+        request(server()).post(`/api/v1/documents/${documentId}/obsolete`).set('Authorization', `Bearer ${qaHeadToken}`).send({ signingToken, reason: 'Product discontinued.' }),
+      );
+    expect((await obsolete()).status).toBe(HttpStatus.BAD_REQUEST);
+
+    const withdraw = (token: string, body: Record<string, unknown>) =>
+      request(server()).post(`/api/v1/documents/${documentId}/versions/${v2}/withdraw`).set('Authorization', `Bearer ${token}`).send(body);
+    expect((await withdraw(authorToken, {})).status).toBe(HttpStatus.BAD_REQUEST);
+    // QA Head holds documents:approve but not documents:edit.
+    expect((await withdraw(qaHeadToken, { reason: 'x' })).status).toBe(HttpStatus.FORBIDDEN);
+    const withdrawn = await withdraw(authorToken, { reason: 'Product is being discontinued.' });
+    expect(withdrawn.status).toBe(HttpStatus.CREATED);
+    expect(await versionState(documentId, v2)).toBe(DocumentVersionState.DRAFT);
+
+    const reviewerTasks = await request(server()).get('/api/v1/workflow/my-pending-tasks').set('Authorization', `Bearer ${deptHeadToken}`);
+    expect((reviewerTasks.body.data as Array<{ entityId: string }>).some((task) => task.entityId === v2)).toBe(false);
+    const history = await request(server()).get(`/api/v1/audit/Document/${documentId}/history?limit=50`).set('Authorization', `Bearer ${authorToken}`);
+    expect((history.body.data as Array<{ reason: string | null }>).some((event) => event.reason === 'Withdrawn: Product is being discontinued.')).toBe(true);
+
+    await request(server())
+      .post(`/api/v1/documents/${documentId}/versions/${v2}/cancel`)
+      .set('Authorization', `Bearer ${authorToken}`)
+      .send({ reason: 'Not needed.' })
+      .expect(HttpStatus.CREATED);
+    expect((await obsolete()).status).toBe(HttpStatus.CREATED);
+  });
+
   it('DOC-6: reaffirm is e-signed, bumps a minor version sharing the same immutable file, and resets the review clock', async () => {
     const { documentId, versionId } = await createDocument('Water system monitoring SOP');
     const instanceId = await submit(documentId, versionId);

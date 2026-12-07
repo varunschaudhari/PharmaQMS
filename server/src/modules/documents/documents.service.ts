@@ -376,6 +376,53 @@ export class DocumentsService {
     return submitted;
   }
 
+  // DOC-3 (decision recorded 2026-12-07 with the developer): the version's author, or whoever
+  // submitted it, takes it back from review or approval to Draft with a reason — e.g. to correct
+  // it, or so the document can be obsoleted. Signatures already given stay on record; it goes
+  // through every step again if resubmitted.
+  async withdrawVersion(
+    tenantId: string,
+    actor: DocumentActor & { roleId: string },
+    documentId: string,
+    versionId: string,
+    reason: string,
+  ): Promise<DocumentVersionData> {
+    const version = await this.findVersionOrThrow(tenantId, versionId);
+    if (version.documentId.toString() !== documentId) {
+      throw new AppException(ErrorCode.NOT_FOUND, 'Document version not found.', HttpStatus.NOT_FOUND);
+    }
+    if (version.state !== DocumentVersionState.UNDER_REVIEW && version.state !== DocumentVersionState.UNDER_APPROVAL) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        `Only a version under review or approval can be withdrawn (current state: ${version.state}).`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const instance = await this.workflowService.findInstanceForEntity(tenantId, DOCUMENT_VERSION_ENTITY_TYPE, versionId);
+    if (actor.userId !== version.createdByUserId && actor.userId !== instance?.submittedByUserId) {
+      throw new AppException(
+        ErrorCode.PERMISSION_DENIED,
+        'Only the author of a version, or whoever submitted it, can withdraw it.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+
+    const { before, after } = await this.workflowService.withdraw(tenantId, DOCUMENT_VERSION_ENTITY_TYPE, versionId, actor, reason);
+    // PLT-2: the workflow step change, on the version (as workflow actions are)...
+    await this.auditService.record({
+      tenantId,
+      actor: { userId: actor.userId, fullName: actor.fullName },
+      entityType: DOCUMENT_VERSION_ENTITY_TYPE,
+      entityId: versionId,
+      action: AuditAction.WORKFLOW_WITHDRAWN,
+      before,
+      after: { status: after.status, currentStepIndex: after.currentStepIndex },
+      reason,
+    });
+    // ...and the version's state change, on the document (its HistoryTab).
+    return this.transitionVersion(tenantId, versionId, DocumentVersionState.DRAFT, actor, `Withdrawn: ${reason}`);
+  }
+
   // DOC-7: e-signed obsolescence — the caller re-authenticated via PLT-3 (SignatureGuard);
   // the effective version becomes Obsolete (retained, auditable, excluded from default search).
   async obsoleteDocument(

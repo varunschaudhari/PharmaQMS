@@ -597,4 +597,33 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
       expect((await documentsService.getDocument(tenantId, document.id)).title).toBe('Sampling of raw materials');
     });
   });
+  describe('DOC-3 withdraw', () => {
+    it('DOC-3: only the author or whoever submitted a version may withdraw it, and only while it is under review or approval', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      const document = await createSop(tenantId, departmentId, 'Withdrawable procedure');
+      const workflow = moduleRef.get(WorkflowService) as unknown as { findInstanceForEntity: jest.Mock; withdraw: jest.Mock };
+      workflow.findInstanceForEntity = jest.fn().mockResolvedValue({ submittedByUserId: 'submitter-1' });
+      workflow.withdraw = jest.fn().mockResolvedValue({ before: { status: 'in_progress' }, after: { status: 'draft', currentStepIndex: -1 } });
+
+      // A draft is not in approval.
+      await expect(documentsService.withdrawVersion(tenantId, { ...actor, roleId: id() }, document.id, document.latestVersion.id, 'x')).rejects.toThrow(
+        'Only a version under review or approval can be withdrawn',
+      );
+
+      await documentsService.transitionVersion(tenantId, document.latestVersion.id, DocumentVersionState.UNDER_REVIEW, actor, null);
+      const someoneElse = { userId: id(), fullName: 'Someone Else', roleId: id() };
+      await expect(documentsService.withdrawVersion(tenantId, someoneElse, document.id, document.latestVersion.id, 'x')).rejects.toThrow(
+        'Only the author of a version, or whoever submitted it, can withdraw it.',
+      );
+      expect(workflow.withdraw).not.toHaveBeenCalled();
+
+      // The submitter (not the author) may.
+      const submitter = { userId: 'submitter-1', fullName: 'Sam Submitter', roleId: id() };
+      const withdrawn = await documentsService.withdrawVersion(tenantId, submitter, document.id, document.latestVersion.id, 'Wrong attachment.');
+      expect(withdrawn.state).toBe(DocumentVersionState.DRAFT);
+      const events = await auditEventModel.find({ tenantId, $or: [{ entityId: document.latestVersion.id }, { entityId: document.id }] }).lean();
+      expect(events.find((event) => event.action === AuditAction.WORKFLOW_WITHDRAWN)).toMatchObject({ entityType: 'DocumentVersion', reason: 'Wrong attachment.', actorName: 'Sam Submitter' });
+      expect(events.find((event) => event.reason === 'Withdrawn: Wrong attachment.')).toMatchObject({ entityType: 'Document', action: AuditAction.STATUS_CHANGE });
+    });
+  });
 });
