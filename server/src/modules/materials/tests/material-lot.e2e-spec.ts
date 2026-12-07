@@ -158,9 +158,42 @@ describe('QRX-2 Material Status Labels HTTP surface', () => {
     const scanView = await request(server()).get(`/api/v1/materials/${lotId}/scan-view`).set('Authorization', `Bearer ${operatorToken}`);
     expect(scanView.body.data.lastDisposition.userFullName).toBe('Quinn Qahead');
     expect(scanView.body.data.lastDisposition.meaning).toBe('qa_disposition');
-    // Approved is terminal — no further status change is offered, even to QA.
+    // QRX-2: QA may still put an Approved lot back on hold or reject it; an operator may not.
     const qaScanView = await request(server()).get(`/api/v1/materials/${lotId}/scan-view`).set('Authorization', `Bearer ${qaToken}`);
-    expect(qaScanView.body.data.availableActions).toEqual([]);
+    expect(qaScanView.body.data.availableActions).toEqual(['change_status']);
+    expect(scanView.body.data.availableActions).toEqual([]);
+  });
+
+  it('QRX-2: QA puts an Approved lot back on hold — e-signed with a reason; the reason is mandatory and an operator cannot', async () => {
+    const lots = await request(server()).get('/api/v1/materials?page=1&limit=10').set('Authorization', `Bearer ${qaToken}`);
+    const lotId = (lots.body.data as Array<{ id: string; status: string }>).find((lot) => lot.status === 'approved')!.id;
+
+    const byOperator = await request(server())
+      .post(`/api/v1/materials/${lotId}/status`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({ signingToken: await challenge(operatorToken), status: 'quarantine', note: 'Looks wrong.' });
+    expect(byOperator.status).toBe(HttpStatus.FORBIDDEN);
+
+    const noReason = await request(server())
+      .post(`/api/v1/materials/${lotId}/status`)
+      .set('Authorization', `Bearer ${qaToken}`)
+      .send({ signingToken: await challenge(qaToken), status: 'quarantine', note: '  ' });
+    expect(noReason.status).toBe(HttpStatus.BAD_REQUEST);
+
+    const onHold = await request(server())
+      .post(`/api/v1/materials/${lotId}/status`)
+      .set('Authorization', `Bearer ${qaToken}`)
+      .send({ signingToken: await challenge(qaToken), status: 'quarantine', note: 'Supplier recall notice for this batch.' });
+    expect(onHold.status).toBe(HttpStatus.CREATED);
+    expect(onHold.body.data.status).toBe('quarantine');
+
+    const scanView = await request(server()).get(`/api/v1/materials/${lotId}/scan-view`).set('Authorization', `Bearer ${operatorToken}`);
+    expect(scanView.body.data.lastDisposition).toMatchObject({ userFullName: 'Quinn Qahead', reason: 'Supplier recall notice for this batch.' });
+    const history = await request(server()).get(`/api/v1/audit/MaterialLot/${lotId}/history?limit=50`).set('Authorization', `Bearer ${qaToken}`);
+    const putOnHold = (history.body.data as Array<{ action: string; reason: string | null }>).find(
+      (event) => event.action === 'material_lot_dispositioned' && event.reason === 'Supplier recall notice for this batch.',
+    );
+    expect(putOnHold).toBeDefined();
   });
 
   it('QRX-2: list is tenant-scoped and paginated', async () => {

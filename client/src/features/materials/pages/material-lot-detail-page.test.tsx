@@ -93,6 +93,33 @@ describe('QRX-2 MaterialLotDetailPage', () => {
     expect(downloadMaterialLotLabel).toHaveBeenCalledWith('ABCDE23456', 'single');
   });
 
+  it('QRX-2: QA can put an Approved lot back on hold (told it must be tested again) or reject it (told that is final)', async () => {
+    localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ permissions: ['materials:approve'] }));
+    const user = userEvent.setup();
+    fetchMaterialLot.mockResolvedValue({
+      id: 'lot-1',
+      tenantId: 't1',
+      lotCode: 'LOT-001',
+      materialName: 'Lactose Monohydrate',
+      manufacturer: 'DFE Pharma',
+      receivedDate: '2026-07-01T00:00:00.000Z',
+      status: 'approved',
+      qr: { code: 'ABCDE23456', scanUrl: 'http://localhost:5173/s/ABCDE23456' },
+      createdAt: '2026-07-11T00:00:00.000Z',
+    });
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('LOT-001 — Approved')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Move to Under Test' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Move to Quarantine' }));
+    expect(screen.getByText('The lot goes back on hold. It must be tested again before it can be approved.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await user.click(screen.getByRole('button', { name: 'Move to Rejected' }));
+    expect(screen.getByText('Rejected is final — this cannot be undone.')).toBeInTheDocument();
+  });
+
   it('QRX-2: a non-QA user does not see status-change buttons', async () => {
     localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ permissions: [] }));
     fetchMaterialLot.mockResolvedValue({
