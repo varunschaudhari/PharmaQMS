@@ -55,7 +55,7 @@ const DEV_ENTITY_LINKS: Array<{ field: 'equipmentId' | 'roomId' | 'materialLotId
 
 // DEV (SPEC.md §7.5): the deviation lifecycle. Every change is audited (PLT-2) through
 // AuditService.record(); triage is e-signed (PLT-3); closure runs through the PLT-4 workflow
-// (QualityWorkflowListener applies the outcome). Links to equipment / rooms / lots are validated
+// (DeviationWorkflowBinding applies the outcome inside the approval request). Links to equipment / rooms / lots are validated
 // through the PLT-7 QR registry, so this module never reads another business module directly.
 @Injectable()
 export class DeviationService {
@@ -312,10 +312,13 @@ export class DeviationService {
     return this.toData(tenantId, deviation);
   }
 
-  // DEV-6: applied by QualityWorkflowListener when the closure workflow approves or rejects.
+  // DEV-6: applied by DeviationWorkflowBinding inside the approve/reject request. A deviation that
+  // is not pending closure is refused (never silently skipped), so the workflow cannot run ahead.
   async applyClosureOutcome(tenantId: string, deviationId: string, outcome: 'approved' | 'rejected', actor: QualityActor, comment: string | null): Promise<void> {
     const deviation = await this.findOrThrow(tenantId, deviationId);
-    if (deviation.status !== DeviationStatus.PENDING_QA_CLOSURE) return;
+    if (deviation.status !== DeviationStatus.PENDING_QA_CLOSURE) {
+      throw badRequest(`${deviation.deviationNumber} is not pending QA closure.`);
+    }
     if (outcome === 'approved') {
       deviation.closedAt = new Date();
       await this.transition(tenantId, actor, deviation, DeviationStatus.CLOSED, comment);

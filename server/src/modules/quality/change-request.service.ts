@@ -278,10 +278,11 @@ export class ChangeRequestService {
     return this.toData(tenantId, change);
   }
 
-  // CHG-3: applied by QualityWorkflowListener when the approval workflow approves or rejects.
+  // CHG-3: applied by ChangeRequestWorkflowBinding inside the approve/reject request. A request that
+  // is not pending approval is refused (never silently skipped).
   async applyApprovalOutcome(tenantId: string, id: string, outcome: 'approved' | 'rejected', actor: QualityActor, comment: string | null): Promise<void> {
     const change = await this.findOrThrow(tenantId, id);
-    if (change.status !== ChangeRequestStatus.PENDING_APPROVAL) return;
+    if (change.status !== ChangeRequestStatus.PENDING_APPROVAL) throw badRequest(`${change.changeNumber} is not pending approval.`);
     if (outcome === 'approved') {
       change.approvedAt = new Date();
       change.rejectionComment = null;

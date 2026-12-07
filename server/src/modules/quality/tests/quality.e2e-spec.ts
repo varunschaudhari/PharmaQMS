@@ -20,6 +20,9 @@ import { Department, DepartmentDocument } from '../../../platform/tenant/schemas
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
 import { WorkflowEntityLabelRegistry } from '../../../platform/workflow/workflow-entity-label.registry';
 import { WorkflowExcludedApproversRegistry } from '../../../platform/workflow/workflow-excluded-approvers.registry';
+import { WorkflowService } from '../../../platform/workflow/workflow.service';
+import { hashEntitySnapshot } from '../../../platform/esign/snapshot-hash.util';
+import { CapaWorkflowBinding, DeviationWorkflowBinding } from '../quality-workflow.bindings';
 import { DocumentDirectoryService } from '../mirrors/document-directory.service';
 
 const PASSWORD = 'Correct1!';
@@ -74,17 +77,6 @@ describe('DEV CAPA Quality module HTTP surface', () => {
       .set(auth(token))
       .send({ action: WorkflowAction.APPROVE, signingToken, entitySnapshot: { entityId } });
     expect(response.status).toBe(HttpStatus.CREATED);
-  }
-
-  async function waitForStatus(path: string, token: string, status: string): Promise<Record<string, unknown>> {
-    let last: Record<string, unknown> = {};
-    for (let attempt = 0; attempt < 30; attempt++) {
-      const response = await request(server()).get(path).set(auth(token));
-      last = response.body.data;
-      if (last?.status === status) return last;
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    throw new Error(`${path} never reached ${status} (last: ${String(last?.status)})`);
   }
 
   async function report(token: string, extra: Record<string, unknown> = {}) {
@@ -388,7 +380,13 @@ describe('DEV CAPA Quality module HTTP surface', () => {
     expect(submit.body.data.status).toBe('pending_plan_approval');
 
     await approve(qaHeadToken, capaId);
-    await waitForStatus(`/api/v1/quality/capas/${capaId}`, qaHeadToken, 'in_progress');
+    // CAPA-3 / PLT-4: the plan moves within the approval request itself — no background sync.
+    expect((await request(server()).get(`/api/v1/quality/capas/${capaId}`).set(auth(qaHeadToken))).body.data.status).toBe('in_progress');
+    // PLT-3 (Iron Rule 4): the approval signs the plan as stored on the server, not the browser's snapshot.
+    const planSnapshot = await app.get(CapaWorkflowBinding).buildSignatureSnapshot(tenantId, capaId);
+    const planSignatures = (await request(server()).get(`/api/v1/esign/Capa/${capaId}/signatures`).set(auth(qaHeadToken))).body.data as Array<{ snapshotHash: string }>;
+    expect(planSignatures.map((signature) => signature.snapshotHash)).toEqual([hashEntitySnapshot(planSnapshot)]);
+    expect(planSnapshot).toMatchObject({ capaId, effectivenessCriteria: 'No temperature excursions in the next 10 batches.' });
 
     const locked = await request(server())
       .post(`/api/v1/quality/capas/${capaId}/actions`)
@@ -489,8 +487,15 @@ describe('DEV CAPA Quality module HTTP surface', () => {
     expect(submit.body.data.status).toBe('pending_qa_closure');
 
     await approve(qaHeadToken, deviationId);
-    const closed = await waitForStatus(`/api/v1/quality/deviations/${deviationId}`, qaHeadToken, 'closed');
+    // DEV-6 / PLT-4: closed within the approval request itself — no background sync.
+    const closed = (await request(server()).get(`/api/v1/quality/deviations/${deviationId}`).set(auth(qaHeadToken))).body.data;
+    expect(closed.status).toBe('closed');
     expect(closed.closedAt).not.toBeNull();
+    // PLT-3 (Iron Rule 4): the closure signs the investigation as stored on the server.
+    const closureSnapshot = await app.get(DeviationWorkflowBinding).buildSignatureSnapshot(tenantId, deviationId);
+    const closureSignatures = (await request(server()).get(`/api/v1/esign/Deviation/${deviationId}/signatures`).set(auth(qaHeadToken))).body.data as Array<{ meaning: string; snapshotHash: string }>;
+    expect(closureSignatures.find((signature) => signature.meaning === SignatureMeaning.APPROVED_BY)?.snapshotHash).toBe(hashEntitySnapshot(closureSnapshot));
+    expect(closureSnapshot).toMatchObject({ deviationId, rootCauseMethod: expect.any(String), capaLinks: expect.any(Array) });
 
     // Closed is read-only: no investigation edits, no attachments — addenda only.
     const edit = await request(server()).patch(`/api/v1/quality/deviations/${deviationId}/investigation`).set(auth(qaHeadToken)).send({ rootCauseCategory: 'personnel' });
@@ -706,5 +711,32 @@ describe('DEV CAPA Quality module HTTP surface', () => {
     // Iron Rule 5: another tenant asking about the same records gets nobody.
     expect(await rules.resolve(otherTenantId, 'Deviation', deviationId, null)).toEqual([]);
     expect(await rules.resolve(otherTenantId, 'Capa', capaId, null)).toEqual([]);
+  });
+  it('DEV-6 / CAPA-3 / PLT-4: deviations and CAPAs are submitted only through their own module — the generic workflow endpoint refuses them, even to a user with edit permission', async () => {
+    const fresh = await report(qaHeadToken, { title: 'Label printer misprint' });
+    const freshId = fresh.body.data.id as string;
+    for (const [entityType, entityId] of [['Deviation', freshId], ['Capa', capaId]] as const) {
+      const attempt = await request(server()).post('/api/v1/workflow/instances/submit').set(auth(qaHeadToken)).send({ entityType, entityId });
+      expect(attempt.status).toBe(HttpStatus.BAD_REQUEST);
+      expect(attempt.body.error.message).toContain('submitted for approval from their own page');
+    }
+    expect(await app.get(WorkflowService).findInstanceForEntity(tenantId, 'Deviation', freshId)).toBeNull();
+  });
+
+  it('DEV-6 / PLT-4: an approval a deviation cannot follow (its workflow was started outside the module, so it is not pending closure) is refused before anything is signed — the deviation can still be closed properly later', async () => {
+    const fresh = await report(qaHeadToken, { title: 'Torn gowning bag' });
+    const freshId = fresh.body.data.id as string;
+    // What the generic endpoint used to allow: a closure workflow for a deviation that never went
+    // through submit-closure.
+    await app.get(WorkflowService).submit(tenantId, 'Deviation', freshId, { userId: new mongoose.Types.ObjectId().toString(), fullName: 'Someone', roleId: new mongoose.Types.ObjectId().toString() });
+    const instanceId = await pendingTaskFor(qaHeadToken, freshId);
+    const refused = await request(server())
+      .post(`/api/v1/workflow/instances/${instanceId}/act`)
+      .set(auth(qaHeadToken))
+      .send({ action: WorkflowAction.APPROVE, signingToken: await challenge(qaHeadToken), entitySnapshot: {} });
+    expect(refused.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(refused.body.error.message).toContain('not awaiting QA closure');
+    expect((await request(server()).get(`/api/v1/esign/Deviation/${freshId}/signatures`).set(auth(qaHeadToken))).body.data).toHaveLength(0);
+    expect((await request(server()).get(`/api/v1/workflow/instances/${instanceId}`).set(auth(qaHeadToken))).body.data.status).toBe('in_progress');
   });
 });

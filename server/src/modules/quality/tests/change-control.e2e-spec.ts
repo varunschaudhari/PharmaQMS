@@ -20,6 +20,8 @@ import { Department, DepartmentDocument } from '../../../platform/tenant/schemas
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
 import { WorkflowEntityLabelRegistry } from '../../../platform/workflow/workflow-entity-label.registry';
 import { WorkflowExcludedApproversRegistry } from '../../../platform/workflow/workflow-excluded-approvers.registry';
+import { hashEntitySnapshot } from '../../../platform/esign/snapshot-hash.util';
+import { ChangeRequestWorkflowBinding } from '../quality-workflow.bindings';
 import { QualificationMirror, QualificationMirrorDocument } from '../mirrors/qualification-mirror.schema';
 import { RecordDirectoryService } from '../mirrors/record-directory.service';
 
@@ -317,8 +319,18 @@ describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
     await approve(qaToken, changeId);
     expect((await getChange(changeId)).status).toBe('pending_approval'); // still needs the Site Head
     await approve(siteToken, changeId);
-    const approved = await waitForStatus(changeId, 'approved');
+    // CHG-3 / PLT-4: approved within the final approval request itself — no background sync.
+    const approved = await getChange(changeId);
+    expect(approved.status).toBe('approved');
     expect(approved.approvedAt).not.toBeNull();
+    // PLT-3 (Iron Rule 4): both approvals sign the change, its assessments and risk as stored on the server.
+    const changeSnapshot = await app.get(ChangeRequestWorkflowBinding).buildSignatureSnapshot(tenantId, changeId);
+    expect(changeSnapshot).toMatchObject({ changeId, riskClassification: 'major', riskRationale: 'Airflow change.' });
+    const approvals = ((await request(server()).get(`/api/v1/esign/ChangeRequest/${changeId}/signatures`).set(auth(qaToken))).body.data as Array<{ meaning: string; snapshotHash: string; signedAt: string }>)
+      .filter((signature) => signature.meaning === SignatureMeaning.APPROVED_BY)
+      .sort((a, b) => (a.signedAt < b.signedAt ? 1 : -1))
+      .slice(0, 2);
+    expect(approvals.map((signature) => signature.snapshotHash)).toEqual([hashEntitySnapshot(changeSnapshot), hashEntitySnapshot(changeSnapshot)]);
   });
 
   let documentId: string;
@@ -657,5 +669,10 @@ describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
     const qaSubmitter = new mongoose.Types.ObjectId().toString();
     expect(await rules.resolve(tenantId, 'ChangeRequest', changeId, qaSubmitter)).toEqual([change.initiatorUserId]);
     expect(await rules.resolve(new mongoose.Types.ObjectId().toString(), 'ChangeRequest', changeId, null)).toEqual([]);
+  });
+  it('CHG-3 / PLT-4: a change request is submitted only through its own module — the generic workflow endpoint refuses it, even to a user with change_control:edit', async () => {
+    const attempt = await request(server()).post('/api/v1/workflow/instances/submit').set(auth(initiatorToken)).send({ entityType: 'ChangeRequest', entityId: changeId });
+    expect(attempt.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(attempt.body.error.message).toContain('submitted for approval from their own page');
   });
 });

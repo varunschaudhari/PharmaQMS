@@ -12,6 +12,7 @@ import { Department, DepartmentSchema } from '../../platform/tenant/schemas/depa
 import { Tenant, TenantSchema } from '../../platform/tenant/schemas/tenant.schema';
 import { WorkflowEntityLabelRegistry } from '../../platform/workflow/workflow-entity-label.registry';
 import { WorkflowExcludedApproversRegistry } from '../../platform/workflow/workflow-excluded-approvers.registry';
+import { WorkflowRecordBindingRegistry } from '../../platform/workflow/workflow-record-binding.registry';
 import { WorkflowModule } from '../../platform/workflow/workflow.module';
 import { CapaController } from './capa.controller';
 import { CapaOverdueScanner } from './capa-overdue.scanner';
@@ -24,7 +25,7 @@ import { QualityReportService } from './quality-report.service';
 import { CAPA_ENTITY_TYPE, CHANGE_REQUEST_ENTITY_TYPE, DEVIATION_ENTITY_TYPE } from './quality-entity-types';
 import { QualityWorkflowLabels } from './quality-workflow-labels';
 import { QualityWorkflowOriginators } from './quality-workflow-originators';
-import { QualityWorkflowListener } from './quality-workflow.listener';
+import { CapaWorkflowBinding, ChangeRequestWorkflowBinding, DeviationWorkflowBinding } from './quality-workflow.bindings';
 import { ChangeRequestService } from './change-request.service';
 import { ChangeRequestsController } from './change-requests.controller';
 import { ChangeTaskScanner } from './change-task.scanner';
@@ -65,7 +66,7 @@ import { Deviation, DeviationSchema } from './schemas/deviation.schema';
     PdfModule,
   ],
   controllers: [DeviationsController, CapaController, ChangeRequestsController, QualityLookupController],
-  providers: [DocumentDirectoryService, RecordDirectoryService, ChangeRequestService, ChangeTaskScanner, DeviationService, CapaService, QualityReportService, QualityWorkflowListener, QualityWorkflowLabels, QualityWorkflowOriginators, DeviationOverdueScanner, CapaOverdueScanner],
+  providers: [DocumentDirectoryService, RecordDirectoryService, ChangeRequestService, ChangeTaskScanner, DeviationService, CapaService, QualityReportService, DeviationWorkflowBinding, CapaWorkflowBinding, ChangeRequestWorkflowBinding, QualityWorkflowLabels, QualityWorkflowOriginators, DeviationOverdueScanner, CapaOverdueScanner],
   exports: [DeviationService, CapaService, ChangeRequestService, DocumentDirectoryService, RecordDirectoryService],
 })
 export class QualityModule implements OnModuleInit {
@@ -79,6 +80,10 @@ export class QualityModule implements OnModuleInit {
     private readonly workflowLabels: QualityWorkflowLabels,
     private readonly excludedApprovers: WorkflowExcludedApproversRegistry,
     private readonly originators: QualityWorkflowOriginators,
+    private readonly recordBindings: WorkflowRecordBindingRegistry,
+    private readonly deviationBinding: DeviationWorkflowBinding,
+    private readonly capaBinding: CapaWorkflowBinding,
+    private readonly changeRequestBinding: ChangeRequestWorkflowBinding,
   ) {}
 
   // DEV-7 / CAPA-5: register the overdue scanners into the PLT-6 daily-scan framework.
@@ -94,5 +99,10 @@ export class QualityModule implements OnModuleInit {
     this.excludedApprovers.register(DEVIATION_ENTITY_TYPE, (tenantId, id) => this.originators.deviationInvestigator(tenantId, id));
     this.excludedApprovers.register(CAPA_ENTITY_TYPE, (tenantId, id) => this.originators.capaOwner(tenantId, id));
     this.excludedApprovers.register(CHANGE_REQUEST_ENTITY_TYPE, (tenantId, id) => this.originators.changeInitiator(tenantId, id));
+    // DEV-6 / CAPA-3 / CHG-3: approve/reject steps move the record inside the same request, and
+    // approvers sign a server-built snapshot (replaces the fire-and-forget event listener).
+    this.recordBindings.register(DEVIATION_ENTITY_TYPE, this.deviationBinding);
+    this.recordBindings.register(CAPA_ENTITY_TYPE, this.capaBinding);
+    this.recordBindings.register(CHANGE_REQUEST_ENTITY_TYPE, this.changeRequestBinding);
   }
 }

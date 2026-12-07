@@ -199,10 +199,11 @@ export class CapaService {
     return this.toData(tenantId, capa);
   }
 
-  // CAPA-3: applied by QualityWorkflowListener when plan approval completes or is rejected.
+  // CAPA-3: applied by CapaWorkflowBinding inside the approve/reject request. A CAPA that is not
+  // pending plan approval is refused (never silently skipped).
   async applyPlanOutcome(tenantId: string, capaId: string, outcome: 'approved' | 'rejected', actor: QualityActor, comment: string | null): Promise<void> {
     const capa = await this.findOrThrow(tenantId, capaId);
-    if (capa.status !== CapaStatus.PENDING_PLAN_APPROVAL) return;
+    if (capa.status !== CapaStatus.PENDING_PLAN_APPROVAL) throw badRequest(`${capa.capaNumber} is not pending plan approval.`);
     await this.transition(tenantId, actor, capa, outcome === 'approved' ? CapaStatus.IN_PROGRESS : CapaStatus.DRAFT, comment);
     if (outcome === 'approved') await this.requestRetraining(tenantId, actor, capa);
   }
