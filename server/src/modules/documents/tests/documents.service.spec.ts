@@ -590,12 +590,15 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
       expect((await documentsService.getDocument(tenantId, document.id)).title).toBe('Line clearance');
     });
 
-    it('DOC-1: with nothing Effective, a new version brings its title straight to the document (e.g. a rejected 1.0 replaced by 1.1)', async () => {
+    it('DOC-1: with nothing Effective, a new version brings its title straight to the document (e.g. a rejected 1.0 replaced by 1.1), audited old -> new', async () => {
       const { tenantId, departmentId } = await seedTenant();
       const document = await createSop(tenantId, departmentId, 'Sampling');
       await documentsService.cancelDraft(tenantId, document.latestVersion.id, actor, 'Rejected: title too vague.');
       await documentsService.createVersion(tenantId, actor, document.id, { bump: 'minor', changeSummary: 'Clearer title.', title: 'Sampling of raw materials' }, pdfFile());
       expect((await documentsService.getDocument(tenantId, document.id)).title).toBe('Sampling of raw materials');
+      // Iron Rule 1: the document's title change is on its audit trail, old -> new.
+      const retitled = await auditEventModel.findOne({ tenantId, entityId: document.id, action: 'update' });
+      expect(retitled!.changes).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'title', oldValue: 'Sampling', newValue: 'Sampling of raw materials' })]));
     });
   });
   describe('DOC-3 withdraw', () => {

@@ -68,11 +68,16 @@ export class WorkflowNotificationListener {
     }
 
     if (event.toStatus === WorkflowInstanceStatus.IN_PROGRESS && event.toStepRoleId && event.toStepName) {
-      const assignees = await this.userModel.find({
-        tenantId: event.tenantId,
-        roleId: event.toStepRoleId,
-        isActive: true,
-      });
+      // PLT-4: never tell someone they have a task they are barred from acting on (the record's
+      // author, submitter or originator), even if they hold the step's role.
+      const excluded = new Set(event.excludedApproverUserIds ?? []);
+      const assignees = (
+        await this.userModel.find({
+          tenantId: event.tenantId,
+          roleId: event.toStepRoleId,
+          isActive: true,
+        })
+      ).filter((user) => !excluded.has(user._id.toString()));
       const content = taskAssignedContent(recordType, record, event.toStepName);
       const whatsapp = taskAssignedWhatsAppParams(recordType, record, event.toStepName);
       for (const assignee of assignees) {

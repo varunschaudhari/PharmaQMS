@@ -594,6 +594,7 @@ export class WorkflowService {
       toStepName: toStep ? toStep.name : null,
       overrideAssigneeUserId: instance.overrideAssigneeUserId,
       submittedByUserId: instance.submittedByUserId,
+      excludedApproverUserIds: toStep ? await this.excludedApprovers(instance) : [],
       entityLabel: await this.recordLabel(instance.tenantId.toString(), instance.entityType, instance.entityId),
     };
     this.eventEmitter.emit(WORKFLOW_STEP_CHANGED_EVENT, event);

@@ -425,8 +425,14 @@ describe('PLT-4 WorkflowService', () => {
     });
 
     // The reviewer submits a record their own role reviews.
+    const emitted: WorkflowStepChangedEvent[] = [];
+    const listener = (event: WorkflowStepChangedEvent) => emitted.push(event);
+    moduleRef.get(EventEmitter2).on(WORKFLOW_STEP_CHANGED_EVENT, listener);
     const submitted = await workflowService.submit(tenant, 'OwnedRecord', 'rec-own', reviewer.actor);
+    moduleRef.get(EventEmitter2).off(WORKFLOW_STEP_CHANGED_EVENT, listener);
     expect(submitted.after.submittedByUserId).toBe(reviewer.actor.userId);
+    // PLT-6: the task-assigned notification is told who must not be notified.
+    expect(emitted.find((event) => event.entityId === 'rec-own')?.excludedApproverUserIds).toEqual([reviewer.actor.userId]);
     // The instance tells the approval page who may not act.
     expect((await workflowService.getInstance(tenant, submitted.after.id)).excludedApproverUserIds).toEqual([reviewer.actor.userId]);
     const token = await signingTokenFor(tenant, reviewer.actor, reviewer.password);

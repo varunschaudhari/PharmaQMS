@@ -91,6 +91,9 @@ export interface WorkflowStepChangedEvent {
   overrideAssigneeUserId: string | null;
   // PLT-6: the author who submitted the instance — recipient of approved/rejected outcomes.
   submittedByUserId: string | null;
+  // PLT-4 segregation of duties: users who may never approve or reject this record (its author,
+  // submitter or originator). Left out of task-assigned notifications even if they hold the role.
+  excludedApproverUserIds: string[];
   // PLT-6: the record's readable label when the event fired (e.g. "SOP-QA-001 v1.0 — Gowning
   // Procedure"), from the module that owns the record type (PLT-4 label registry), so notifications
   // can name the record. Null when no module labels that type or the record was not found.

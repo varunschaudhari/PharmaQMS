@@ -114,6 +114,7 @@ describe('PLT-6 workflow event -> notification mapping', () => {
       toStepName: null,
       overrideAssigneeUserId: null,
       submittedByUserId: null,
+      excludedApproverUserIds: [],
       entityLabel: null,
       ...overrides,
     };
@@ -143,6 +144,25 @@ describe('PLT-6 workflow event -> notification mapping', () => {
     // PLT-6-WA: task_assigned notifications carry a TASK_ASSIGNED WhatsApp template.
     expect(notifications[0].whatsappTemplateKey).toBe(WhatsAppTemplateKey.TASK_ASSIGNED);
     expect(notifications[0].whatsappTemplateParams).toEqual(['Document', 'SOP-QA-001', 'Dept Head Review']);
+  });
+
+  it('PLT-4 / PLT-6: a role holder barred from approving the record (its author or submitter) is not told about the task', async () => {
+    const tenantId = id();
+    const { role, users } = await seedRoleUsers(tenantId, 'QA Reviewer', 2);
+    const [author, other] = users;
+
+    await listener.mapEventToNotifications(
+      baseEvent(tenantId, {
+        action: WorkflowAction.SUBMIT,
+        toStepRoleId: role._id.toString(),
+        toStepName: 'QA Review',
+        submittedByUserId: author._id.toString(),
+        excludedApproverUserIds: [author._id.toString()],
+      }),
+    );
+
+    const notifications = await notificationModel.find({ tenantId, event: NotificationEvent.TASK_ASSIGNED });
+    expect(notifications.map((n) => n.userId.toString())).toEqual([other._id.toString()]);
   });
 
   it('PLT-6: notifications name the record by its readable type and label (number and title) — in-app, email and WhatsApp alike', async () => {

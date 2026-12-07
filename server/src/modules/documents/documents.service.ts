@@ -220,8 +220,20 @@ export class DocumentsService {
     // DOC-1: with nothing Effective, the document's title is its latest version's.
     const hasEffective = await this.versionModel.exists({ tenantId, documentId: document._id, state: DocumentVersionState.EFFECTIVE });
     if (!hasEffective && title !== document.title) {
+      const previousTitle = document.title;
       document.title = title;
       await document.save();
+      // Iron Rule 1: the document's own title changed — old -> new on its audit trail.
+      await this.auditService.record({
+        tenantId,
+        actor: { userId: actor.userId, fullName: actor.fullName },
+        entityType: DOCUMENT_ENTITY_TYPE,
+        entityId: document._id.toString(),
+        action: AuditAction.UPDATE,
+        before: { title: previousTitle },
+        after: { title },
+        reason: `Version ${formatVersionLabel(major, minor)} was created with this title and nothing is Effective yet.`,
+      });
       await this.emitRetitled(tenantId, document);
     }
 

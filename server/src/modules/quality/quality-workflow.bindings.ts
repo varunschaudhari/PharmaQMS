@@ -25,6 +25,12 @@ function iso(value: Date | string | null | undefined): string | null {
   return value ? new Date(value).toISOString() : null;
 }
 
+// PLT-4: quality records take effect when approved; an effective date sent with the approval is
+// refused rather than silently ignored (only document versions take one, DOC-2).
+function refuseEffectiveDate(change: WorkflowRecordChange): void {
+  if (change.effectiveDate) throw badRequest('This record does not take an effective date.');
+}
+
 function notAwaiting(number: string, status: string, step: string): never {
   throw badRequest(`${number} is ${status.replace(/_/g, ' ')}, not awaiting ${step} — this approval step cannot be applied to it.`);
 }
@@ -35,6 +41,7 @@ export class DeviationWorkflowBinding implements WorkflowRecordBinding {
   constructor(private readonly deviationService: DeviationService) {}
 
   async assertCanApply(change: WorkflowRecordChange): Promise<void> {
+    refuseEffectiveDate(change);
     const deviation = await this.deviationService.findOrThrow(change.tenantId, change.entityId);
     if (deviation.status !== DeviationStatus.PENDING_QA_CLOSURE) notAwaiting(deviation.deviationNumber, deviation.status, 'QA closure');
   }
@@ -81,6 +88,7 @@ export class CapaWorkflowBinding implements WorkflowRecordBinding {
   constructor(private readonly capaService: CapaService) {}
 
   async assertCanApply(change: WorkflowRecordChange): Promise<void> {
+    refuseEffectiveDate(change);
     const capa = await this.capaService.findOrThrow(change.tenantId, change.entityId);
     if (capa.status !== CapaStatus.PENDING_PLAN_APPROVAL) notAwaiting(capa.capaNumber, capa.status, 'plan approval');
   }
@@ -128,6 +136,7 @@ export class ChangeRequestWorkflowBinding implements WorkflowRecordBinding {
   constructor(private readonly changeService: ChangeRequestService) {}
 
   async assertCanApply(change: WorkflowRecordChange): Promise<void> {
+    refuseEffectiveDate(change);
     const request = await this.changeService.findOrThrow(change.tenantId, change.entityId);
     if (request.status !== ChangeRequestStatus.PENDING_APPROVAL) notAwaiting(request.changeNumber, request.status, 'approval');
   }
