@@ -647,6 +647,10 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
         ['Second procedure', null],
       ]);
       expect(sent.filter(([name]) => name === DOCUMENT_VERSION_CHANGED_EVENT)).toHaveLength(2);
+      // PLT-3 / TRN-2: Training receives the Effective version's file hash for read-and-understood.
+      const firstTarget = targets.find((event) => event.title === 'First procedure') as unknown as { effectiveVersionFileSha256: string | null };
+      expect(firstTarget.effectiveVersionFileSha256).toBe((await versionModel.findById(first.latestVersion.id))!.fileSha256);
+      expect(firstTarget.effectiveVersionFileSha256).toMatch(/^[0-9a-f]{64}$/);
     });
 
     it('DOC-7 / TRN-1: obsoleting a document tells Training nothing is Effective any more, so new role holders are not assigned it', async () => {

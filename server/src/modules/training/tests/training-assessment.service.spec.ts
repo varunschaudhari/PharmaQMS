@@ -279,6 +279,7 @@ describe('TRN-6 TrainingAssessmentService', () => {
       title: 'Cleaning of pH meters',
       effectiveVersionId: 'ver-1',
       effectiveVersionLabel: '1.0',
+      effectiveVersionFileSha256: null,
       distributionRoleIds: [],
       distributionDepartmentIds: [],
     });
@@ -289,6 +290,7 @@ describe('TRN-6 TrainingAssessmentService', () => {
       title: 'Cleaning of pH meters',
       effectiveVersionId: 'ver-2',
       effectiveVersionLabel: '2.0',
+      effectiveVersionFileSha256: null,
       distributionRoleIds: [],
       distributionDepartmentIds: [],
     });

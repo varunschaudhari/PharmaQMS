@@ -13,6 +13,7 @@ import { Role, RoleSchema } from '../../../platform/auth/schemas/role.schema';
 import { User, UserDocument, UserSchema } from '../../../platform/auth/schemas/user.schema';
 import { esignConfig } from '../../../platform/esign/config/esign.config';
 import { EsignService } from '../../../platform/esign/esign.service';
+import { hashEntitySnapshot } from '../../../platform/esign/snapshot-hash.util';
 import { Signature, SignatureSchema } from '../../../platform/esign/schemas/signature.schema';
 import { SigningTokenUsage, SigningTokenUsageSchema } from '../../../platform/esign/schemas/signing-token-usage.schema';
 import { PdfRenderService } from '../../../common/pdf/pdf-render.service';
@@ -122,6 +123,7 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
       title: string;
       effectiveVersionId: string | null;
       effectiveVersionLabel: string | null;
+      effectiveVersionFileSha256: string | null;
       distributionRoleIds: string[];
       distributionDepartmentIds: string[];
     }> = {},
@@ -133,6 +135,7 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
       title: overrides.title ?? 'Cleaning of pH meters',
       effectiveVersionId: overrides.effectiveVersionId !== undefined ? overrides.effectiveVersionId : id(),
       effectiveVersionLabel: overrides.effectiveVersionLabel !== undefined ? overrides.effectiveVersionLabel : '1.0',
+      effectiveVersionFileSha256: overrides.effectiveVersionFileSha256 !== undefined ? overrides.effectiveVersionFileSha256 : null,
       distributionRoleIds: overrides.distributionRoleIds ?? [],
       distributionDepartmentIds: overrides.distributionDepartmentIds ?? [],
     };
@@ -435,5 +438,30 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
       await trainingService.upsertTrainingTarget(event);
       expect(await assignmentModel.countDocuments({ tenantId })).toBe(first);
     });
+  });
+  it('PLT-3 / TRN-2 (Iron Rule 4): read and understood signs the document version by id and by its file’s SHA-256', async () => {
+    const tenantId = id();
+    const roleId = id();
+    const documentId = id();
+    const versionId = id();
+    const fileSha256 = 'a'.repeat(64);
+    const user = await seedUser(tenantId, roleId, null, 'Reader');
+    await trainingService.upsertTrainingTarget(
+      trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId], effectiveVersionId: versionId, effectiveVersionLabel: '2.0', effectiveVersionFileSha256: fileSha256 }),
+    );
+    const [assignment] = await trainingService.listForUser(tenantId, user._id.toString());
+
+    await trainingService.completeAssignment(tenantId, { userId: user._id.toString(), tenantId, fullName: user.fullName }, assignment.id);
+
+    const [signature] = await esignService.findForEntity(tenantId, 'TrainingAssignment', assignment.id);
+    expect(signature.snapshotHash).toBe(hashEntitySnapshot({
+      assignmentId: assignment.id,
+      documentId,
+      docNumber: 'SOP-QA-001',
+      title: 'Cleaning of pH meters',
+      versionId,
+      versionLabel: '2.0',
+      fileSha256,
+    }));
   });
 });

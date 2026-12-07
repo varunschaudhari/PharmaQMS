@@ -203,6 +203,9 @@ export interface DocumentTrainingTargetChangedEvent {
   title: string;
   effectiveVersionId: string | null;
   effectiveVersionLabel: string | null;
+  // PLT-3 / TRN-2: SHA-256 of the Effective version's file, so "read and understood" signs the
+  // content itself. Null for versions uploaded before file hashes were recorded.
+  effectiveVersionFileSha256: string | null;
   distributionRoleIds: string[];
   distributionDepartmentIds: string[];
 }

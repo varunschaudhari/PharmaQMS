@@ -987,6 +987,7 @@ export class DocumentsService {
       title: document.title,
       effectiveVersionId: effective ? effective._id.toString() : null,
       effectiveVersionLabel: effective ? formatVersionLabel(effective.majorVersion, effective.minorVersion) : null,
+      effectiveVersionFileSha256: effective?.fileSha256 ?? null,
       distributionRoleIds: document.distributionRoleIds,
       distributionDepartmentIds: document.distributionDepartmentIds,
     };

@@ -168,6 +168,7 @@ export class TrainingService {
           title: event.title,
           effectiveVersionId: event.effectiveVersionId,
           effectiveVersionLabel: event.effectiveVersionLabel,
+          effectiveVersionFileSha256: event.effectiveVersionFileSha256 ?? null,
           distributionRoleIds: event.distributionRoleIds,
           distributionDepartmentIds: event.distributionDepartmentIds,
         },
@@ -204,6 +205,19 @@ export class TrainingService {
     for (const user of users) {
       await this.ensureAssignment(event.tenantId, user._id.toString(), target);
     }
+  }
+
+  private async readAndUnderstoodSnapshot(tenantId: string, assignment: TrainingAssignmentDocument): Promise<Record<string, unknown>> {
+    const target = await this.targetModel.findOne({ tenantId, documentId: assignment.documentId });
+    return {
+      assignmentId: assignment._id.toString(),
+      documentId: assignment.documentId,
+      docNumber: assignment.docNumber,
+      title: assignment.documentTitle,
+      versionId: assignment.versionId,
+      versionLabel: assignment.versionLabel,
+      fileSha256: target && target.effectiveVersionId === assignment.versionId ? (target.effectiveVersionFileSha256 ?? null) : null,
+    };
   }
 
   // TRN-1: "adding a user to a role auto-generates their pending training items" — the reverse
@@ -269,7 +283,9 @@ export class TrainingService {
       meaning: SignatureMeaning.TRAINED_READ_AND_UNDERSTOOD,
       entityType: TRAINING_ASSIGNMENT_ENTITY_TYPE,
       entityId: assignment._id.toString(),
-      entitySnapshot: { docNumber: assignment.docNumber, versionLabel: assignment.versionLabel },
+      // PLT-3 / Iron Rule 4: the trainee signs for this version of this document — by id, and by the
+      // SHA-256 of its file when Training knows it (the version is the document's Effective one).
+      entitySnapshot: await this.readAndUnderstoodSnapshot(tenantId, assignment),
       reason: null,
     });
 

@@ -29,6 +29,10 @@ export class DocumentTrainingTarget {
   @Prop({ type: String, default: null })
   effectiveVersionLabel!: string | null;
 
+  // PLT-3 / TRN-2: SHA-256 of the Effective version's file (null until Documents sends it).
+  @Prop({ type: String, default: null })
+  effectiveVersionFileSha256!: string | null;
+
   @Prop({ type: [String], default: [] })
   distributionRoleIds!: string[];
 
