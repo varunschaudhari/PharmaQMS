@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T10:28:27.519Z",
+  "generatedAt": "2026-12-07T11:05:26.479Z",
   "requirements": [
     {
       "id": "CAPA-1",
@@ -6407,7 +6407,7 @@
       "id": "QRX-1",
       "priority": "P1",
       "description": "Room/area master with QR: scan → cleaning status (last cleaned, by whom, due), log cleaning entry (same pattern as EQP-6).",
-      "testCount": 48,
+      "testCount": 54,
       "tests": [
         {
           "file": "server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts",
@@ -6478,6 +6478,26 @@
           "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
           "kind": "it",
           "name": "QRX-1: a correction is a NEW amendment entry — the original is never edited"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "describe",
+          "name": "QRX-1: a correction saying the cleaning did not take place"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: recalculates the due dates without it — the full clean falls back to the dates QA set, a later cleaning still counts"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: falls back to the latest earlier real cleaning; with no known starting point the room is due from the false entry"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
+          "kind": "it",
+          "name": "QRX-1: only a cleaning entry can be marked, and only once; a plain correction leaves the due dates alone"
         },
         {
           "file": "server/src/modules/rooms/tests/room-cleaning.service.spec.ts",
@@ -6567,6 +6587,11 @@
         {
           "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
           "kind": "it",
+          "name": "QRX-1: a correction saying a cleaning did not take place takes it back out of the due dates and the status card"
+        },
+        {
+          "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
+          "kind": "it",
           "name": "QRX-1: a status transition follows the map — Active to Retired is audited, Retired to Active is rejected"
         },
         {
@@ -6648,6 +6673,11 @@
           "file": "client/src/mobile/components/room-status-card.test.tsx",
           "kind": "it",
           "name": "QRX-1: a correction logs a NEW amendment entry, never edits the original"
+        },
+        {
+          "file": "client/src/mobile/components/room-status-card.test.tsx",
+          "kind": "it",
+          "name": "QRX-1: a correction can say the cleaning did not take place, and such a cleaning is marked in the list"
         }
       ]
     },
@@ -7254,7 +7284,7 @@
       "id": "TRN-8",
       "priority": "P2",
       "description": "Trainer-led sessions with attendance capture via QR (attendee scans session QR to mark presence).",
-      "testCount": 20,
+      "testCount": 23,
       "tests": [
         {
           "file": "server/src/common/tests/edge-hardening.spec.ts",
@@ -7289,6 +7319,11 @@
         {
           "file": "server/src/modules/training/tests/training-session.e2e-spec.ts",
           "kind": "it",
+          "name": "TRN-8: a session from an earlier day refuses check-in — a photo of its QR cannot be reused later"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.e2e-spec.ts",
+          "kind": "it",
           "name": "TRN-8: QA sees the resolved attendee name in the roster"
         },
         {
@@ -7319,6 +7354,11 @@
         {
           "file": "server/src/modules/training/tests/training-session.service.spec.ts",
           "kind": "it",
+          "name": "TRN-8: attendance can be marked only from 30 minutes before the start until the end of that day at the plant"
+        },
+        {
+          "file": "server/src/modules/training/tests/training-session.service.spec.ts",
+          "kind": "it",
           "name": "TRN-8: search filters the session list by title, trainer, or code"
         },
         {
@@ -7345,6 +7385,11 @@
           "file": "client/src/mobile/components/training-session-card.test.tsx",
           "kind": "it",
           "name": "TRN-8: shows a checked-in confirmation instead of the action once already marked present"
+        },
+        {
+          "file": "client/src/mobile/components/training-session-card.test.tsx",
+          "kind": "it",
+          "name": "TRN-8: outside the check-in window there is no action, only when check-in opens or that it has closed"
         },
         {
           "file": "client/src/mobile/components/training-session-card.test.tsx",

@@ -71,13 +71,13 @@ None — every P0 requirement has at least one test referencing its ID.
 | DOC-9 | P1 | 1 | `DOC-9 + TRN-1: setting a document\'s distribution to a role auto-generates a pending assignment once it is Effective` (server/src/modules/training/tests/training.e2e-spec.ts) |
 | EQP-10 | P1 | 10 | `EQP-10 equipment history report content` (server/src/modules/equipment/tests/equipment-history-report-html.spec.ts)<br>`EQP-10 / PLT-3 (SPEC §5.2): the report ends with the e-signature manifest for this equipment` (server/src/modules/equipment/tests/equipment-history-report-html.spec.ts) |
 | EQP-11 | P1 | 25 | `EQP-11 calibration-agency accreditation-expiry due-date scanner` (server/src/modules/equipment/tests/calibration-agency-expiry.scanner.spec.ts)<br>`EQP-11: registers under a stable key` (server/src/modules/equipment/tests/calibration-agency-expiry.scanner.spec.ts) |
-| QRX-1 | P1 | 48 | `QRX-1 room-cleaning due-date scanner` (server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts)<br>`QRX-1: registers under a stable key` (server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts) |
+| QRX-1 | P1 | 54 | `QRX-1 room-cleaning due-date scanner` (server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts)<br>`QRX-1: registers under a stable key` (server/src/modules/rooms/tests/room-cleaning.scanner.spec.ts) |
 | QRX-2 | P1 | 31 | `QRX-2 material lot status transition map` (server/src/modules/materials/tests/material-lot-transitions.spec.ts)<br>`QRX-2: Quarantine can move to Under Test or straight to Rejected` (server/src/modules/materials/tests/material-lot-transitions.spec.ts) |
 | TRN-6 | P1 | 30 | `TRN-6 training assessment status transition map` (server/src/modules/training/tests/training-assessment-transitions.spec.ts)<br>`TRN-6: Draft can move to Approved` (server/src/modules/training/tests/training-assessment-transitions.spec.ts) |
 | TRN-7 | P1 | 20 | `PLT-1 TRN-7 edge hardening over HTTP` (server/src/common/tests/edge-hardening.e2e-spec.ts)<br>`TRN-7 / Iron Rule 7: an impossible date is rejected at the edge` (server/src/common/tests/edge-hardening.e2e-spec.ts) |
 | DOC-10 | P2 | 0 | — |
 | EQP-12 | P2 | 31 | `EQP-12 EquipmentUtilizationService` (server/src/modules/equipment/tests/equipment-utilization.service.spec.ts)<br>`EQP-12: computes total usage minutes/sessions for one equipment from its real logbook entries` (server/src/modules/equipment/tests/equipment-utilization.service.spec.ts) |
-| TRN-8 | P2 | 20 | `TRN-8 / Iron Rule 7: an invalid session time is a validation error, not a server error` (server/src/common/tests/edge-hardening.spec.ts)<br>`TRN-8 Training Session HTTP surface` (server/src/modules/training/tests/training-session.e2e-spec.ts) |
+| TRN-8 | P2 | 23 | `TRN-8 / Iron Rule 7: an invalid session time is a validation error, not a server error` (server/src/common/tests/edge-hardening.spec.ts)<br>`TRN-8 Training Session HTTP surface` (server/src/modules/training/tests/training-session.e2e-spec.ts) |
 
 ## IDs referenced in tests but not found in SPEC.md (verify — typo, or out-of-scope section)
 
