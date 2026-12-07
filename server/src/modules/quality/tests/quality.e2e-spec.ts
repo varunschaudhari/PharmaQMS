@@ -19,6 +19,7 @@ import { QrService } from '../../../platform/qr/qr.service';
 import { Department, DepartmentDocument } from '../../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
 import { WorkflowEntityLabelRegistry } from '../../../platform/workflow/workflow-entity-label.registry';
+import { WorkflowExcludedApproversRegistry } from '../../../platform/workflow/workflow-excluded-approvers.registry';
 import { DocumentDirectoryService } from '../mirrors/document-directory.service';
 
 const PASSWORD = 'Correct1!';
@@ -695,5 +696,15 @@ describe('DEV CAPA Quality module HTTP surface', () => {
     expect(own.get(`Capa:${newCapaId}`)).toBe(`${capaNumber} — Add a second inlet temperature probe`);
     // Iron Rule 5: another tenant asking for the same ids gets nothing back.
     expect((await registry.resolve(otherTenantId, refs)).size).toBe(0);
+  });
+  it("DEV-6 / CAPA-3 / PLT-4 segregation of duties: a deviation's investigator never approves its closure and a CAPA's owner never approves its plan — named only inside the record's tenant", async () => {
+    const rules = app.get(WorkflowExcludedApproversRegistry);
+    expect(await rules.resolve(tenantId, 'Deviation', deviationId, qaHeadId)).toEqual([investigatorId]);
+    expect(await rules.resolve(tenantId, 'Capa', capaId, qaHeadId)).toEqual([ownerId]);
+    // The submitter is not excluded here: QA may submit and sign.
+    expect(await rules.resolve(tenantId, 'Capa', capaId, qaHeadId)).not.toContain(qaHeadId);
+    // Iron Rule 5: another tenant asking about the same records gets nobody.
+    expect(await rules.resolve(otherTenantId, 'Deviation', deviationId, null)).toEqual([]);
+    expect(await rules.resolve(otherTenantId, 'Capa', capaId, null)).toEqual([]);
   });
 });

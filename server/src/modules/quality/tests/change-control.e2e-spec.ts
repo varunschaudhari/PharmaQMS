@@ -19,6 +19,7 @@ import { QrService } from '../../../platform/qr/qr.service';
 import { Department, DepartmentDocument } from '../../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
 import { WorkflowEntityLabelRegistry } from '../../../platform/workflow/workflow-entity-label.registry';
+import { WorkflowExcludedApproversRegistry } from '../../../platform/workflow/workflow-excluded-approvers.registry';
 import { QualificationMirror, QualificationMirrorDocument } from '../mirrors/qualification-mirror.schema';
 import { RecordDirectoryService } from '../mirrors/record-directory.service';
 
@@ -648,5 +649,13 @@ describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
     expect((await registry.resolve(tenantId, refs)).get(`ChangeRequest:${id}`)).toBe(`${changeNumber} — Relabel dryer HMI alarm texts`);
     // Iron Rule 5: another tenant asking for the same id gets nothing back.
     expect((await registry.resolve(otherTenantId, refs)).size).toBe(0);
+  });
+
+  it("CHG-3 / PLT-4 segregation of duties: a change request's initiator never approves it — but the QA Head who submits it for approval still may", async () => {
+    const change = await getChange(changeId);
+    const rules = app.get(WorkflowExcludedApproversRegistry);
+    const qaSubmitter = new mongoose.Types.ObjectId().toString();
+    expect(await rules.resolve(tenantId, 'ChangeRequest', changeId, qaSubmitter)).toEqual([change.initiatorUserId]);
+    expect(await rules.resolve(new mongoose.Types.ObjectId().toString(), 'ChangeRequest', changeId, null)).toEqual([]);
   });
 });

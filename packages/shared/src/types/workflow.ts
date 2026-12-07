@@ -35,6 +35,9 @@ export interface WorkflowInstanceData {
   // PLT-4 segregation of duties: who submitted the record (null on instances never submitted, or
   // submitted before this was recorded). That user may not approve or reject its steps.
   submittedByUserId: string | null;
+  // PLT-4 segregation of duties: users who may never approve or reject this record (its
+  // originator, as its module defines it). Present on GET /workflow/instances/:id only.
+  excludedApproverUserIds?: string[];
 }
 
 // PLT-4: a pending approval as shown to its assignee (GET /workflow/my-pending-tasks): the

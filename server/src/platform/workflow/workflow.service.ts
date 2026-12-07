@@ -30,6 +30,7 @@ import {
 } from './schemas/workflow-template.schema';
 import { WorkflowEntityLabelRegistry, workflowEntityKey } from './workflow-entity-label.registry';
 import { WorkflowRecordBindingRegistry, type WorkflowRecordChange } from './workflow-record-binding.registry';
+import { WorkflowExcludedApproversRegistry } from './workflow-excluded-approvers.registry';
 
 export interface CreateWorkflowTemplateInput {
   tenantId: string;
@@ -60,6 +61,7 @@ export class WorkflowService {
     private readonly eventEmitter: EventEmitter2,
     private readonly labelRegistry: WorkflowEntityLabelRegistry,
     private readonly recordBindings: WorkflowRecordBindingRegistry,
+    private readonly excludedApproverRules: WorkflowExcludedApproversRegistry,
   ) {}
 
   async createTemplate(input: CreateWorkflowTemplateInput): Promise<WorkflowTemplateData> {
@@ -196,7 +198,8 @@ export class WorkflowService {
   async getInstance(tenantId: string, instanceId: string): Promise<WorkflowInstanceData> {
     const instance = await this.findInstanceOrThrow(tenantId, instanceId);
     const template = await this.findTemplateByIdOrThrow(tenantId, instance.templateId.toString());
-    return toInstanceData(instance, template);
+    // Segregation of duties: so the approval page can tell an excluded user why they cannot act.
+    return { ...toInstanceData(instance, template), excludedApproverUserIds: await this.excludedApprovers(instance) };
   }
 
   // Read-time join for entity detail pages — the workflow instance is the approval-state
@@ -458,12 +461,10 @@ export class WorkflowService {
     }
   }
 
-  // PLT-4 segregation of duties (decision recorded 2026-12-06 with the developer): the users the
-  // record's module names as never approving it — e.g. a document version's author and submitter.
-  private async excludedApprovers(instance: WorkflowInstanceDocument): Promise<string[]> {
-    const binding = this.recordBindings.get(instance.entityType);
-    if (!binding?.excludedApprovers) return [];
-    return binding.excludedApprovers(instance.tenantId.toString(), instance.entityId, instance.submittedByUserId ?? null);
+  // PLT-4 segregation of duties: the users the record's module names as never approving it (see
+  // WorkflowExcludedApproversRegistry) — e.g. a document version's author and submitter.
+  private excludedApprovers(instance: WorkflowInstanceDocument): Promise<string[]> {
+    return this.excludedApproverRules.resolve(instance.tenantId.toString(), instance.entityType, instance.entityId, instance.submittedByUserId ?? null);
   }
 
   private async assertNotExcludedApprover(instance: WorkflowInstanceDocument, userId: string): Promise<void> {

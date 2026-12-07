@@ -184,8 +184,14 @@ describe('PLT-4 WorkflowInstancePage', () => {
     expect(fetchDocumentVersion).not.toHaveBeenCalled();
   });
   it('PLT-4 / DOC-3: the user who submitted a document version is told another user must act, and gets no Approve/Reject', async () => {
-    // The signed-in test user is user-1.
-    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), entityType: 'DocumentVersion', entityId: 'version-1', submittedByUserId: 'user-1' });
+    // The signed-in test user is user-1; the server names them as excluded.
+    fetchWorkflowInstance.mockResolvedValue({
+      ...baseInstance(),
+      entityType: 'DocumentVersion',
+      entityId: 'version-1',
+      submittedByUserId: 'user-1',
+      excludedApproverUserIds: ['author-1', 'user-1'],
+    });
     fetchDocumentVersion.mockResolvedValue({ id: 'version-1', documentId: 'document-9', versionLabel: '1.0', createdByUserId: 'author-1' });
 
     renderPage(['documents:view']);
@@ -195,8 +201,8 @@ describe('PLT-4 WorkflowInstancePage', () => {
     expect(screen.queryByRole('button', { name: /^reject$/i })).not.toBeInTheDocument();
   });
 
-  it('PLT-4: for other record types (no segregation rule yet) the submitter still sees Approve and Reject', async () => {
-    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), submittedByUserId: 'user-1' });
+  it("PLT-4: a user the record's module does not exclude sees Approve and Reject — even if they submitted it (e.g. QA passing a change on)", async () => {
+    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), entityType: 'ChangeRequest', submittedByUserId: 'user-1', excludedApproverUserIds: ['initiator-1'] });
 
     renderPage();
 
@@ -204,8 +210,17 @@ describe('PLT-4 WorkflowInstancePage', () => {
     expect(screen.queryByText(/another user must approve or reject it/)).not.toBeInTheDocument();
   });
 
+  it("PLT-4 / CHG-3: the originator of a quality record (here a change request's initiator) gets no Approve/Reject", async () => {
+    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), entityType: 'ChangeRequest', entityId: 'change-1', submittedByUserId: 'qa-1', excludedApproverUserIds: ['user-1'] });
+
+    renderPage();
+
+    expect(await screen.findByText('You submitted or wrote this record, so another user must approve or reject it.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^approve$/i })).not.toBeInTheDocument();
+  });
+
   it('PLT-4 / DOC-3: the author of a document version gets no Approve/Reject even when someone else submitted it', async () => {
-    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), entityType: 'DocumentVersion', entityId: 'version-1' });
+    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), entityType: 'DocumentVersion', entityId: 'version-1', excludedApproverUserIds: ['user-1', 'submitter-1'] });
     fetchDocumentVersion.mockResolvedValue({ id: 'version-1', documentId: 'document-9', versionLabel: '1.0', createdByUserId: 'user-1' });
 
     renderPage(['documents:view']);

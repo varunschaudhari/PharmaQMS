@@ -90,12 +90,9 @@ export function WorkflowInstancePage() {
     return <p className="text-sm text-neutral-500">Loading…</p>;
   }
 
-  // PLT-4 segregation of duties (the server refuses it too): a document version's author and its
-  // submitter never approve or reject it. Other record types have no such rule yet.
-  const isOwnRecord =
-    isDocumentVersion &&
-    Boolean(user?.userId) &&
-    (instance.submittedByUserId === user?.userId || documentVersion?.createdByUserId === user?.userId);
+  // PLT-4 segregation of duties (the server refuses it too): the users the record's module names —
+  // its originator (and, for a document version, its submitter) — never approve or reject it.
+  const isOwnRecord = Boolean(user?.userId) && (instance.excludedApproverUserIds ?? []).includes(user?.userId as string);
   const canAct = instance.status === 'in_progress' && instance.currentStep && !isOwnRecord;
   const recordRoute =
     RECORD_ROUTES[instance.entityType]?.(instance.entityId) ??

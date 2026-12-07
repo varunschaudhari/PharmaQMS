@@ -29,6 +29,7 @@ import { WorkflowInstance, WorkflowInstanceSchema } from '../schemas/workflow-in
 import { WorkflowTemplate, WorkflowTemplateSchema } from '../schemas/workflow-template.schema';
 import { WorkflowEntityLabelRegistry } from '../workflow-entity-label.registry';
 import { WorkflowRecordBindingRegistry, type WorkflowRecordChange } from '../workflow-record-binding.registry';
+import { WorkflowExcludedApproversRegistry } from '../workflow-excluded-approvers.registry';
 import { WorkflowService, type WorkflowActor } from '../workflow.service';
 import { ReauthenticationModule } from '../../auth/reauthentication.module';
 
@@ -59,7 +60,7 @@ describe('PLT-4 WorkflowService', () => {
           { name: SigningTokenUsage.name, schema: SigningTokenUsageSchema },
         ]),
       ],
-      providers: [WorkflowService, EsignService, WorkflowEntityLabelRegistry, WorkflowRecordBindingRegistry],
+      providers: [WorkflowService, EsignService, WorkflowEntityLabelRegistry, WorkflowRecordBindingRegistry, WorkflowExcludedApproversRegistry],
     }).compile();
 
     workflowService = moduleRef.get(WorkflowService);
@@ -415,19 +416,16 @@ describe('PLT-4 WorkflowService', () => {
       steps: [{ name: 'Review', roleId: reviewer.actor.roleId, signatureMeaning: SignatureMeaning.REVIEWED_BY, rejectToStepIndex: null }],
     });
     const excludedFor: Array<{ tenantId: string; entityId: string; submittedByUserId: string | null }> = [];
-    moduleRef.get(WorkflowRecordBindingRegistry).register('OwnedRecord', {
-      assertCanApply: async () => undefined,
-      apply: async () => undefined,
-      buildSignatureSnapshot: async () => ({}),
-      excludedApprovers: async (excludedTenantId, entityId, submittedByUserId) => {
-        excludedFor.push({ tenantId: excludedTenantId, entityId, submittedByUserId });
-        return submittedByUserId ? [submittedByUserId] : [];
-      },
+    moduleRef.get(WorkflowExcludedApproversRegistry).register('OwnedRecord', async (excludedTenantId, entityId, submittedByUserId) => {
+      excludedFor.push({ tenantId: excludedTenantId, entityId, submittedByUserId });
+      return submittedByUserId ? [submittedByUserId] : [];
     });
 
     // The reviewer submits a record their own role reviews.
     const submitted = await workflowService.submit(tenant, 'OwnedRecord', 'rec-own', reviewer.actor);
     expect(submitted.after.submittedByUserId).toBe(reviewer.actor.userId);
+    // The instance tells the approval page who may not act.
+    expect((await workflowService.getInstance(tenant, submitted.after.id)).excludedApproverUserIds).toEqual([reviewer.actor.userId]);
     const token = await signingTokenFor(tenant, reviewer.actor, reviewer.password);
 
     const ownApproval = workflowService.actOnStep(tenant, submitted.after.id, reviewer.actor, { action: WorkflowAction.APPROVE, signingToken: token, entitySnapshot: {} });

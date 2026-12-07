@@ -14,6 +14,7 @@ import { Department, DepartmentSchema } from '../../platform/tenant/schemas/depa
 import { Tenant, TenantSchema } from '../../platform/tenant/schemas/tenant.schema';
 import { WorkflowEntityLabelRegistry } from '../../platform/workflow/workflow-entity-label.registry';
 import { WorkflowRecordBindingRegistry } from '../../platform/workflow/workflow-record-binding.registry';
+import { WorkflowExcludedApproversRegistry } from '../../platform/workflow/workflow-excluded-approvers.registry';
 import { WorkflowModule } from '../../platform/workflow/workflow.module';
 import { ControlledCopyService } from './controlled-copy.service';
 import { DocCheckController } from './doc-check.controller';
@@ -66,6 +67,7 @@ export class DocumentsModule implements OnModuleInit {
     private readonly versionWorkflowBinding: DocumentVersionWorkflowBinding,
     private readonly scheduledTasks: ScheduledTaskRegistry,
     private readonly documentsService: DocumentsService,
+    private readonly excludedApprovers: WorkflowExcludedApproversRegistry,
   ) {}
 
   // DOC-6: register the periodic-review scanner into the PLT-6 daily-scan framework.
@@ -75,6 +77,10 @@ export class DocumentsModule implements OnModuleInit {
     this.labelRegistry.register(DOCUMENT_VERSION_ENTITY_TYPE, (tenantId, ids) => this.workflowLabels.versionLabels(tenantId, ids));
     // DOC-3: approve/reject steps move the version's lifecycle state inside the same request.
     this.recordBindings.register(DOCUMENT_VERSION_ENTITY_TYPE, this.versionWorkflowBinding);
+    // PLT-4 segregation of duties: a version's author and submitter never approve it.
+    this.excludedApprovers.register(DOCUMENT_VERSION_ENTITY_TYPE, (tenantId, versionId, submittedByUserId) =>
+      this.versionWorkflowBinding.excludedApprovers(tenantId, versionId, submittedByUserId),
+    );
     // DOC-2: Approved versions become Effective on their effective date (checked every few minutes).
     this.scheduledTasks.register({
       key: 'documents.effective-date-release',
