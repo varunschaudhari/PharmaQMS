@@ -159,7 +159,18 @@ export class EquipmentService {
       );
     }
 
+    // EQP-7: equipment with an open maintenance task stays out of use until the task is closed.
+    if (toStatus === EquipmentStatus.ACTIVE && (await this.hasOpenMaintenance(tenantId, equipmentId))) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        'This equipment has an open maintenance task. It returns to Active when the task is closed (and verified, where verification is required).',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
     equipment.status = toStatus;
+    // A status set by hand is never a breakdown hold.
+    equipment.heldForBreakdown = false;
     await equipment.save();
 
     return { before: { status: fromStatus }, after: await this.toData(tenantId, equipment) };
@@ -185,7 +196,7 @@ export class EquipmentService {
     const released = reason ?? 'QA disposition released the equipment back to Active.';
     return (await this.hasOpenMaintenance(tenantId, equipmentId))
       ? this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.UNDER_MAINTENANCE, actor,
-          `${released} It stays Under Maintenance until its open maintenance task is closed.`)
+          `${released} It stays Under Maintenance until its open maintenance task is closed.`, { heldForBreakdown: true })
       : this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.ACTIVE, actor, released);
   }
 
@@ -195,14 +206,15 @@ export class EquipmentService {
     const equipment = await this.findOrThrow(tenantId, equipmentId);
     if (equipment.status !== EquipmentStatus.ACTIVE) return; // already out of use (or retired)
     await this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.UNDER_MAINTENANCE, actor,
-      'Breakdown reported — out of use until its maintenance task is closed.');
+      'Breakdown reported — out of use until its maintenance task is closed.', { heldForBreakdown: true });
   }
 
   // EQP-7: once the last open maintenance task is closed (verified, where verification is
-  // required), equipment that a breakdown put Under Maintenance returns to Active.
+  // required), equipment that a breakdown put Under Maintenance returns to Active. Equipment put
+  // Under Maintenance by hand (an overhaul, say) stays there until someone returns it.
   async returnFromMaintenance(tenantId: string, equipmentId: string, actor: { userId: string; fullName: string }): Promise<void> {
     const equipment = await this.findOrThrow(tenantId, equipmentId);
-    if (equipment.status !== EquipmentStatus.UNDER_MAINTENANCE) return;
+    if (equipment.status !== EquipmentStatus.UNDER_MAINTENANCE || !equipment.heldForBreakdown) return;
     if (await this.hasOpenMaintenance(tenantId, equipmentId)) return;
     await this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.ACTIVE, actor,
       'Maintenance task closed — equipment returned to Active.');
@@ -226,12 +238,14 @@ export class EquipmentService {
     toStatus: EquipmentStatus,
     actor: { userId: string; fullName: string },
     reason: string,
+    options: { heldForBreakdown?: boolean } = {},
   ): Promise<EquipmentData> {
     const equipment = await this.findOrThrow(tenantId, equipmentId);
     const fromStatus = equipment.status;
     assertEquipmentStatusTransition(fromStatus, toStatus);
 
     equipment.status = toStatus;
+    equipment.heldForBreakdown = toStatus === EquipmentStatus.UNDER_MAINTENANCE && options.heldForBreakdown === true;
     await equipment.save();
 
     await this.auditService.record({

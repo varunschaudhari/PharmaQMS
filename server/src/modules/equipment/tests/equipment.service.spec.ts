@@ -1,6 +1,6 @@
 import { getModelToken, MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
-import { CalibrationStatus, EquipmentStatus } from '@pharmaqms/shared';
+import { CalibrationStatus, EquipmentStatus, MaintenanceTaskStatus } from '@pharmaqms/shared';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
 import { AppException } from '../../../common/exceptions/app.exception';
@@ -18,7 +18,7 @@ import { Tenant, TenantSchema } from '../../../platform/tenant/schemas/tenant.sc
 import { ConfigModule } from '@nestjs/config';
 import { EquipmentService } from '../equipment.service';
 import { CalibrationSchedule, CalibrationScheduleSchema } from '../schemas/calibration-schedule.schema';
-import { MaintenanceTask, MaintenanceTaskSchema } from '../schemas/maintenance-task.schema';
+import { MaintenanceTask, MaintenanceTaskDocument, MaintenanceTaskSchema } from '../schemas/maintenance-task.schema';
 import { Equipment, EquipmentDocument, EquipmentSchema } from '../schemas/equipment.schema';
 import { LogbookEntry, LogbookEntrySchema } from '../schemas/logbook-entry.schema';
 import { PmPlan, PmPlanSchema } from '../schemas/pm-plan.schema';
@@ -31,6 +31,7 @@ describe('EQP-1 EQP-2 EQP-3 EquipmentService', () => {
   let numberingService: NumberingService;
   let departmentModel: Model<DepartmentDocument>;
   let equipmentModel: Model<EquipmentDocument>;
+  let maintenanceTaskModel: Model<MaintenanceTaskDocument>;
 
   beforeAll(async () => {
     mongod = await MongoMemoryServer.create();
@@ -62,6 +63,7 @@ describe('EQP-1 EQP-2 EQP-3 EquipmentService', () => {
     numberingService = moduleRef.get(NumberingService);
     departmentModel = moduleRef.get(getModelToken(Department.name));
     equipmentModel = moduleRef.get(getModelToken(Equipment.name));
+    maintenanceTaskModel = moduleRef.get(getModelToken(MaintenanceTask.name));
   });
 
   afterAll(async () => {
@@ -147,6 +149,47 @@ describe('EQP-1 EQP-2 EQP-3 EquipmentService', () => {
     );
     const reloaded = await equipmentModel.findById(equipment.id);
     expect(reloaded!.status).toBe(EquipmentStatus.RETIRED);
+  });
+
+  describe('EQP-7: equipment out of use for maintenance', () => {
+    const engineer = { userId: id(), fullName: 'Manoj Engineer' };
+
+    async function openTask(tenantId: string, equipmentId: string) {
+      return maintenanceTaskModel.create({
+        tenantId, equipmentId, equipmentCode: 'EQP-X', equipmentName: 'Mixer', sourceLogbookEntryId: new mongoose.Types.ObjectId(),
+        status: MaintenanceTaskStatus.OPEN, verificationRequired: false,
+      });
+    }
+
+    it('EQP-7: while a maintenance task is open the equipment cannot be set back to Active by hand; once it is closed, it returns by itself', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      const equipment = await equipmentService.create(tenantId, { name: 'Mixer', location: 'Granulation', departmentId, isGmpCritical: true });
+      const task = await openTask(tenantId, equipment.id);
+      await equipmentService.takeOutForMaintenance(tenantId, equipment.id, engineer);
+      expect((await equipmentModel.findById(equipment.id))!.status).toBe(EquipmentStatus.UNDER_MAINTENANCE);
+
+      await expect(equipmentService.transitionStatus(tenantId, equipment.id, EquipmentStatus.ACTIVE)).rejects.toThrow(/open maintenance task/);
+
+      await maintenanceTaskModel.updateOne({ _id: task._id }, { $set: { status: MaintenanceTaskStatus.CLOSED } });
+      await equipmentService.returnFromMaintenance(tenantId, equipment.id, engineer);
+      expect((await equipmentModel.findById(equipment.id))!.status).toBe(EquipmentStatus.ACTIVE);
+    });
+
+    it('EQP-7: equipment put Under Maintenance by hand stays there when a breakdown task raised meanwhile is closed', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      const equipment = await equipmentService.create(tenantId, { name: 'Autoclave', location: 'Sterile Suite', departmentId, isGmpCritical: true });
+      await equipmentService.transitionStatus(tenantId, equipment.id, EquipmentStatus.UNDER_MAINTENANCE); // an overhaul
+      const task = await openTask(tenantId, equipment.id);
+      await equipmentService.takeOutForMaintenance(tenantId, equipment.id, engineer); // already out of use: no change
+
+      await maintenanceTaskModel.updateOne({ _id: task._id }, { $set: { status: MaintenanceTaskStatus.CLOSED } });
+      await equipmentService.returnFromMaintenance(tenantId, equipment.id, engineer);
+      expect((await equipmentModel.findById(equipment.id))!.status).toBe(EquipmentStatus.UNDER_MAINTENANCE);
+
+      // Returned by hand once the overhaul is done (no task open any more).
+      const back = await equipmentService.transitionStatus(tenantId, equipment.id, EquipmentStatus.ACTIVE);
+      expect(back.after.status).toBe(EquipmentStatus.ACTIVE);
+    });
   });
 
   it('EQP-3: the status card reports NOT_SCHEDULED calibration and role-gated action stubs', async () => {
