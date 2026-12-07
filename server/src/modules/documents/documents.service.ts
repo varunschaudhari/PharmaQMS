@@ -7,9 +7,11 @@ import {
   type DocumentVersionChangedEvent,
   AuditAction,
   DOCUMENT_TRAINING_TARGET_CHANGED_EVENT,
+  DEFAULT_TENANT_TIMEZONE,
   DocumentStatus,
   DocumentVersionState,
   ErrorCode,
+  formatDateInZone,
   SignatureMeaning,
   assertDocumentVersionTransition,
   formatVersionLabel,
@@ -64,6 +66,8 @@ const IN_FLIGHT_STATES = [
   DocumentVersionState.DRAFT,
   DocumentVersionState.UNDER_REVIEW,
   DocumentVersionState.UNDER_APPROVAL,
+  // Approved, waiting for its effective date.
+  DocumentVersionState.APPROVED,
 ];
 
 @Injectable()
@@ -195,7 +199,7 @@ export class DocumentsService {
     if (inFlight) {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,
-        `Version ${formatVersionLabel(inFlight.majorVersion, inFlight.minorVersion)} is still ${inFlight.state} — finish or cancel it before drafting another version.`,
+        await this.inFlightMessage(tenantId, inFlight, 'drafting another version'),
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -230,6 +234,8 @@ export class DocumentsService {
     toState: DocumentVersionState,
     actor: DocumentActor | null,
     reason: string | null,
+    // DOC-2: required when toState is APPROVED — when the version is to become Effective.
+    options: { plannedEffectiveDate?: Date } = {},
   ): Promise<DocumentVersionData> {
     const version = await this.findVersionOrThrow(tenantId, versionId);
     const fromState = version.state;
@@ -266,7 +272,15 @@ export class DocumentsService {
           reason: `Superseded by version ${formatVersionLabel(version.majorVersion, version.minorVersion)}.`,
         });
       }
-      version.effectiveDate = new Date();
+      // DOC-2: an Approved version is Effective from its planned date, whenever the release
+      // actually runs (the audit event below records the server time it happened).
+      version.effectiveDate = version.plannedEffectiveDate ?? new Date();
+    }
+    if (toState === DocumentVersionState.APPROVED) {
+      if (!options.plannedEffectiveDate) {
+        throw new AppException(ErrorCode.INTERNAL_ERROR, 'An approved version needs its effective date.', HttpStatus.INTERNAL_SERVER_ERROR);
+      }
+      version.plannedEffectiveDate = options.plannedEffectiveDate;
     }
 
     version.state = toState;
@@ -280,7 +294,11 @@ export class DocumentsService {
       entityId: version.documentId.toString(),
       action: AuditAction.STATUS_CHANGE,
       before: { version: formatVersionLabel(version.majorVersion, version.minorVersion), state: fromState },
-      after: { version: formatVersionLabel(version.majorVersion, version.minorVersion), state: toState },
+      after: {
+        version: formatVersionLabel(version.majorVersion, version.minorVersion),
+        state: toState,
+        ...(toState === DocumentVersionState.APPROVED ? { plannedEffectiveDate: version.plannedEffectiveDate!.toISOString() } : {}),
+      },
       reason,
     });
 
@@ -358,7 +376,7 @@ export class DocumentsService {
     if (inFlight) {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,
-        `Version ${formatVersionLabel(inFlight.majorVersion, inFlight.minorVersion)} is ${inFlight.state.replace(/_/g, ' ')} — finish or cancel it before obsoleting this document.`,
+        await this.inFlightMessage(tenantId, inFlight, 'obsoleting this document'),
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -568,6 +586,50 @@ export class DocumentsService {
   async getVersionWorkflow(tenantId: string, versionId: string) {
     await this.findVersionOrThrow(tenantId, versionId);
     return this.workflowService.findInstanceForEntity(tenantId, DOCUMENT_VERSION_ENTITY_TYPE, versionId);
+  }
+
+  // Why a newer version blocks an action: a draft or a version in approval can be finished or
+  // cancelled; an Approved one only waits for its effective date.
+  private async inFlightMessage(tenantId: string, inFlight: DocumentVersionDocument, blockedAction: string): Promise<string> {
+    const label = formatVersionLabel(inFlight.majorVersion, inFlight.minorVersion);
+    if (inFlight.state === DocumentVersionState.APPROVED) {
+      const day = formatDateInZone(inFlight.plannedEffectiveDate, await this.tenantTimeZone(tenantId));
+      return `Version ${label} is approved and becomes Effective on ${day} — wait until then before ${blockedAction}.`;
+    }
+    return `Version ${label} is still ${inFlight.state.replace(/_/g, ' ')} — finish or cancel it before ${blockedAction}.`;
+  }
+
+  // Iron Rule 6: the tenant's plant timezone (PLT-8 setting).
+  async tenantTimeZone(tenantId: string): Promise<string> {
+    const tenant = await this.tenantModel.findById(tenantId, { settings: 1 }).lean();
+    return tenant?.settings?.timezone ?? DEFAULT_TENANT_TIMEZONE;
+  }
+
+  // DOC-2: every Approved version whose effective date has arrived becomes Effective — through
+  // transitionVersion, so the prior Effective version is superseded, both moves are audited (by the
+  // system, no human actor) and retraining is triggered (TRN-3). Run every few minutes by the
+  // PLT-6 scheduled-task job; tenant by tenant, every query scoped to its tenant (Iron Rule 5).
+  async releaseDueVersions(now: Date = new Date()): Promise<number> {
+    let released = 0;
+    for (const tenant of await this.tenantModel.find({ isActive: true }, { settings: 1 }).lean()) {
+      const tenantId = tenant._id.toString();
+      const due = await this.versionModel
+        .find({ tenantId, state: DocumentVersionState.APPROVED, plannedEffectiveDate: { $lte: now } })
+        .sort({ plannedEffectiveDate: 1 });
+      for (const version of due) {
+        const day = formatDateInZone(version.plannedEffectiveDate, tenant.settings?.timezone ?? DEFAULT_TENANT_TIMEZONE);
+        try {
+          await this.transitionVersion(tenantId, version._id.toString(), DocumentVersionState.EFFECTIVE, null, `Effective date ${day} reached.`);
+          released += 1;
+        } catch (error) {
+          this.logger.error(
+            `Could not make document version ${version._id.toString()} Effective on its date ${day}`,
+            error instanceof Error ? error.stack : String(error),
+          );
+        }
+      }
+    }
+    return released;
   }
 
   // DOC-7: once any version of a document has been obsoleted the document is out of use for good
@@ -842,6 +904,7 @@ function deriveDocumentStatus(versions: DocumentVersionDocument[]): DocumentStat
   if (inFlight) {
     if (inFlight.state === DocumentVersionState.UNDER_REVIEW) return DocumentStatus.UNDER_REVIEW;
     if (inFlight.state === DocumentVersionState.UNDER_APPROVAL) return DocumentStatus.UNDER_APPROVAL;
+    if (inFlight.state === DocumentVersionState.APPROVED) return DocumentStatus.APPROVED;
     return DocumentStatus.DRAFT;
   }
   // No effective, nothing in flight: obsolete if any version was obsoleted, else draft-ish
@@ -867,6 +930,7 @@ function toVersionData(version: DocumentVersionDocument): DocumentVersionData {
     fileContentType: version.fileContentType,
     fileSize: version.fileSize,
     effectiveDate: version.effectiveDate ? version.effectiveDate.toISOString() : null,
+    plannedEffectiveDate: version.plannedEffectiveDate ? version.plannedEffectiveDate.toISOString() : null,
     createdByUserId: version.createdByUserId,
     createdAt: (version as unknown as { createdAt: Date }).createdAt.toISOString(),
     changeRequestId: version.changeRequestId ?? null,

@@ -213,4 +213,45 @@ describe('PLT-4 WorkflowInstancePage', () => {
     expect(await screen.findByText('You submitted or wrote this record, so another user must approve or reject it.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^approve$/i })).not.toBeInTheDocument();
   });
+  it('DOC-2: on the final approval of a document version the approver picks the effective date, sent with the signature', async () => {
+    const user = userEvent.setup();
+    const finalStep = {
+      ...baseInstance(),
+      entityType: 'DocumentVersion',
+      entityId: 'version-1',
+      currentStepIndex: 1,
+      currentStep: { name: 'QA Head Approval', roleId: 'role-1', signatureMeaning: SignatureMeaning.APPROVED_BY, rejectToStepIndex: 0 },
+    };
+    fetchWorkflowInstance.mockResolvedValue(finalStep);
+    fetchDocumentVersion.mockResolvedValue({ id: 'version-1', documentId: 'document-9', versionLabel: '2.0', createdByUserId: 'author-1' });
+    challengeSignature.mockResolvedValue({ signingToken: 'signing-token-2', expiresAt: '2026-01-01T00:00:00.000Z' });
+    actOnWorkflowStep.mockClear();
+    actOnWorkflowStep.mockResolvedValue({ ...finalStep, status: 'approved' });
+
+    renderPage(['documents:view']);
+
+    const dateInput = await screen.findByLabelText('Effective date');
+    await user.clear(dateInput);
+    await user.type(dateInput, '2099-01-15');
+    await user.click(screen.getByRole('button', { name: /^approve$/i }));
+    await user.type(screen.getByLabelText('Password'), 'Correct1!');
+    await user.click(screen.getByRole('button', { name: /^sign$/i }));
+
+    await waitFor(() =>
+      expect(actOnWorkflowStep).toHaveBeenCalledWith('instance-1', {
+        action: 'approve',
+        signingToken: 'signing-token-2',
+        entitySnapshot: { entityType: 'DocumentVersion', entityId: 'version-1' },
+        effectiveDate: '2099-01-15',
+      }),
+    );
+  });
+
+  it('DOC-2: review steps and other record types take no effective date', async () => {
+    fetchWorkflowInstance.mockResolvedValue({ ...baseInstance(), entityType: 'DocumentVersion', entityId: 'version-1' });
+    fetchDocumentVersion.mockResolvedValue({ id: 'version-1', documentId: 'document-9', versionLabel: '1.0', createdByUserId: 'author-1' });
+    renderPage(['documents:view']);
+    expect(await screen.findByRole('button', { name: /^approve$/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Effective date')).not.toBeInTheDocument();
+  });
 });

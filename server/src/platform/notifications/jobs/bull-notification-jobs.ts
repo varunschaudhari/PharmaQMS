@@ -5,6 +5,7 @@ import { notificationsConfig, type NotificationsConfig } from '../config/notific
 import {
   DAILY_JOB_DIGEST,
   DAILY_JOB_DUE_DATE_SCAN,
+  DAILY_JOB_SCHEDULED_TASKS,
   DAILY_QUEUE,
   EMAIL_JOB_SEND,
   EMAIL_QUEUE,
@@ -60,5 +61,8 @@ export class BullNotificationJobs implements NotificationJobs, OnApplicationBoot
     void this.dailyQueue
       .add(DAILY_JOB_DIGEST, {}, { repeat: { pattern: this.config.digestCron }, removeOnComplete: true })
       .catch((error: unknown) => this.logger.error('Failed to schedule the daily digest', String(error)));
+    void this.dailyQueue
+      .add(DAILY_JOB_SCHEDULED_TASKS, {}, { repeat: { pattern: this.config.scheduledTasksCron }, removeOnComplete: true })
+      .catch((error: unknown) => this.logger.error('Failed to schedule the scheduled-task runs', String(error)));
   }
 }

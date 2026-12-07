@@ -7,6 +7,7 @@ import { StorageModule } from '../../common/storage/storage.module';
 import { AuditModule } from '../../platform/audit/audit.module';
 import { EsignModule } from '../../platform/esign/esign.module';
 import { DueDateScannerRegistry } from '../../platform/notifications/due-date/due-date-scanner.registry';
+import { ScheduledTaskRegistry } from '../../platform/notifications/scheduled/scheduled-task.registry';
 import { NumberingModule } from '../../platform/numbering/numbering.module';
 import { QrModule } from '../../platform/qr/qr.module';
 import { Department, DepartmentSchema } from '../../platform/tenant/schemas/department.schema';
@@ -63,6 +64,8 @@ export class DocumentsModule implements OnModuleInit {
     private readonly workflowLabels: DocumentWorkflowLabels,
     private readonly recordBindings: WorkflowRecordBindingRegistry,
     private readonly versionWorkflowBinding: DocumentVersionWorkflowBinding,
+    private readonly scheduledTasks: ScheduledTaskRegistry,
+    private readonly documentsService: DocumentsService,
   ) {}
 
   // DOC-6: register the periodic-review scanner into the PLT-6 daily-scan framework.
@@ -72,5 +75,12 @@ export class DocumentsModule implements OnModuleInit {
     this.labelRegistry.register(DOCUMENT_VERSION_ENTITY_TYPE, (tenantId, ids) => this.workflowLabels.versionLabels(tenantId, ids));
     // DOC-3: approve/reject steps move the version's lifecycle state inside the same request.
     this.recordBindings.register(DOCUMENT_VERSION_ENTITY_TYPE, this.versionWorkflowBinding);
+    // DOC-2: Approved versions become Effective on their effective date (checked every few minutes).
+    this.scheduledTasks.register({
+      key: 'documents.effective-date-release',
+      run: async (now) => {
+        await this.documentsService.releaseDueVersions(now);
+      },
+    });
   }
 }

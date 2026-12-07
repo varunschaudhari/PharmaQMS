@@ -235,7 +235,7 @@ export class WorkflowService {
     if (dto.action === WorkflowAction.REASSIGN) {
       return this.reassign(tenantId, instance, template, actor, dto.userId, dto.reason);
     }
-    return this.approve(instance, template, actor, dto.signingToken, dto.entitySnapshot, dto.comment ?? null);
+    return this.approve(instance, template, actor, dto.signingToken, dto.entitySnapshot, dto.comment ?? null, dto.effectiveDate ?? null);
   }
 
   private async approve(
@@ -245,6 +245,7 @@ export class WorkflowService {
     signingToken: string,
     entitySnapshot: Record<string, unknown>,
     comment: string | null,
+    effectiveDate: string | null,
   ) {
     assertWorkflowActionAllowed(instance.status, WorkflowAction.APPROVE);
     const step = this.currentStepOrThrow(template, instance.currentStepIndex);
@@ -255,10 +256,14 @@ export class WorkflowService {
     const change = recordChange(instance, template, actor, comment, WorkflowAction.APPROVE, {
       toStatus: isFinalStep ? WorkflowInstanceStatus.APPROVED : WorkflowInstanceStatus.IN_PROGRESS,
       toStepIndex: isFinalStep ? instance.currentStepIndex : instance.currentStepIndex + 1,
+      effectiveDate,
     });
     // PLT-4: the record's module may refuse the step before the token is consumed or anything
     // is signed or saved.
     const binding = this.recordBindings.get(instance.entityType);
+    if (effectiveDate && !binding) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, 'This record does not take an effective date.', HttpStatus.BAD_REQUEST);
+    }
     await binding?.assertCanApply(change);
     // PLT-3 / Iron Rule 4: a bound record's signed content is built on the server from the stored
     // record; the caller's snapshot is used only for record types without a binding.
@@ -318,6 +323,7 @@ export class WorkflowService {
     const change = recordChange(instance, template, actor, comment, WorkflowAction.REJECT, {
       toStatus: backToDraft ? WorkflowInstanceStatus.DRAFT : WorkflowInstanceStatus.IN_PROGRESS,
       toStepIndex: backToDraft ? -1 : (step.rejectToStepIndex as number),
+      effectiveDate: null,
     });
     // PLT-4: the record's module may refuse the step before anything is saved.
     const binding = this.recordBindings.get(instance.entityType);
@@ -534,7 +540,7 @@ function recordChange(
   actor: WorkflowActor,
   comment: string | null,
   action: WorkflowRecordChange['action'],
-  to: { toStatus: WorkflowInstanceStatus; toStepIndex: number },
+  to: { toStatus: WorkflowInstanceStatus; toStepIndex: number; effectiveDate: string | null },
 ): WorkflowRecordChange {
   return {
     tenantId: instance.tenantId.toString(),
@@ -548,6 +554,7 @@ function recordChange(
     stepCount: template.steps.length,
     actor: { userId: actor.userId, fullName: actor.fullName },
     comment,
+    effectiveDate: to.effectiveDate,
   };
 }
 

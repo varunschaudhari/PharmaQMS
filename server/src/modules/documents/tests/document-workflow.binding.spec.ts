@@ -51,4 +51,10 @@ describe('DOC-3 document version ↔ PLT-4 workflow binding', () => {
     expect(await binding.excludedApprovers('t1', 'ver-1', null)).toEqual(['author-1']);
     expect(documentsService.findVersionOrThrow).toHaveBeenCalledWith('t1', 'ver-1');
   });
+  it('DOC-2: with a future effective date the final approval leaves the version Approved instead of Effective', () => {
+    expect(planVersionStates(S.UNDER_APPROVAL, approve(WorkflowInstanceStatus.APPROVED), true)).toEqual([S.APPROVED]);
+    expect(planVersionStates(S.UNDER_REVIEW, approve(WorkflowInstanceStatus.APPROVED), true)).toEqual([S.UNDER_APPROVAL, S.APPROVED]);
+    // Only the final approval: a step that moves on ignores it.
+    expect(planVersionStates(S.UNDER_REVIEW, approve(WorkflowInstanceStatus.IN_PROGRESS), true)).toEqual([S.UNDER_APPROVAL]);
+  });
 });

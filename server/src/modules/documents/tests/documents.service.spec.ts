@@ -25,7 +25,7 @@ import { Department, DepartmentDocument, DepartmentSchema } from '../../../platf
 import { DocumentsService, type UploadedDocumentFile } from '../documents.service';
 import { ChangeRequestDirectoryService } from '../change-request-directory.service';
 import { ChangeRequestMirror, ChangeRequestMirrorSchema } from '../schemas/change-request-mirror.schema';
-import { Tenant, TenantSchema } from '../../../platform/tenant/schemas/tenant.schema';
+import { Tenant, TenantDocument, TenantSchema } from '../../../platform/tenant/schemas/tenant.schema';
 import { DocumentEntity, DocumentEntitySchema } from '../schemas/document.schema';
 import { DocumentVersion, DocumentVersionDocument, DocumentVersionSchema } from '../schemas/document-version.schema';
 
@@ -444,7 +444,7 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
       await documentsService.createVersion(tenantId, actor, document.id, { bump: 'major', changeSummary: 'Rewrite.' }, pdfFile());
 
       await expect(documentsService.obsoleteDocument(tenantId, signer(tenantId), document.id, 'Process discontinued.')).rejects.toThrow(
-        'Version 2.0 is draft — finish or cancel it before obsoleting this document.',
+        'Version 2.0 is still draft — finish or cancel it before obsoleting this document.',
       );
       expect(createSignature).not.toHaveBeenCalled();
       expect((await versionModel.findById(document.latestVersion.id))!.state).toBe(DocumentVersionState.EFFECTIVE);
@@ -479,6 +479,75 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
         documentsService.submitVersion(tenantId, { ...actor, roleId: id() }, leftover._id.toString()),
       ).rejects.toThrow('is obsolete — it cannot be revised or approved again.');
       expect((await versionModel.findById(leftover._id))!.state).toBe(DocumentVersionState.DRAFT);
+    });
+  });
+  describe('DOC-2 future effective date', () => {
+    async function seedActiveTenant(timezone = 'Asia/Kolkata'): Promise<{ tenantId: string; departmentId: string }> {
+      const tenant = await moduleRef.get<Model<TenantDocument>>(getModelToken(Tenant.name)).create({
+        name: `Plant ${id()}`,
+        slug: `plant-${id()}`,
+        settings: { timezone },
+      });
+      const tenantId = tenant._id.toString();
+      const department = await departmentModel.create({ tenantId, name: 'Quality Assurance', code: 'QA' });
+      await numberingService.createScheme({ tenantId, entityType: 'SOP', prefix: 'SOP', useDepartmentToken: true, paddingWidth: 3, yearlyReset: false });
+      return { tenantId, departmentId: department._id.toString() };
+    }
+
+    async function approveFor(tenantId: string, versionId: string, plannedEffectiveDate: Date) {
+      await documentsService.transitionVersion(tenantId, versionId, DocumentVersionState.UNDER_REVIEW, actor, null);
+      await documentsService.transitionVersion(tenantId, versionId, DocumentVersionState.UNDER_APPROVAL, actor, null);
+      return documentsService.transitionVersion(tenantId, versionId, DocumentVersionState.APPROVED, actor, 'Approved.', { plannedEffectiveDate });
+    }
+
+    it('DOC-2: an Approved version waits for its date — it blocks new versions, and becomes Effective (superseding the old one) only when the date arrives', async () => {
+      const { tenantId, departmentId } = await seedActiveTenant();
+      const document = await createSop(tenantId, departmentId);
+      await makeEffective(tenantId, document.latestVersion.id);
+      const v2 = await documentsService.createVersion(tenantId, actor, document.id, { bump: 'major', changeSummary: 'New method.' }, pdfFile());
+      // 20 Dec 2026, 00:00 at the plant (IST).
+      const planned = new Date('2026-12-19T18:30:00.000Z');
+      const approved = await approveFor(tenantId, v2.id, planned);
+      expect(approved).toMatchObject({ state: DocumentVersionState.APPROVED, plannedEffectiveDate: planned.toISOString(), effectiveDate: null });
+      expect((await documentsService.getDocument(tenantId, document.id)).status).toBe(DocumentStatus.UNDER_REVISION);
+
+      await expect(
+        documentsService.createVersion(tenantId, actor, document.id, { bump: 'major', changeSummary: 'Another.' }, pdfFile()),
+      ).rejects.toThrow('Version 2.0 is approved and becomes Effective on 2026-12-20 — wait until then before drafting another version.');
+
+      // A minute before plant midnight: nothing yet.
+      expect(await documentsService.releaseDueVersions(new Date('2026-12-19T18:29:00.000Z'))).toBe(0);
+      expect((await versionModel.findById(v2.id))!.state).toBe(DocumentVersionState.APPROVED);
+
+      // After it: Effective from the planned instant, the old version superseded, by the system.
+      expect(await documentsService.releaseDueVersions(new Date('2026-12-19T18:35:00.000Z'))).toBe(1);
+      const released = await versionModel.findById(v2.id);
+      expect(released!.state).toBe(DocumentVersionState.EFFECTIVE);
+      expect(released!.effectiveDate!.toISOString()).toBe(planned.toISOString());
+      expect((await versionModel.findById(document.latestVersion.id))!.state).toBe(DocumentVersionState.SUPERSEDED);
+      const releaseEvent = await auditEventModel.findOne({ tenantId, entityId: document.id, reason: 'Effective date 2026-12-20 reached.' }).lean();
+      expect(releaseEvent).toMatchObject({ actorId: null, action: AuditAction.STATUS_CHANGE });
+
+      // Idempotent: a second run finds nothing to do.
+      expect(await documentsService.releaseDueVersions(new Date('2026-12-19T18:40:00.000Z'))).toBe(0);
+    });
+
+    it('DOC-2: a document with no Effective version yet shows as Approved until its date', async () => {
+      const { tenantId, departmentId } = await seedActiveTenant();
+      const document = await createSop(tenantId, departmentId);
+      await approveFor(tenantId, document.latestVersion.id, new Date('2026-12-19T18:30:00.000Z'));
+      expect((await documentsService.getDocument(tenantId, document.id)).status).toBe(DocumentStatus.APPROVED);
+    });
+
+    it('DOC-2: an Approved version needs its date, and the release only touches versions that are due', async () => {
+      const { tenantId, departmentId } = await seedActiveTenant();
+      const document = await createSop(tenantId, departmentId);
+      await documentsService.transitionVersion(tenantId, document.latestVersion.id, DocumentVersionState.UNDER_REVIEW, actor, null);
+      await documentsService.transitionVersion(tenantId, document.latestVersion.id, DocumentVersionState.UNDER_APPROVAL, actor, null);
+      await expect(
+        documentsService.transitionVersion(tenantId, document.latestVersion.id, DocumentVersionState.APPROVED, actor, null),
+      ).rejects.toThrow('An approved version needs its effective date.');
+      expect((await versionModel.findById(document.latestVersion.id))!.state).toBe(DocumentVersionState.UNDER_APPROVAL);
     });
   });
 });

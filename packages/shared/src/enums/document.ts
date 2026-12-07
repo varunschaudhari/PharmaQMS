@@ -14,6 +14,9 @@ export enum DocumentVersionState {
   DRAFT = 'draft',
   UNDER_REVIEW = 'under_review',
   UNDER_APPROVAL = 'under_approval',
+  // DOC-2/DOC-3: finally approved with a future effective date; becomes Effective automatically on
+  // that date (plant timezone). Decision recorded 2026-12-06 with the developer.
+  APPROVED = 'approved',
   EFFECTIVE = 'effective',
   // DOC-2: auto-set on the prior Effective version when a new one becomes Effective; retained
   // read-only forever.
@@ -29,6 +32,8 @@ export enum DocumentStatus {
   DRAFT = 'draft',
   UNDER_REVIEW = 'under_review',
   UNDER_APPROVAL = 'under_approval',
+  // No version Effective yet; the approved one becomes Effective on its effective date.
+  APPROVED = 'approved',
   EFFECTIVE = 'effective',
   UNDER_REVISION = 'under_revision',
   OBSOLETE = 'obsolete',

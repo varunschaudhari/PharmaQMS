@@ -5,7 +5,9 @@ import {
   WorkflowInstanceStatus,
   formatVersionLabel,
   isDocumentVersionTransitionAllowed,
+  zonedWallTimeToUtcIso,
 } from '@pharmaqms/shared';
+import { formatDateInTimezone } from '../../platform/notifications/due-date/due-date-scan.service';
 import { AppException } from '../../common/exceptions/app.exception';
 import type {
   WorkflowRecordBinding,
@@ -26,9 +28,12 @@ export function stateForStep(stepIndex: number, stepCount: number): DocumentVers
 // DOC-3: the version states one approve/reject step moves a version through, in order (empty when
 // it is already there). Throws when the version cannot follow the step, e.g. it is not awaiting
 // approval at all, or the shared transition map does not allow the move.
+// `effectiveLater`: the final approver chose a future effective date (DOC-2), so the version is
+// Approved now and becomes Effective on that date.
 export function planVersionStates(
   currentState: DocumentVersionState,
   change: Pick<WorkflowRecordChange, 'action' | 'toStatus' | 'toStepIndex' | 'stepCount'>,
+  effectiveLater = false,
 ): DocumentVersionState[] {
   if (!AWAITING_APPROVAL_STATES.includes(currentState)) {
     throw new Error(`the version is ${currentState}, not awaiting approval`);
@@ -38,7 +43,7 @@ export function planVersionStates(
   if (change.toStatus === WorkflowInstanceStatus.APPROVED) {
     // Final approval → Effective (DOC-2 auto-supersede happens inside the service). A version
     // still Under Review passes through under_approval, so the map is honoured.
-    targets = [DocumentVersionState.UNDER_APPROVAL, DocumentVersionState.EFFECTIVE];
+    targets = [DocumentVersionState.UNDER_APPROVAL, effectiveLater ? DocumentVersionState.APPROVED : DocumentVersionState.EFFECTIVE];
   } else if (change.toStatus === WorkflowInstanceStatus.DRAFT) {
     // §7.1 acceptance: a rejection to the author returns the version to Draft.
     targets = [DocumentVersionState.DRAFT];
@@ -92,19 +97,24 @@ export class DocumentVersionWorkflowBinding implements WorkflowRecordBinding {
   }
 
   async apply(change: WorkflowRecordChange): Promise<void> {
-    const { states } = await this.plan(change);
+    const { states, plannedEffectiveDate } = await this.plan(change);
     for (const [index, state] of states.entries()) {
       // The workflow comment is the reason for the move it asked for (the last one); a
       // pass-through hop carries none.
       const reason = index === states.length - 1 ? change.comment : null;
-      await this.documentsService.transitionVersion(change.tenantId, change.entityId, state, change.actor, reason);
+      await this.documentsService.transitionVersion(change.tenantId, change.entityId, state, change.actor, reason, {
+        plannedEffectiveDate: plannedEffectiveDate ?? undefined,
+      });
     }
   }
 
-  private async plan(change: WorkflowRecordChange): Promise<{ version: DocumentVersionDocument; states: DocumentVersionState[] }> {
+  private async plan(
+    change: WorkflowRecordChange,
+  ): Promise<{ version: DocumentVersionDocument; states: DocumentVersionState[]; plannedEffectiveDate: Date | null }> {
     const version = await this.documentsService.findVersionOrThrow(change.tenantId, change.entityId);
+    const plannedEffectiveDate = await this.plannedEffectiveDate(change);
     try {
-      return { version, states: planVersionStates(version.state, change) };
+      return { version, states: planVersionStates(version.state, change, plannedEffectiveDate !== null), plannedEffectiveDate };
     } catch (error) {
       const label = formatVersionLabel(version.majorVersion, version.minorVersion);
       throw new AppException(
@@ -113,5 +123,27 @@ export class DocumentVersionWorkflowBinding implements WorkflowRecordBinding {
         HttpStatus.BAD_REQUEST,
       );
     }
+  }
+
+  // DOC-2 (decision recorded 2026-12-06 with the developer): the final approver may choose the
+  // plant-local day the version becomes Effective. Today (or none) = Effective now; a later day =
+  // Approved until plant-local midnight of that day; an earlier day, or a date on any other step,
+  // is refused before anything is signed.
+  private async plannedEffectiveDate(change: WorkflowRecordChange): Promise<Date | null> {
+    if (!change.effectiveDate) return null;
+    if (change.toStatus !== WorkflowInstanceStatus.APPROVED) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, 'Only the final approval sets an effective date.', HttpStatus.BAD_REQUEST);
+    }
+    const timeZone = await this.documentsService.tenantTimeZone(change.tenantId);
+    const today = formatDateInTimezone(new Date(), timeZone);
+    if (change.effectiveDate < today) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        `The effective date cannot be in the past (today is ${today} at the plant).`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    if (change.effectiveDate === today) return null;
+    return new Date(zonedWallTimeToUtcIso(`${change.effectiveDate}T00:00`, timeZone));
   }
 }

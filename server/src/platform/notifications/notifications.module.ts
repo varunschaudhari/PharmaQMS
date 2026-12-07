@@ -14,6 +14,7 @@ import {
 import { whatsappConfig, type WhatsAppConfig } from './config/whatsapp.config';
 import { DueDateScanService } from './due-date/due-date-scan.service';
 import { DueDateScannerRegistry } from './due-date/due-date-scanner.registry';
+import { ScheduledTaskRegistry } from './scheduled/scheduled-task.registry';
 import { EmailDeliveryService } from './email-delivery.service';
 import { BullNotificationJobs } from './jobs/bull-notification-jobs';
 import { NoopNotificationJobs } from './jobs/noop-notification-jobs';
@@ -112,9 +113,10 @@ export class NotificationsModule {
         WorkflowNotificationListener,
         DueDateScannerRegistry,
         DueDateScanService,
+        ScheduledTaskRegistry,
         ...jobProviders,
       ],
-      exports: [NotificationsService, DueDateScannerRegistry, DueDateScanService, EmailDeliveryService, WhatsAppDeliveryService],
+      exports: [NotificationsService, DueDateScannerRegistry, DueDateScanService, ScheduledTaskRegistry, EmailDeliveryService, WhatsAppDeliveryService],
     };
   }
 }

@@ -40,4 +40,10 @@ describe('DOC-2 document version transition map', () => {
     expect(isDocumentVersionTransitionAllowed(DocumentVersionState.DRAFT, DocumentVersionState.EFFECTIVE)).toBe(false);
     expect(isDocumentVersionTransitionAllowed(DocumentVersionState.UNDER_REVIEW, DocumentVersionState.EFFECTIVE)).toBe(false);
   });
+  it('DOC-2: a final approval may leave a version Approved (future effective date), and an Approved version can only become Effective', () => {
+    expect(isDocumentVersionTransitionAllowed(DocumentVersionState.UNDER_APPROVAL, DocumentVersionState.APPROVED)).toBe(true);
+    expect(DOCUMENT_VERSION_TRANSITIONS[DocumentVersionState.APPROVED]).toEqual([DocumentVersionState.EFFECTIVE]);
+    expect(isDocumentVersionTransitionAllowed(DocumentVersionState.UNDER_REVIEW, DocumentVersionState.APPROVED)).toBe(false);
+    expect(isDocumentVersionTransitionAllowed(DocumentVersionState.DRAFT, DocumentVersionState.APPROVED)).toBe(false);
+  });
 });

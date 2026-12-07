@@ -7,6 +7,7 @@ import {
   DocumentVersionState,
   SignatureMeaning,
   WorkflowAction,
+  zonedWallTimeToUtcIso,
 } from '@pharmaqms/shared';
 import bcrypt from 'bcryptjs';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -26,6 +27,8 @@ import { WorkflowService } from '../../../platform/workflow/workflow.service';
 import { hashEntitySnapshot } from '../../../platform/esign/snapshot-hash.util';
 import { DocumentsService } from '../documents.service';
 import { DocumentVersion, DocumentVersionDocument } from '../schemas/document-version.schema';
+import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
+import { formatDateInTimezone } from '../../../platform/notifications/due-date/due-date-scan.service';
 import { createHash } from 'node:crypto';
 
 describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
@@ -288,6 +291,54 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
       .set('Authorization', `Bearer ${authorToken}`);
     const version = (versions.body.data as Array<{ id: string; state: string }>).find((v) => v.id === versionId);
     expect(version!.state).toBe(DocumentVersionState.DRAFT);
+  });
+
+  it('DOC-2 / DOC-3: the final approver can set a future effective date — the version is Approved, then Effective on that date; a past date, or a date on an earlier step, is refused before anything is signed', async () => {
+    const { documentId, versionId } = await createDocument('Environmental monitoring of grade C areas');
+    const instanceId = await submit(documentId, versionId);
+    const signatureCount = async () =>
+      ((await request(server()).get(`/api/v1/esign/DocumentVersion/${versionId}/signatures`).set('Authorization', `Bearer ${authorToken}`)).body.data as unknown[]).length;
+    const plantDay = (daysFromNow: number) => formatDateInTimezone(new Date(Date.now() + daysFromNow * 24 * 60 * 60 * 1000), 'Asia/Kolkata');
+
+    const onReview = await act(deptHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(deptHeadToken), entitySnapshot: {}, effectiveDate: plantDay(10) });
+    expect(onReview.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(onReview.body.error.message).toBe('Only the final approval sets an effective date.');
+    expect(await signatureCount()).toBe(0);
+    await act(deptHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(deptHeadToken), entitySnapshot: {} });
+
+    const inThePast = await act(qaHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(qaHeadToken), entitySnapshot: {}, effectiveDate: '2020-01-01' });
+    expect(inThePast.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(inThePast.body.error.message).toContain('The effective date cannot be in the past');
+    expect(await signatureCount()).toBe(1);
+
+    const effectiveOn = plantDay(10);
+    const approved = await act(qaHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(qaHeadToken), entitySnapshot: {}, effectiveDate: effectiveOn });
+    expect(approved.status).toBe(HttpStatus.CREATED);
+    expect(await signatureCount()).toBe(2);
+    const planned = zonedWallTimeToUtcIso(`${effectiveOn}T00:00`, 'Asia/Kolkata');
+    const pending = (await request(server()).get(`/api/v1/documents/${documentId}`).set('Authorization', `Bearer ${authorToken}`)).body.data;
+    expect(pending.status).toBe(DocumentStatus.APPROVED);
+    expect(pending.latestVersion).toMatchObject({ state: DocumentVersionState.APPROVED, plannedEffectiveDate: planned, effectiveDate: null });
+
+    // The scheduled release (every few minutes in production) makes it Effective once the day arrives.
+    const tenantModel = app.get<Model<TenantDocument>>(getModelToken(Tenant.name));
+    if (!(await tenantModel.exists({ _id: tenantId }))) await tenantModel.create({ _id: tenantId, name: 'Lifecycle Pharma', slug: 'lifecycle-pharma' });
+    const documents = app.get(DocumentsService);
+    expect(await documents.releaseDueVersions(new Date(Date.parse(planned) - 60_000))).toBe(0);
+    expect(await documents.releaseDueVersions(new Date(Date.parse(planned) + 60_000))).toBe(1);
+    const released = (await request(server()).get(`/api/v1/documents/${documentId}`).set('Authorization', `Bearer ${authorToken}`)).body.data;
+    expect(released.status).toBe(DocumentStatus.EFFECTIVE);
+    expect(released.effectiveVersion).toMatchObject({ id: versionId, effectiveDate: planned });
+  });
+
+  it('DOC-2: a final approval dated today (or undated) makes the version Effective at once', async () => {
+    const { documentId, versionId } = await createDocument('Pest control');
+    const instanceId = await submit(documentId, versionId);
+    await act(deptHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(deptHeadToken), entitySnapshot: {} });
+    const today = formatDateInTimezone(new Date(), 'Asia/Kolkata');
+    const approved = await act(qaHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(qaHeadToken), entitySnapshot: {}, effectiveDate: today });
+    expect(approved.status).toBe(HttpStatus.CREATED);
+    expect(await versionState(documentId, versionId)).toBe(DocumentVersionState.EFFECTIVE);
   });
 
   it('PLT-4 / DOC-3 segregation of duties: a review step cannot be reassigned to the version author (who also submitted it)', async () => {

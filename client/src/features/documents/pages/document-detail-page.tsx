@@ -61,7 +61,8 @@ export function DocumentDetailPage() {
     latest &&
     [DocumentVersionState.UNDER_REVIEW, DocumentVersionState.UNDER_APPROVAL].includes(latest.state);
   // DOC-2: while a version is a draft or on its way to Effective, no other version may be drafted.
-  const latestOpen = latestInFlight || latest?.state === DocumentVersionState.DRAFT;
+  const latestOpen =
+    latestInFlight || latest?.state === DocumentVersionState.DRAFT || latest?.state === DocumentVersionState.APPROVED;
 
   // DOC-3: also loaded for drafts — a draft whose workflow is back at 'draft' was rejected.
   const { data: workflow } = useQuery({
@@ -152,7 +153,7 @@ export function DocumentDetailPage() {
     latest &&
     document.effectiveVersion &&
     latest.id !== document.effectiveVersion.id &&
-    [DocumentVersionState.DRAFT, DocumentVersionState.UNDER_REVIEW, DocumentVersionState.UNDER_APPROVAL].includes(latest.state)
+    [DocumentVersionState.DRAFT, DocumentVersionState.UNDER_REVIEW, DocumentVersionState.UNDER_APPROVAL, DocumentVersionState.APPROVED].includes(latest.state)
       ? latest
       : null;
 
@@ -195,6 +196,16 @@ export function DocumentDetailPage() {
       />
 
       {error && <p className="text-sm text-danger-600">{error}</p>}
+
+      {latest?.state === DocumentVersionState.APPROVED && (
+        <Card>
+          <CardHeader title={`Version ${latest.versionLabel} is approved — Effective from ${formatDate(latest.plannedEffectiveDate)}`} />
+          <p className="mt-1 text-sm text-neutral-600">
+            It becomes Effective automatically on that date{document.effectiveVersion ? `, replacing version ${document.effectiveVersion.versionLabel}` : ''}.
+            Until then it cannot be printed as a controlled copy.
+          </p>
+        </Card>
+      )}
 
       {latest?.state === DocumentVersionState.DRAFT && workflow?.status === 'draft' && !showCancelForm && (
         <Card>
@@ -274,7 +285,13 @@ export function DocumentDetailPage() {
                       </Link>
                     )}
                   </Td>
-                  <Td>{version.effectiveDate ? formatDate(version.effectiveDate) : '—'}</Td>
+                  <Td>
+                    {version.effectiveDate
+                      ? formatDate(version.effectiveDate)
+                      : version.state === DocumentVersionState.APPROVED
+                        ? `from ${formatDate(version.plannedEffectiveDate)} (scheduled)`
+                        : '—'}
+                  </Td>
                   <Td>
                     <button type="button" onClick={() => void downloadVersionFile(document.id, version)} className="text-neutral-600 underline">
                       {version.fileName}
@@ -305,7 +322,12 @@ export function DocumentDetailPage() {
             This cannot be undone — an obsoleted document cannot be reactivated; a superseding version is a new record.
             Requires QA disposition e-signature. The document leaves user-facing search but is retained and auditable.
           </p>
-          {revisionInProgress ? (
+          {revisionInProgress?.state === DocumentVersionState.APPROVED ? (
+            <p className="mt-2 text-sm text-neutral-700">
+              Version {revisionInProgress.versionLabel} is approved and becomes Effective on {formatDate(revisionInProgress.plannedEffectiveDate)} —
+              wait until then before obsoleting this document.
+            </p>
+          ) : revisionInProgress ? (
             <p className="mt-2 text-sm text-neutral-700">
               Version {revisionInProgress.versionLabel} is {revisionInProgress.state.replace('_', ' ')} — finish or cancel it before
               obsoleting this document.

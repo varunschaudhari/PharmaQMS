@@ -20,4 +20,6 @@ export const WHATSAPP_QUEUE = 'plt6-whatsapp';
 export const EMAIL_JOB_SEND = 'send';
 export const DAILY_JOB_DUE_DATE_SCAN = 'due-date-scan';
 export const DAILY_JOB_DIGEST = 'daily-digest';
+// PLT-6: every few minutes, not daily — shares the (low-volume) daily queue and its worker.
+export const DAILY_JOB_SCHEDULED_TASKS = 'scheduled-tasks';
 export const WHATSAPP_JOB_SEND = 'send';

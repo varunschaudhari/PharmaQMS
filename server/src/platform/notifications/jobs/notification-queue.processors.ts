@@ -2,11 +2,13 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { DueDateScanService } from '../due-date/due-date-scan.service';
+import { ScheduledTaskRegistry } from '../scheduled/scheduled-task.registry';
 import { EmailDeliveryService } from '../email-delivery.service';
 import { WhatsAppDeliveryService } from '../whatsapp-delivery.service';
 import {
   DAILY_JOB_DIGEST,
   DAILY_JOB_DUE_DATE_SCAN,
+  DAILY_JOB_SCHEDULED_TASKS,
   DAILY_QUEUE,
   EMAIL_JOB_SEND,
   EMAIL_QUEUE,
@@ -37,6 +39,7 @@ export class DailyQueueProcessor extends WorkerHost {
   constructor(
     private readonly dueDateScanService: DueDateScanService,
     private readonly emailDelivery: EmailDeliveryService,
+    private readonly scheduledTasks: ScheduledTaskRegistry,
   ) {
     super();
   }
@@ -47,6 +50,8 @@ export class DailyQueueProcessor extends WorkerHost {
     } else if (job.name === DAILY_JOB_DIGEST) {
       const sent = await this.emailDelivery.sendDailyDigests();
       this.logger.log(`Daily digest job: ${sent} digest email(s) sent.`);
+    } else if (job.name === DAILY_JOB_SCHEDULED_TASKS) {
+      await this.scheduledTasks.runAll();
     }
   }
 }

@@ -15,6 +15,9 @@ export interface WorkflowRecordChange {
   stepCount: number;
   actor: { userId: string; fullName: string };
   comment: string | null;
+  // DOC-2/DOC-3: the plant-local day (YYYY-MM-DD) the approver chose for the record to become
+  // effective; only sent on a final approval, and only for record types whose binding takes one.
+  effectiveDate: string | null;
 }
 
 // PLT-4: how a business module keeps a record's own lifecycle in step with its approval workflow.

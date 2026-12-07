@@ -47,6 +47,7 @@ export const DOCUMENT_STATUS_TONE: Record<DocumentStatus, ToneEntry> = {
   [DocumentStatus.DRAFT]: { tone: 'neutral', label: 'Draft' },
   [DocumentStatus.UNDER_REVIEW]: { tone: 'info', label: 'Under review' },
   [DocumentStatus.UNDER_APPROVAL]: { tone: 'info', label: 'Under approval' },
+  [DocumentStatus.APPROVED]: { tone: 'info', label: 'Approved' },
   [DocumentStatus.EFFECTIVE]: { tone: 'success', label: 'Effective' },
   [DocumentStatus.UNDER_REVISION]: { tone: 'warning', label: 'Under revision' },
   [DocumentStatus.OBSOLETE]: { tone: 'danger', label: 'Obsolete' },

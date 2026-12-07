@@ -51,6 +51,11 @@ export class DocumentVersion {
   @Prop({ type: Date, default: null })
   effectiveDate!: Date | null;
 
+  // DOC-2: the instant an Approved version becomes Effective (plant-local midnight of the day the
+  // final approver chose). Set only by DocumentsService.transitionVersion() on approval.
+  @Prop({ type: Date, default: null })
+  plannedEffectiveDate!: Date | null;
+
   @Prop({ type: String, required: true })
   createdByUserId!: string;
 

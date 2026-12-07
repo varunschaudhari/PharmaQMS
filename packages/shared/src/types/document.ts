@@ -16,6 +16,9 @@ export interface DocumentVersionData {
   fileContentType: string;
   fileSize: number;
   effectiveDate: string | null;
+  // DOC-2: set while Approved — the instant (plant-local midnight of the chosen day) it becomes
+  // Effective. Kept afterwards: it is then also its effectiveDate.
+  plannedEffectiveDate: string | null;
   createdByUserId: string;
   createdAt: string;
   // CHG-6: the change request this revision implements.

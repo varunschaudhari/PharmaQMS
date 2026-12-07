@@ -252,4 +252,17 @@ describe('DOC-3 DocumentDetailPage', () => {
     expect(link).toHaveAttribute('href', '/documents/doc-1/new-version');
     expect(screen.queryByRole('button', { name: /submit for review/i })).not.toBeInTheDocument();
   });
+  it('DOC-2: an approved version shows the day it becomes Effective, and the document offers no new version or obsolete action meanwhile', async () => {
+    const effectiveVersion = { ...draftVersion, id: 'ver-1', state: 'effective', effectiveDate: '2026-07-12T00:00:00.000Z' };
+    const approved = { ...draftVersion, id: 'ver-2', majorVersion: 2, versionLabel: '2.0', state: 'approved', changeSummary: 'New method.', plannedEffectiveDate: '2026-12-19T18:30:00.000Z' };
+    mockPageData(draftDocument({ status: 'under_revision', effectiveVersion, latestVersion: approved }), [approved, effectiveVersion]);
+    renderPage();
+
+    // 19 Dec 18:30 UTC is 20 Dec 00:00 at the plant (IST).
+    expect(await screen.findByText('Version 2.0 is approved — Effective from 2026-12-20')).toBeInTheDocument();
+    expect(screen.getByText('from 2026-12-20 (scheduled)')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /new version/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Version 2\.0 is approved and becomes Effective on 2026-12-20/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /obsolete with e-signature/i })).not.toBeInTheDocument();
+  });
 });
