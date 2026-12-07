@@ -163,3 +163,29 @@ as recommended follow-ups for a future session, prioritized roughly:
 2. Equipment scanners' unit tests should assert the actual Mongo query filter (not fully mock it away).
 3. Cross-tenant **write** attempts on equipment sub-concerns beyond the one existing example (`maintenance.close()`).
 4. Extend `applyAppendOnly()` (or an equivalent schema-level guard) to more regulated entities, with an explicit escape hatch for the never-submitted-draft exception, if post-v1 hardening budget allows.
+
+## Addendum 2026-12-07: document workflow review
+
+A later review of the document workflow (DOC-2, DOC-3, DOC-7) found gaps that this record did not
+cover. All are fixed and tested, each in a row of `CHANGELOG.md` dated 2026-12-06 or 2026-12-07.
+
+- **Generic submit endpoint.** The permission check described in §4 (guard-bypass audit) was not
+  enough: a user who did hold `documents:edit` could still submit a version through the generic
+  endpoint. That skipped the Draft check and the CHG-6 gate, and left the version unable to become
+  Effective. The generic endpoint now refuses document versions entirely.
+- **Version state.** A version's state followed its workflow through an event that was not awaited
+  and only logged failures. It now changes inside the approval request.
+- **Signed content.** Approval signatures hashed a browser-sent snapshot. They now hash a server-built
+  snapshot that includes the file's SHA-256.
+- **Obsolete documents.** An obsolete document could be brought back into use by a revision already
+  in progress. That is now refused.
+
+Decisions taken with the developer in the same review are also implemented:
+- rejected drafts are cancelled and replaced by a new version;
+- the final approver may set a future effective date;
+- a version's author and submitter cannot approve it;
+- authors can withdraw a version from approval;
+- titles change only through a new version;
+- the version is Under Approval only at the workflow's final step.
+
+The current design is described in *audit-trail-and-esignature-design.md* §2–3.

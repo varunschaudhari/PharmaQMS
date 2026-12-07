@@ -163,9 +163,9 @@ Not release blockers for an internal build, but they should be closed or accepte
    2026-12-06:** a test records pass and fail qualifications through the Equipment API and checks
    what the Quality requalification check sees (§7). The CHG-8 closure test still applies the event
    to the mirror directly; the two tests together cover the chain.
-7. **Training assignments created before this release are not mirrored**, so CHG-7 counts only
-   assignments made after deployment. Revisions linked to a change request are new versions, so in
-   practice their assignments are always counted.
+7. ~~**Training assignments created before this release are not mirrored**, so CHG-7 counts only
+   assignments made after deployment.~~ **Resolved 2026-12-07:** Training re-sends every assignment
+   once a day, so Quality's copy also holds assignments created before this release (see §10).
 8. **Operator steps per environment**: run `migrate:phase2`; create the `ChangeRequest:minor` and
    `ChangeRequest:major` workflow templates and a `CHANGE_REQUEST` numbering scheme (the demo seed
    creates them); grant Deviations, CAPA and Change Control to the right roles; choose the
@@ -177,3 +177,29 @@ Phase 2 is functionally complete against SPEC.md §7.5–7.7 with full requireme
 Iron Rules hold in the reviewed code and tests. Before go-live: confirm the provisional requirements
 with the design partner (§8.1), obtain CI evidence (§8.3) and complete the operator steps (§8.8).
 The per-record PDF gap (§8.2) and the test gaps (§8.4–8.6) are resolved.
+
+## 10. Addendum 2026-12-07: approval workflow integrity
+
+A review of how the three modules use the PLT-4 workflow engine found three flaws, all now fixed and
+tested. Each is a row in `CHANGELOG.md` dated 2026-12-07.
+
+1. **The generic submit endpoint could bypass the module's checks.** A user with edit permission
+   could submit a deviation or CAPA through the generic workflow endpoint, skipping:
+   - for a deviation: a complete investigation, and required CAPAs closed;
+   - for a CAPA: a complete plan.
+
+   QA's approval was then signed, but the record stayed open and could never be submitted again.
+   The generic endpoint now refuses deviations, CAPAs and change requests.
+2. **Outcomes could be lost.** They were applied after the approval returned, by an event listener
+   that only logged failures. They are now applied inside the approve or reject request. A step the
+   record cannot follow is refused before anything is signed.
+3. **Approval signatures were not tied to the record's content.** They hashed the record type and
+   id sent by the browser. They now hash a snapshot of the record built on the server.
+
+Two further changes in the same review:
+- **Originators cannot approve their own records:** a deviation's investigator its closure, a CAPA's
+  owner its plan, a change request's initiator the change.
+- **Copies kept by other modules are repaired daily:** document versions, training assignments,
+  qualification records, change requests and CAPA retraining requests are re-sent once a day.
+
+Test status after these changes: *test-evidence.md* §4.

@@ -36,7 +36,7 @@ design partner confirms them against their SOPs; see *phase2-readiness.md*.
         │            │                 │
         ▼            ▼                 ▼
    MongoDB 7     Redis 7 (BullMQ)   File storage (documents, certificates, photos)
-   (all data)    (scheduled jobs)   + Puppeteer/Chromium for server-side PDFs
+   (all data)    (background jobs)  + Puppeteer/Chromium for server-side PDFs
         │
         ▼
  backup  — nightly mongodump + checksums + restore verification (see backup doc)
@@ -46,7 +46,7 @@ design partner confirms them against their SOPs; see *phase2-readiness.md*.
 |---|---|
 | Client | React 18, Vite, Tailwind, TanStack Query, React Router |
 | Server | Node.js 20 or later, NestJS 10, Mongoose, zod validation, Puppeteer (PDF), `qrcode` |
-| Data | MongoDB 7; Redis 7 for BullMQ job queues (due-date scans, notification delivery) |
+| Data | MongoDB 7; Redis 7 for BullMQ job queues: notification delivery, the daily due-date scans, and scheduled tasks every 5 minutes (document effective-date release; daily re-send of the data other modules copy) |
 | Shared | `packages/shared` — types, enums, zod schemas and state-transition maps used by both client and server |
 | Deployment | Docker Compose (`mongo`, `redis`, `server`, `client`, `backup`, and the opt-in `backup-offsite`); optional Cloudflare tunnel overlay. Host ports bind to 127.0.0.1 only. |
 
@@ -58,7 +58,8 @@ design partner confirms them against their SOPs; see *phase2-readiness.md*.
 | Input validation | Every request body and query is validated by a zod schema from `packages/shared` at the controller edge. |
 | Authorization | Global guards (JWT → server session → tenant → permission). Role permissions form a per-module matrix (view / create / edit / review / approve / admin), editable by tenant administrators. Only four endpoints are public: health, login, refresh and the DOC-5 version check. |
 | State machines | Lifecycle transitions (documents, equipment, rooms, lots, workflows, agencies, spare parts, deviations, CAPAs, change requests) are explicit transition maps in `packages/shared`; an invalid transition is rejected. |
-| Module independence | Business modules never read each other's data. A module publishes facts as events (document versions, training assignments, qualification records, change-request status, retraining requests) and the receiving module keeps a local read-only copy, indexed by tenant. The owning module remains the system of record and keeps the audit trail. |
+| Module independence | Business modules never read each other's data. A module publishes facts as events (document versions, training assignments, qualification records, change-request status, retraining requests) and the receiving module keeps a local read-only copy, indexed by tenant. The owning module remains the system of record and keeps the audit trail. Each owning module re-sends its current data once a day (and after a restart), so a lost update is restored; receivers only update their copy. |
+| Approval workflows | The PLT-4 engine is the approval authority. For document versions, deviations, CAPAs and change requests, the record's module binds it to the engine: each approve or reject step moves the record inside the same request; a step the record cannot follow is refused before anything is signed; approvers sign a snapshot built on the server; these records are submitted only through their own module; and a record's originator may not approve it. See *audit-trail-and-esignature-design.md* §2–3. |
 | No hard deletes | Regulated records are never deleted; they move to Obsolete, Retired or Cancelled. Closed deviations are read-only; corrections are appended as addenda. |
 | Site settings | Tenant administrators change only a defined set of settings (admin:edit, mandatory reason, audited field by field). Token lifetimes and notification-provider configuration are changed by platform support only. |
 | Audit trail, e-signatures, session controls | See *audit-trail-and-esignature-design.md*. |
