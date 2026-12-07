@@ -56,6 +56,13 @@ export function EmployeeRecordPage() {
                   <Td>{assignment.versionLabel}</Td>
                   <Td>
                     <StatusBadge {...toneFor(TRAINING_ASSIGNMENT_STATUS_TONE, assignment.status)} />
+                    {/* TRN-1/TRN-3/TRN-5: why the system closed it, and when. */}
+                    {assignment.closedReason && (
+                      <p className="mt-1 text-xs text-neutral-500">
+                        {assignment.closedReason}
+                        {assignment.closedAt && ` (${formatDate(assignment.closedAt)})`}
+                      </p>
+                    )}
                     {/* TRN-6: every assessment attempt failed — QA or the department head can reopen it. */}
                     {hasUsedEveryAttempt(assignment) && (
                       <div className="mt-1 space-y-1">

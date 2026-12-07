@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { TrainingAssignmentStatus } from '@pharmaqms/shared';
+import { TrainingAssignmentSource, TrainingAssignmentStatus } from '@pharmaqms/shared';
 import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
 export type TrainingAssignmentDocument = HydratedDocument<TrainingAssignment>;
@@ -51,6 +51,17 @@ export class TrainingAssignment {
 
   @Prop({ type: String, default: null })
   openedVersionId!: string | null;
+
+  // TRN-1 / CAPA-6: why this assignment exists (null on assignments created before it was recorded).
+  @Prop({ type: String, enum: [...Object.values(TrainingAssignmentSource), null], default: null })
+  source!: TrainingAssignmentSource | null;
+
+  // TRN-1/TRN-3/TRN-5: when and why the system closed it as not required.
+  @Prop({ type: Date, default: null })
+  closedAt!: Date | null;
+
+  @Prop({ type: String, default: null })
+  closedReason!: string | null;
 
   // TRN-6: when QA or the department head last allowed a fresh set of assessment attempts —
   // attempts before this no longer count towards the limit.

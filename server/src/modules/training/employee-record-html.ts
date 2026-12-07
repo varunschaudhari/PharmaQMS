@@ -47,12 +47,15 @@ export function employeeRecordHtml(
       const statusLabel =
         a.status === 'completed'
           ? 'Completed'
-          : a.assessment && a.assessment.attemptCount > 0 && !a.assessment.passed
+          : a.status === 'not_required'
+            ? // TRN-1/TRN-3/TRN-5: closed by the system, with the reason on the record.
+              `No longer required${a.closedReason ? ` — ${escapeHtml(a.closedReason)}` : ''}`
+            : a.assessment && a.assessment.attemptCount > 0 && !a.assessment.passed
             ? 'Retraining required'
             : a.isOverdue
               ? 'Overdue'
               : 'Pending';
-      const statusColor = a.status === 'completed' ? '#059669' : a.isOverdue ? '#dc2626' : '#64748b';
+      const statusColor = a.status === 'completed' ? '#059669' : a.status === 'pending' && a.isOverdue ? '#dc2626' : '#64748b';
       const assessmentCell = a.assessment
         ? `${a.assessment.attemptCount} attempt(s)${a.assessment.bestScorePercentage !== null ? `, best ${a.assessment.bestScorePercentage}%` : ''}`
         : '—';

@@ -33,6 +33,9 @@ export enum AuditAction {
   // TRN-2: the trainee opened the assigned document version (first time per version) — signing
   // read-and-understood requires it.
   TRAINING_DOCUMENT_OPENED = 'training_document_opened',
+  // TRN-1/TRN-3/TRN-5: the system closed a pending training assignment as no longer required
+  // (reason recorded: deactivated, left the distribution list, or document obsolete).
+  TRAINING_NOT_REQUIRED = 'training_not_required',
   // EQP-4: recorded against the Equipment when a calibration schedule is created/updated, or a
   // result is recorded.
   CALIBRATION_SCHEDULED = 'calibration_scheduled',

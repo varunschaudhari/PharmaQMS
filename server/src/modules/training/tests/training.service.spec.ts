@@ -409,6 +409,146 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
     await expect(trainingService.listForUser(tenantB, user._id.toString())).rejects.toThrow('Employee not found.');
     expect(await trainingService.getMatrix(tenantB)).toHaveLength(0);
   });
+  describe('TRN-1 / TRN-3 / TRN-5: training nobody needs any more closes as "No longer required"', () => {
+    async function notRequiredEvents(tenantId: string, assignmentId: string) {
+      return auditEventModel.find({ tenantId, entityId: assignmentId, action: 'training_not_required' });
+    }
+
+    it('TRN-3: making the document obsolete closes its pending training (audited with the reason) and keeps completed training', async () => {
+      const tenantId = id();
+      const roleId = id();
+      const documentId = id();
+      const done = await seedUser(tenantId, roleId, null, 'Done Already');
+      const waiting = await seedUser(tenantId, roleId, null, 'Still Waiting');
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId] }));
+      const [doneAssignment] = await trainingService.listForUser(tenantId, done._id.toString());
+      await trainingService.recordDocumentOpened(tenantId, { userId: done._id.toString(), fullName: done.fullName }, doneAssignment.id);
+      await trainingService.completeAssignment(tenantId, { userId: done._id.toString(), tenantId, fullName: done.fullName }, doneAssignment.id);
+
+      // DOC-7: obsolete — nothing Effective any more.
+      await trainingService.upsertTrainingTarget(
+        trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId], effectiveVersionId: null, effectiveVersionLabel: null }),
+      );
+
+      const [closed] = await trainingService.listForUser(tenantId, waiting._id.toString());
+      expect(closed.status).toBe(TrainingAssignmentStatus.NOT_REQUIRED);
+      expect(closed.closedReason).toBe('The document is no longer Effective (made obsolete).');
+      expect(closed.closedAt).not.toBeNull();
+      expect(closed.isOverdue).toBe(false);
+      const events = await notRequiredEvents(tenantId, closed.id);
+      expect(events).toHaveLength(1);
+      expect(events[0].actorId).toBeNull();
+      expect(events[0].reason).toBe('The document is no longer Effective (made obsolete).');
+      const [stillCompleted] = await trainingService.listForUser(tenantId, done._id.toString());
+      expect(stillCompleted.status).toBe(TrainingAssignmentStatus.COMPLETED);
+
+      // Not overdue, not counted in the matrix, and cannot be signed any more.
+      const farFuture = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+      expect((await trainingService.listOverdue(tenantId, farFuture)).map((a) => a.id)).not.toContain(closed.id);
+      const entry = (await trainingService.getMatrix(tenantId)).find((m) => m.documentId === documentId)!;
+      expect(entry).toMatchObject({ totalAssigned: 1, totalCompleted: 1 });
+      await expect(
+        trainingService.completeAssignment(tenantId, { userId: waiting._id.toString(), tenantId, fullName: waiting.fullName }, closed.id),
+      ).rejects.toThrow('This training is no longer required.');
+    });
+
+    it("TRN-1: a role taken off the distribution list closes that role's distribution training, but not CAPA retraining", async () => {
+      const tenantId = id();
+      const roleId = id();
+      const documentId = id();
+      const versionId = id();
+      const listed = await seedUser(tenantId, roleId, null, 'Listed Only');
+      const named = await seedUser(tenantId, id(), null, 'Named By Capa');
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId], effectiveVersionId: versionId }));
+      await trainingService.handleRetrainingRequested({
+        tenantId, documentId, docNumber: 'SOP-QA-001', title: 'Cleaning of pH meters', versionId, versionLabel: '1.0',
+        userIds: [named._id.toString()], reason: 'Retraining required by CAPA-2026-0001', requestedAt: new Date().toISOString(),
+      });
+
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [], effectiveVersionId: versionId }));
+
+      const [listedRow] = await trainingService.listForUser(tenantId, listed._id.toString());
+      expect(listedRow.status).toBe(TrainingAssignmentStatus.NOT_REQUIRED);
+      expect(listedRow.closedReason).toBe("The employee's role and department are no longer on the document's distribution list.");
+      const [namedRow] = await trainingService.listForUser(tenantId, named._id.toString());
+      expect(namedRow.status).toBe(TrainingAssignmentStatus.PENDING);
+    });
+
+    it('TRN-1: an employee moved to a role off the list has that training closed and gets the new role\'s training', async () => {
+      const tenantId = id();
+      const oldRoleId = id();
+      const newRoleId = id();
+      const oldDoc = id();
+      const newDoc = id();
+      const user = await seedUser(tenantId, oldRoleId, null, 'Role Mover');
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, oldDoc, { docNumber: 'SOP-OLD-001', distributionRoleIds: [oldRoleId] }));
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, newDoc, { docNumber: 'SOP-NEW-001', distributionRoleIds: [newRoleId] }));
+
+      await userModel.updateOne({ _id: user._id }, { $set: { roleId: newRoleId } });
+      await trainingService.syncAssignmentsForUser({ tenantId, userId: user._id.toString(), roleId: newRoleId, departmentId: null });
+
+      const rows = await trainingService.listForUser(tenantId, user._id.toString());
+      expect(rows.find((r) => r.docNumber === 'SOP-OLD-001')!.status).toBe(TrainingAssignmentStatus.NOT_REQUIRED);
+      expect(rows.find((r) => r.docNumber === 'SOP-NEW-001')!.status).toBe(TrainingAssignmentStatus.PENDING);
+    });
+
+    it('TRN-5: the daily check closes a deactivated employee\'s pending training (any source); reactivated, the next re-send assigns it again', async () => {
+      const tenantId = id();
+      const roleId = id();
+      const documentId = id();
+      const versionId = id();
+      const user = await seedUser(tenantId, roleId, null, 'Leaver');
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId], effectiveVersionId: versionId }));
+      // An assignment from before the source was recorded (legacy): only deactivation or obsolescence closes it.
+      const legacy = await assignmentModel.create({
+        tenantId, userId: user._id.toString(), documentId: id(), docNumber: 'SOP-LEG-001', documentTitle: 'Legacy',
+        versionId: id(), versionLabel: '1.0', status: TrainingAssignmentStatus.PENDING, assignedAt: new Date(),
+      });
+      expect(await trainingService.closeNoLongerRequired(tenantId)).toBe(0);
+
+      await userModel.updateOne({ _id: user._id }, { $set: { isActive: false } });
+      expect(await trainingService.closeNoLongerRequired(tenantId)).toBe(2);
+      const rows = await trainingService.listForUser(tenantId, user._id.toString());
+      expect(rows.map((r) => [r.status, r.closedReason])).toEqual([
+        [TrainingAssignmentStatus.NOT_REQUIRED, 'The employee was deactivated.'],
+        [TrainingAssignmentStatus.NOT_REQUIRED, 'The employee was deactivated.'],
+      ]);
+      expect(await notRequiredEvents(tenantId, legacy._id.toString())).toHaveLength(1);
+      expect(await trainingService.closeNoLongerRequired(tenantId)).toBe(0); // nothing left to close
+
+      await userModel.updateOne({ _id: user._id }, { $set: { isActive: true } });
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId], effectiveVersionId: versionId }));
+      const after = await trainingService.listForUser(tenantId, user._id.toString());
+      expect(after.filter((r) => r.status === TrainingAssignmentStatus.PENDING && r.documentId === documentId)).toHaveLength(1);
+    });
+
+    it('TRN-1: a legacy assignment (no recorded source) is not closed when the employee leaves the list', async () => {
+      const tenantId = id();
+      const roleId = id();
+      const documentId = id();
+      const versionId = id();
+      const user = await seedUser(tenantId, roleId, null, 'Legacy Holder');
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId], effectiveVersionId: versionId }));
+      await assignmentModel.updateMany({ tenantId }, { $set: { source: null } });
+
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [], effectiveVersionId: versionId }));
+      const [row] = await trainingService.listForUser(tenantId, user._id.toString());
+      expect(row.status).toBe(TrainingAssignmentStatus.PENDING);
+    });
+
+    it('Iron Rule 5: the check for one tenant never closes another tenant\'s training', async () => {
+      const tenantId = id();
+      const roleId = id();
+      const user = await seedUser(tenantId, roleId, null, 'Other Tenant Leaver');
+      await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, id(), { distributionRoleIds: [roleId] }));
+      await userModel.updateOne({ _id: user._id }, { $set: { isActive: false } });
+
+      expect(await trainingService.closeNoLongerRequired(id())).toBe(0);
+      const [row] = await trainingService.listForUser(tenantId, user._id.toString());
+      expect(row.status).toBe(TrainingAssignmentStatus.PENDING);
+    });
+  });
+
   describe('PLT-6 repair: training events are safe to deliver again', () => {
     async function seedAssignment(tenantId: string, userId: string, documentId: string, versionId: string, status: TrainingAssignmentStatus, at: Date) {
       return assignmentModel.create({

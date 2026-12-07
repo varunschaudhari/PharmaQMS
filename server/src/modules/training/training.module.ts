@@ -98,5 +98,14 @@ export class TrainingModule implements OnModuleInit {
         await this.trainingService.republishAssignments(tenantId);
       },
     });
+    // TRN-1/TRN-5: close pending training nobody needs any more — this is how a deactivated
+    // employee's open training leaves the overdue list (the other causes are handled as they happen).
+    this.scheduledTasks.register({
+      key: 'training.close-not-required',
+      intervalMinutes: ONCE_A_DAY_MINUTES,
+      runForTenant: async (tenantId) => {
+        await this.trainingService.closeNoLongerRequired(tenantId);
+      },
+    });
   }
 }

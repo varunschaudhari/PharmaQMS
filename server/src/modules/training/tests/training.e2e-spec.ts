@@ -356,4 +356,37 @@ describe('TRN-1 TRN-2 TRN-3 TRN-4 TRN-5 Training HTTP surface', () => {
     expect(pending.status).toBe('pending');
     expect(pending.signature).toBeNull();
   });
+
+  // Runs last: obsoletes SOP-QA-001.
+  it('TRN-3 / DOC-7: obsoleting the document closes the pending training as "No longer required" (audited) and keeps the completed record', async () => {
+    const documents = await request(server()).get('/api/v1/documents').set('Authorization', `Bearer ${adminToken}`);
+    const document = (documents.body.data as Array<{ id: string; docNumber: string }>).find((d) => d.docNumber === 'SOP-QA-001')!;
+    const obsoleted = await request(server())
+      .post(`/api/v1/documents/${document.id}/obsolete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ signingToken: await challenge(adminToken), reason: 'Replaced by SOP-QA-014.' });
+    expect(obsoleted.status).toBe(HttpStatus.CREATED);
+
+    type Row = { id: string; versionLabel: string; status: string; closedReason: string | null };
+    let rows: Row[] = [];
+    const start = Date.now();
+    do {
+      rows = (await request(server()).get('/api/v1/training/my-assignments').set('Authorization', `Bearer ${operatorToken}`)).body.data as Row[];
+      if (rows.find((row) => row.versionLabel === '2.0')?.status === 'not_required') break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    } while (Date.now() - start < 5000);
+
+    const closed = rows.find((row) => row.versionLabel === '2.0')!;
+    expect(closed).toMatchObject({ status: 'not_required', closedReason: 'The document is no longer Effective (made obsolete).' });
+    expect(rows.find((row) => row.versionLabel === '1.0')!.status).toBe('completed');
+
+    const history = await request(server())
+      .get(`/api/v1/audit/TrainingAssignment/${closed.id}/history?limit=50`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    const event = (history.body.data as Array<{ action: string; reason: string | null }>).find((e) => e.action === 'training_not_required');
+    expect(event?.reason).toBe('The document is no longer Effective (made obsolete).');
+
+    const overdue = await request(server()).get('/api/v1/training/overdue').set('Authorization', `Bearer ${adminToken}`);
+    expect((overdue.body.data as Row[]).map((row) => row.id)).not.toContain(closed.id);
+  });
 });

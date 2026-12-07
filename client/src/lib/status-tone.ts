@@ -130,6 +130,8 @@ export const MATERIAL_LOT_STATUS_TONE: Record<MaterialLotStatus, ToneEntry> = {
 export const TRAINING_ASSIGNMENT_STATUS_TONE: Record<TrainingAssignmentStatus, ToneEntry> = {
   [TrainingAssignmentStatus.PENDING]: { tone: 'warning', label: 'Pending' },
   [TrainingAssignmentStatus.COMPLETED]: { tone: 'success', label: 'Completed' },
+  // TRN-1/TRN-3/TRN-5: closed by the system; the reason is shown beside it.
+  [TrainingAssignmentStatus.NOT_REQUIRED]: { tone: 'neutral', label: 'No longer required' },
 };
 
 // TRN-6: training-assessment-panel.tsx's question-bank status.

@@ -9,7 +9,9 @@ import {
   AuditAction,
   ErrorCode,
   SignatureMeaning,
+  TrainingAssignmentSource,
   TrainingAssignmentStatus,
+  assertTrainingAssignmentStatusTransition,
   type DocumentTrainingTargetChangedEvent,
   type EmployeeTrainingRecordEntry,
   type TrainingAssignmentData,
@@ -84,6 +86,8 @@ export class TrainingService {
           pending.versionId = event.versionId;
           pending.versionLabel = event.versionLabel;
           pending.assignedAt = new Date();
+          // CAPA-6 named this person: the assignment no longer closes if they leave the distribution list.
+          pending.source = TrainingAssignmentSource.RETRAINING;
           await pending.save();
           await this.auditService.record({
             tenantId: event.tenantId,
@@ -119,6 +123,7 @@ export class TrainingService {
           versionId: event.versionId,
           versionLabel: event.versionLabel,
           status: TrainingAssignmentStatus.PENDING,
+          source: TrainingAssignmentSource.RETRAINING,
           assignedAt: new Date(),
         });
       } catch (error) {
@@ -176,6 +181,10 @@ export class TrainingService {
       { upsert: true, new: true },
     );
 
+    // TRN-1/TRN-3: pending training on this document that nobody needs any more (made obsolete,
+    // or the employee is no longer on the changed distribution list) closes as not required.
+    await this.closeNoLongerRequired(event.tenantId, { documentId: event.documentId });
+
     if (!target.effectiveVersionId) {
       return; // Distribution configured, but nothing Effective yet — nothing to assign.
     }
@@ -223,6 +232,9 @@ export class TrainingService {
   // TRN-1: "adding a user to a role auto-generates their pending training items" — the reverse
   // direction, driven off the LOCAL mirror (never a live Documents query).
   async syncAssignmentsForUser(event: UserRoleAssignedEvent): Promise<void> {
+    // TRN-1: the employee moved role or department — distribution-list training they are no longer
+    // on closes as not required (training they still need is assigned below).
+    await this.closeNoLongerRequired(event.tenantId, { userId: event.userId });
     const conditions: Record<string, unknown>[] = [{ distributionRoleIds: event.roleId }];
     if (event.departmentId) {
       conditions.push({ distributionDepartmentIds: event.departmentId });
@@ -257,7 +269,9 @@ export class TrainingService {
     if (assignment.status !== TrainingAssignmentStatus.PENDING) {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,
-        'This training assignment has already been completed.',
+        assignment.status === TrainingAssignmentStatus.NOT_REQUIRED
+          ? 'This training is no longer required.'
+          : 'This training assignment has already been completed.',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -404,7 +418,12 @@ export class TrainingService {
 
     const results: TrainingMatrixEntryData[] = [];
     for (const target of targets) {
-      const assignments = await this.assignmentModel.find({ tenantId, documentId: target.documentId });
+      // TRN-1/TRN-5: training closed as not required is no longer anyone's obligation.
+      const assignments = await this.assignmentModel.find({
+        tenantId,
+        documentId: target.documentId,
+        status: { $ne: TrainingAssignmentStatus.NOT_REQUIRED },
+      });
       const totalCompleted = assignments.filter((a) => a.status === TrainingAssignmentStatus.COMPLETED).length;
       const totalOverdue = assignments.filter(
         (a) => a.status === TrainingAssignmentStatus.PENDING && this.isOverdue(a.assignedAt, gracePeriodDays, now),
@@ -551,6 +570,7 @@ export class TrainingService {
         versionId: target.effectiveVersionId,
         versionLabel: target.effectiveVersionLabel,
         status: TrainingAssignmentStatus.PENDING,
+        source: TrainingAssignmentSource.DISTRIBUTION,
         assignedAt: new Date(),
       });
     } catch (error) {
@@ -570,6 +590,45 @@ export class TrainingService {
       after: { userId, docNumber: target.docNumber, versionLabel: target.effectiveVersionLabel },
     });
     this.emitAssignmentChanged(created);
+  }
+
+  // TRN-1/TRN-3/TRN-5: closes pending training nobody needs any more — kept on the record with the
+  // reason (audited, system actor), never counted as overdue. Runs when a document's training
+  // target changes, when an employee moves role or department, and once a day for every pending
+  // assignment (which is how a deactivation is picked up). Returns how many it closed.
+  async closeNoLongerRequired(tenantId: string, scope: { documentId?: string; userId?: string } = {}): Promise<number> {
+    const pending = await this.assignmentModel.find({ tenantId, status: TrainingAssignmentStatus.PENDING, ...scope });
+    if (pending.length === 0) return 0;
+    const [targets, users] = await Promise.all([
+      this.targetModel.find({ tenantId, documentId: { $in: [...new Set(pending.map((a) => a.documentId))] } }),
+      this.userModel.find({ tenantId, _id: { $in: [...new Set(pending.map((a) => a.userId))] } }),
+    ]);
+    const targetByDocument = new Map(targets.map((t) => [t.documentId, t]));
+    const userById = new Map(users.map((u) => [u._id.toString(), u]));
+
+    let closed = 0;
+    for (const assignment of pending) {
+      const reason = noLongerRequiredReason(assignment, targetByDocument.get(assignment.documentId), userById.get(assignment.userId));
+      if (!reason) continue;
+      assertTrainingAssignmentStatusTransition(assignment.status, TrainingAssignmentStatus.NOT_REQUIRED);
+      assignment.status = TrainingAssignmentStatus.NOT_REQUIRED;
+      assignment.closedAt = new Date();
+      assignment.closedReason = reason;
+      await assignment.save();
+      await this.auditService.record({
+        tenantId,
+        actor: null, // system: follows from a change elsewhere, not a person's decision here
+        entityType: TRAINING_ASSIGNMENT_ENTITY_TYPE,
+        entityId: assignment._id.toString(),
+        action: AuditAction.TRAINING_NOT_REQUIRED,
+        before: { status: TrainingAssignmentStatus.PENDING },
+        after: { status: TrainingAssignmentStatus.NOT_REQUIRED, docNumber: assignment.docNumber, versionLabel: assignment.versionLabel },
+        reason,
+      });
+      this.emitAssignmentChanged(assignment);
+      closed += 1;
+    }
+    return closed;
   }
 
   private buildUserMatchQuery(
@@ -618,6 +677,8 @@ export class TrainingService {
       isOverdue: isPending && dueDate !== null && dueDate <= now,
       completedAt: doc.completedAt ? doc.completedAt.toISOString() : null,
       openedAt: doc.openedAt && doc.openedVersionId === doc.versionId ? doc.openedAt.toISOString() : null,
+      closedAt: doc.closedAt ? doc.closedAt.toISOString() : null,
+      closedReason: doc.closedReason ?? null,
       assessment: null,
     };
   }
@@ -634,6 +695,30 @@ export class TrainingService {
     );
     return base.map((a) => ({ ...a, assessment: summaries.get(a.id) ?? null }));
   }
+}
+
+// TRN-1/TRN-3/TRN-5: why a pending assignment is no longer required, or null if it still is.
+function noLongerRequiredReason(
+  assignment: TrainingAssignmentDocument,
+  target: DocumentTrainingTargetDocument | undefined,
+  user: UserDocument | undefined,
+): string | null {
+  if (!user || !user.isActive) {
+    return 'The employee was deactivated.';
+  }
+  if (target && !target.effectiveVersionId) {
+    return 'The document is no longer Effective (made obsolete).';
+  }
+  // Only distribution-list training follows the list; CAPA retraining names its people.
+  if (target && assignment.source === TrainingAssignmentSource.DISTRIBUTION) {
+    const onList =
+      target.distributionRoleIds.includes(user.roleId.toString()) ||
+      (user.departmentId !== null && user.departmentId !== undefined && target.distributionDepartmentIds.includes(user.departmentId.toString()));
+    if (!onList) {
+      return "The employee's role and department are no longer on the document's distribution list.";
+    }
+  }
+  return null;
 }
 
 function isDuplicateKeyError(error: unknown): boolean {

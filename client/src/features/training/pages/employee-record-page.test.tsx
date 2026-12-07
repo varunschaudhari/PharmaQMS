@@ -93,6 +93,22 @@ describe('TRN-4 EmployeeRecordPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('TRN-1 / TRN-5: training the system closed shows "No longer required" with the reason and date', async () => {
+    fetchEmployeeTrainingRecord.mockResolvedValue({
+      meta: { canAllowNewAssessmentAttempts: false },
+      data: [
+        row({
+          id: 'assign-4', status: 'not_required', completedAt: null,
+          closedAt: '2026-12-07T04:00:00.000Z', closedReason: 'The document is no longer Effective (made obsolete).',
+        }),
+      ],
+    });
+    renderPage();
+
+    expect(await screen.findByText('No longer required')).toBeInTheDocument();
+    expect(screen.getByText('The document is no longer Effective (made obsolete). (2026-12-07)')).toBeInTheDocument();
+  });
+
   it('TRN-6: other viewers see that every attempt failed, but no button', async () => {
     fetchEmployeeTrainingRecord.mockResolvedValue({ meta: { canAllowNewAssessmentAttempts: false }, data: [failedEveryAttempt] });
     renderPage();

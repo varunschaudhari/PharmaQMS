@@ -39,6 +39,9 @@ export interface TrainingAssignmentData {
   // TRN-2: when the trainee first opened THIS version's document; null until then (and again after
   // the assignment moves to a new version). Signing requires it.
   openedAt: string | null;
+  // TRN-1/TRN-3/TRN-5: set when the system closed it as not required, with the reason.
+  closedAt: string | null;
+  closedReason: string | null;
   // TRN-6: null when this version has no configured assessment.
   assessment: TrainingAssignmentAssessmentSummary | null;
 }

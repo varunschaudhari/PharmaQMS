@@ -80,6 +80,8 @@ export class RecordDirectoryService {
     if (versionIds.length === 0) return counts;
     const rows = await this.assignmentModel.find({ tenantId, versionId: { $in: versionIds } }, { versionId: 1, status: 1 });
     for (const row of rows) {
+      // TRN-1/TRN-5: training the system closed as not required is no longer anyone's obligation.
+      if (row.status === TrainingAssignmentStatus.NOT_REQUIRED) continue;
       const entry = counts.get(row.versionId) ?? { assigned: 0, completed: 0 };
       entry.assigned += 1;
       if (row.status === TrainingAssignmentStatus.COMPLETED) entry.completed += 1;
