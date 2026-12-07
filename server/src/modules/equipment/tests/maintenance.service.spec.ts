@@ -182,4 +182,17 @@ describe('EQP-7 MaintenanceService', () => {
     await maintenanceService.close(tenantId, direct.id, actor, 'Fixed on the spot.');
     expect(equipmentServiceMock.returnFromMaintenance).toHaveBeenCalledWith(tenantId, equipmentSnapshot.id, actor);
   });
+  it('EQP-7 segregation of duties: the engineer who completed a task cannot verify it; another user can', async () => {
+    const tenantId = id();
+    await tenantModel.create({ _id: tenantId, name: 'Acme', slug: `acme-${tenantId}`, settings: { requireMaintenanceVerification: true } });
+    const task = await maintenanceService.createTaskFromBreakdown(tenantId, equipmentSnapshot, id(), actor);
+    await maintenanceService.close(tenantId, task.id, actor, 'Replaced the seal.');
+
+    const own = maintenanceService.verify(tenantId, task.id, { userId: actor.userId, tenantId, fullName: actor.fullName }, 'Looks fine.');
+    await expect(own).rejects.toThrow('You completed this maintenance task, so another user must verify it.');
+    await expect(own).rejects.toMatchObject({ status: 403 });
+
+    const verified = await maintenanceService.verify(tenantId, task.id, { userId: id(), tenantId, fullName: 'Quinn QA' }, 'Confirmed.');
+    expect(verified.status).toBe('closed');
+  });
 });

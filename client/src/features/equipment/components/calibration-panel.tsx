@@ -277,7 +277,11 @@ export function CalibrationPanel({
                   — {formatEnumLabel(record.status)}
                 </p>
                 {record.impactAssessmentNote && <p className="text-xs text-neutral-600">Impact: {record.impactAssessmentNote}</p>}
-                {canApprove && record.result === 'pass' && record.status === 'pending_qa_verification' && (
+                {/* EQP-4/EQP-5: QA's sign-off is a second person's check — never by whoever recorded the result. */}
+                {canApprove && record.status === 'pending_qa_verification' && record.recordedByUserId === user?.userId && (
+                  <p className="mt-1 text-xs text-neutral-600">You recorded this calibration, so another user must verify or disposition it.</p>
+                )}
+                {canApprove && record.result === 'pass' && record.status === 'pending_qa_verification' && record.recordedByUserId !== user?.userId && (
                   <>
                     <Button type="button" variant="secondary" size="sm" className="mt-1" onClick={() => setSigningRecordId(record.id)}>
                       QA verify
@@ -292,7 +296,7 @@ export function CalibrationPanel({
                     )}
                   </>
                 )}
-                {canApprove && record.result === 'fail' && record.status === 'pending_qa_verification' && (
+                {canApprove && record.result === 'fail' && record.status === 'pending_qa_verification' && record.recordedByUserId !== user?.userId && (
                   <Button type="button" variant="secondary" size="sm" className="mt-1 border-danger-300 text-danger-700" onClick={() => setDispositionRecordId(record.id)}>
                     QA disposition
                   </Button>

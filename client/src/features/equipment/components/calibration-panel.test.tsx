@@ -168,4 +168,12 @@ describe('EQP-4 EQP-5 CalibrationPanel', () => {
       expect(await screen.findByText('The equipment stays Do Not Use until the failed result below is dispositioned.')).toBeInTheDocument();
     });
   });
+  it('EQP-4 / EQP-5: whoever recorded a calibration is not offered QA verify or disposition', async () => {
+    const own = { id: 'rec-3', tenantId: 't1', equipmentId: 'eq-1', scheduleId: 'sch-1', performedDate: '2026-01-10T00:00:00.000Z', result: 'pass', certificateFileName: 'c.pdf', certificateContentType: 'application/pdf', toleranceNotes: null, impactAssessmentNote: null, status: 'pending_qa_verification', deviationRef: null, recordedByUserId: 'user-1', createdAt: '2026-01-10T00:00:00.000Z' };
+    fetchCalibrationRecords.mockResolvedValue([own, { ...own, id: 'rec-4', result: 'fail', impactAssessmentNote: 'Drift.' }]);
+    renderPanel(['equipment:approve']);
+    expect(await screen.findAllByText('You recorded this calibration, so another user must verify or disposition it.')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'QA verify' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'QA disposition' })).not.toBeInTheDocument();
+  });
 });

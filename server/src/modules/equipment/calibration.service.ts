@@ -291,6 +291,7 @@ export class CalibrationService {
         HttpStatus.BAD_REQUEST,
       );
     }
+    this.assertNotRecorder(record, signer.userId);
 
     await this.esignService.createSignature({
       tenantId,
@@ -370,6 +371,7 @@ export class CalibrationService {
         HttpStatus.BAD_REQUEST,
       );
     }
+    this.assertNotRecorder(record, signer.userId);
 
     await this.esignService.createSignature({
       tenantId,
@@ -427,6 +429,18 @@ export class CalibrationService {
     const record = await this.findRecordOrThrow(tenantId, equipmentId, recordId);
     const stored = await this.fileStorage.get(record.certificateFileKey);
     return { buffer: stored.buffer, contentType: stored.contentType, fileName: record.certificateFileName };
+  }
+
+  // EQP-4 / EQP-5 segregation of duties (decision recorded 2026-12-07 with the developer): QA's
+  // verification or disposition is a second person's check — never by whoever recorded the result.
+  private assertNotRecorder(record: CalibrationRecordDocument, signerUserId: string): void {
+    if (record.recordedByUserId === signerUserId) {
+      throw new AppException(
+        ErrorCode.PERMISSION_DENIED,
+        'You recorded this calibration, so another user must verify or disposition it.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
   }
 
   // EQP-4 (SPEC §5.4, ALCOA+ accurate): a calibration cannot have been performed after today at the

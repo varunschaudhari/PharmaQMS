@@ -163,6 +163,15 @@ export class MaintenanceService {
         HttpStatus.BAD_REQUEST,
       );
     }
+    // EQP-7 segregation of duties (decision recorded 2026-12-07 with the developer): verification
+    // is a second person's check of the engineer's work.
+    if (task.completedByUserId === signer.userId) {
+      throw new AppException(
+        ErrorCode.PERMISSION_DENIED,
+        'You completed this maintenance task, so another user must verify it.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
 
     await this.esignService.createSignature({
       tenantId,

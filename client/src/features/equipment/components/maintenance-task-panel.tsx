@@ -91,10 +91,14 @@ export function MaintenanceTaskPanel({ equipmentId }: { equipmentId: string }) {
                   Close (completion note)
                 </Button>
               )}
-              {canApprove && task.status === 'pending_verification' && (
+              {/* EQP-7: verification is a second person's check — never by the engineer who completed it. */}
+              {canApprove && task.status === 'pending_verification' && task.completedByUserId !== user?.userId && (
                 <Button type="button" variant="secondary" size="sm" className="mt-1" onClick={() => setVerifyingTaskId(task.id)}>
                   Verify
                 </Button>
+              )}
+              {canApprove && task.status === 'pending_verification' && task.completedByUserId === user?.userId && (
+                <p className="mt-1 text-xs text-neutral-600">You completed this task, so another user must verify it.</p>
               )}
             </li>
           ))}

@@ -479,4 +479,24 @@ describe('EQP-4 EQP-5 CalibrationService', () => {
     });
     expect((await equipmentService.get(tenantId, equipmentId)).status).toBe(EquipmentStatus.UNDER_MAINTENANCE);
   });
+  it('EQP-4 / EQP-5 segregation of duties: whoever recorded a calibration can neither verify nor disposition it; another QA user can', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    await calibrationService.upsertSchedule(tenantId, equipmentId, actor, {
+      frequencyMonths: 12, parameters: 'pH 4/7/10', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-01',
+    });
+    const recorder = { userId: actor.userId, tenantId, fullName: actor.fullName };
+    const passed = await calibrationService.recordResult(tenantId, equipmentId, actor, '2026-01-05', CalibrationResult.PASS, null, null, certificate());
+    const failed = await calibrationService.recordResult(tenantId, equipmentId, actor, '2026-01-06', CalibrationResult.FAIL, null, 'Drift.', certificate());
+
+    const ownVerify = calibrationService.verify(tenantId, equipmentId, passed.id, recorder);
+    await expect(ownVerify).rejects.toThrow('You recorded this calibration, so another user must verify or disposition it.');
+    await expect(ownVerify).rejects.toMatchObject({ status: 403 });
+    await expect(
+      calibrationService.disposition(tenantId, equipmentId, failed.id, recorder, { signingToken: 'unused-in-unit-test', outcome: CalibrationDispositionOutcome.RELEASE, note: 'Mine.' }),
+    ).rejects.toThrow('another user must verify or disposition it');
+    expect((await recordModel.findById(passed.id))!.status).toBe(CalibrationRecordStatus.PENDING_QA_VERIFICATION);
+
+    const verified = await calibrationService.verify(tenantId, equipmentId, passed.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
+    expect(verified.status).toBe(CalibrationRecordStatus.VERIFIED);
+  });
 });
