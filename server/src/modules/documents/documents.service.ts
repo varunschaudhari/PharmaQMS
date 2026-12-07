@@ -184,6 +184,8 @@ export class DocumentsService {
     }
 
     const document = await this.findDocumentOrThrow(tenantId, documentId);
+    // DOC-7: an obsolete document is never revised back into use.
+    await this.assertDocumentNotObsolete(tenantId, document._id.toString());
 
     const inFlight = await this.versionModel.findOne({
       tenantId,
@@ -309,6 +311,8 @@ export class DocumentsService {
         HttpStatus.BAD_REQUEST,
       );
     }
+    // DOC-7: a draft left over on an obsolete document can never go for approval.
+    await this.assertDocumentNotObsolete(tenantId, version.documentId.toString());
 
     await this.assertChangeControlSatisfied(tenantId, version);
 
@@ -336,6 +340,20 @@ export class DocumentsService {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,
         'Only a document with an Effective version can be obsoleted.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    // DOC-7: obsolescence is final, so no newer version may still be on its way to Effective —
+    // it would bring the document back into use. Checked before anything is signed.
+    const inFlight = await this.versionModel.findOne({
+      tenantId,
+      documentId: document._id,
+      state: { $in: IN_FLIGHT_STATES },
+    });
+    if (inFlight) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        `Version ${formatVersionLabel(inFlight.majorVersion, inFlight.minorVersion)} is ${inFlight.state.replace(/_/g, ' ')} — finish or cancel it before obsoleting this document.`,
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -545,6 +563,20 @@ export class DocumentsService {
   async getVersionWorkflow(tenantId: string, versionId: string) {
     await this.findVersionOrThrow(tenantId, versionId);
     return this.workflowService.findInstanceForEntity(tenantId, DOCUMENT_VERSION_ENTITY_TYPE, versionId);
+  }
+
+  // DOC-7: once any version of a document has been obsoleted the document is out of use for good
+  // (the UI says it cannot be reactivated) — no new version, submission or final approval.
+  async assertDocumentNotObsolete(tenantId: string, documentId: string): Promise<void> {
+    const obsoleted = await this.versionModel.exists({ tenantId, documentId, state: DocumentVersionState.OBSOLETE });
+    if (obsoleted) {
+      const document = await this.findDocumentOrThrow(tenantId, documentId);
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        `${document.docNumber} is obsolete — it cannot be revised or approved again.`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
   }
 
   // PLT-3 / Iron Rule 4: what an approval signature on this version attests to, built on the server

@@ -128,6 +128,14 @@ export function DocumentDetailPage() {
   }
 
   const signatures = [...(versionSignatures ?? []), ...(documentSignatures ?? [])];
+  // DOC-7: a newer version still on its way to Effective blocks obsolescence (the server refuses).
+  const revisionInProgress =
+    latest &&
+    document.effectiveVersion &&
+    latest.id !== document.effectiveVersion.id &&
+    [DocumentVersionState.DRAFT, DocumentVersionState.UNDER_REVIEW, DocumentVersionState.UNDER_APPROVAL].includes(latest.state)
+      ? latest
+      : null;
 
   return (
     <div className="space-y-6">
@@ -241,17 +249,26 @@ export function DocumentDetailPage() {
             This cannot be undone — an obsoleted document cannot be reactivated; a superseding version is a new record.
             Requires QA disposition e-signature. The document leaves user-facing search but is retained and auditable.
           </p>
-          <Textarea
-            aria-label="Reason for obsolescence"
-            placeholder="Reason (required)…"
-            value={obsoleteReason}
-            onChange={(event) => setObsoleteReason(event.target.value)}
-            rows={2}
-            className="mt-2"
-          />
-          <Button type="button" variant="danger" size="sm" disabled={!obsoleteReason.trim()} onClick={() => setShowObsoleteDialog(true)} className="mt-2">
-            Obsolete with e-signature…
-          </Button>
+          {revisionInProgress ? (
+            <p className="mt-2 text-sm text-neutral-700">
+              Version {revisionInProgress.versionLabel} is {revisionInProgress.state.replace('_', ' ')} — finish or cancel it before
+              obsoleting this document.
+            </p>
+          ) : (
+            <>
+              <Textarea
+                aria-label="Reason for obsolescence"
+                placeholder="Reason (required)…"
+                value={obsoleteReason}
+                onChange={(event) => setObsoleteReason(event.target.value)}
+                rows={2}
+                className="mt-2"
+              />
+              <Button type="button" variant="danger" size="sm" disabled={!obsoleteReason.trim()} onClick={() => setShowObsoleteDialog(true)} className="mt-2">
+                Obsolete with e-signature…
+              </Button>
+            </>
+          )}
         </div>
       )}
 

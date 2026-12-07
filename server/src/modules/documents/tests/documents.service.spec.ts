@@ -397,4 +397,57 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
       expect(newVersion!.fileSha256).toBe(sha256(pdfFile().buffer));
     });
   });
+  describe('DOC-7 obsolescence is final', () => {
+    const signer = (tenantId: string) => ({ userId: id(), tenantId, fullName: 'Quinn QA Head' });
+    function mockSignatures(): jest.Mock {
+      const createSignature = jest.fn().mockResolvedValue({});
+      (moduleRef.get(EsignService) as unknown as { createSignature: jest.Mock }).createSignature = createSignature;
+      return createSignature;
+    }
+
+    it('DOC-7: a document cannot be obsoleted while a newer version is in progress — nothing is signed and the Effective version stays', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      const createSignature = mockSignatures();
+      const document = await createSop(tenantId, departmentId);
+      await makeEffective(tenantId, document.latestVersion.id);
+      await documentsService.createVersion(tenantId, actor, document.id, { bump: 'major', changeSummary: 'Rewrite.' }, pdfFile());
+
+      await expect(documentsService.obsoleteDocument(tenantId, signer(tenantId), document.id, 'Process discontinued.')).rejects.toThrow(
+        'Version 2.0 is draft — finish or cancel it before obsoleting this document.',
+      );
+      expect(createSignature).not.toHaveBeenCalled();
+      expect((await versionModel.findById(document.latestVersion.id))!.state).toBe(DocumentVersionState.EFFECTIVE);
+    });
+
+    it('DOC-7: an obsolete document cannot be revised, and a draft left over on it cannot be submitted', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      mockSignatures();
+      const document = await createSop(tenantId, departmentId);
+      await makeEffective(tenantId, document.latestVersion.id);
+      await documentsService.obsoleteDocument(tenantId, signer(tenantId), document.id, 'Process discontinued.');
+
+      await expect(
+        documentsService.createVersion(tenantId, actor, document.id, { bump: 'major', changeSummary: 'Bring it back.' }, pdfFile()),
+      ).rejects.toThrow(`${document.docNumber} is obsolete — it cannot be revised or approved again.`);
+
+      // A draft that existed before obsolescence was refused while a revision is in progress.
+      const leftover = await versionModel.create({
+        tenantId,
+        documentId: document.id,
+        majorVersion: 2,
+        minorVersion: 0,
+        state: DocumentVersionState.DRAFT,
+        changeSummary: 'Rewrite.',
+        fileKey: `documents/${tenantId}/leftover/sop.pdf`,
+        fileName: 'sop.pdf',
+        fileContentType: 'application/pdf',
+        fileSize: 10,
+        createdByUserId: actor.userId,
+      });
+      await expect(
+        documentsService.submitVersion(tenantId, { ...actor, roleId: id() }, leftover._id.toString()),
+      ).rejects.toThrow('is obsolete — it cannot be revised or approved again.');
+      expect((await versionModel.findById(leftover._id))!.state).toBe(DocumentVersionState.DRAFT);
+    });
+  });
 });

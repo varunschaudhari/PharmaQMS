@@ -25,6 +25,7 @@ import { WorkflowEntityLabelRegistry } from '../../../platform/workflow/workflow
 import { WorkflowService } from '../../../platform/workflow/workflow.service';
 import { hashEntitySnapshot } from '../../../platform/esign/snapshot-hash.util';
 import { DocumentsService } from '../documents.service';
+import { DocumentVersion, DocumentVersionDocument } from '../schemas/document-version.schema';
 import { createHash } from 'node:crypto';
 
 describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
@@ -366,6 +367,37 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
       .get(`/api/v1/esign/Document/${documentId}/signatures`)
       .set('Authorization', `Bearer ${authorToken}`);
     expect((signatures.body.data as Array<{ meaning: string }>).some((s) => s.meaning === SignatureMeaning.QA_DISPOSITION)).toBe(true);
+  });
+
+  it('DOC-7: the final approval of a version of an obsolete document is refused before it is signed', async () => {
+    const { documentId, versionId: v1 } = await createDocument('Bioburden testing');
+    const v1Instance = await submit(documentId, v1);
+    await act(deptHeadToken, v1Instance, { action: WorkflowAction.APPROVE, signingToken: await challenge(deptHeadToken), entitySnapshot: {} });
+    await act(qaHeadToken, v1Instance, { action: WorkflowAction.APPROVE, signingToken: await challenge(qaHeadToken), entitySnapshot: {} });
+    expect(await versionState(documentId, v1)).toBe(DocumentVersionState.EFFECTIVE);
+
+    const revision = await request(server())
+      .post(`/api/v1/documents/${documentId}/versions`)
+      .set('Authorization', `Bearer ${authorToken}`)
+      .field('bump', 'major')
+      .field('changeSummary', 'New method.')
+      .attach('file', Buffer.from('%PDF-1.7 Bioburden testing v2'), { filename: 'sop-v2.pdf', contentType: 'application/pdf' });
+    const v2 = revision.body.data.id as string;
+    const v2Instance = await submit(documentId, v2);
+    await act(deptHeadToken, v2Instance, { action: WorkflowAction.APPROVE, signingToken: await challenge(deptHeadToken), entitySnapshot: {} });
+    // The document was obsoleted while 2.0 was in approval (possible before obsolescence was
+    // refused for documents with a revision in progress).
+    await app.get<Model<DocumentVersionDocument>>(getModelToken(DocumentVersion.name)).updateOne({ _id: v1 }, { $set: { state: DocumentVersionState.OBSOLETE } });
+
+    const finalApproval = await act(qaHeadToken, v2Instance, { action: WorkflowAction.APPROVE, signingToken: await challenge(qaHeadToken), entitySnapshot: {} });
+    expect(finalApproval.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(finalApproval.body.error.message).toContain('is obsolete — it cannot be revised or approved again.');
+
+    expect(await versionState(documentId, v2)).toBe(DocumentVersionState.UNDER_APPROVAL);
+    const signatures = await request(server())
+      .get(`/api/v1/esign/DocumentVersion/${v2}/signatures`)
+      .set('Authorization', `Bearer ${authorToken}`);
+    expect((signatures.body.data as Array<{ meaning: string }>).map((signature) => signature.meaning)).toEqual([SignatureMeaning.REVIEWED_BY]);
   });
 
   it('DOC-6: reaffirm is e-signed, bumps a minor version sharing the same immutable file, and resets the review clock', async () => {

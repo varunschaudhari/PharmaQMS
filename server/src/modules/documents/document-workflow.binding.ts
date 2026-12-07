@@ -13,6 +13,7 @@ import type {
   WorkflowRecordChange,
 } from '../../platform/workflow/workflow-record-binding.registry';
 import { DocumentsService } from './documents.service';
+import type { DocumentVersionDocument } from './schemas/document-version.schema';
 
 // The only version states an approval step can act on.
 const AWAITING_APPROVAL_STATES = [DocumentVersionState.UNDER_REVIEW, DocumentVersionState.UNDER_APPROVAL];
@@ -67,7 +68,12 @@ export class DocumentVersionWorkflowBinding implements WorkflowRecordBinding {
   constructor(private readonly documentsService: DocumentsService) {}
 
   async assertCanApply(change: WorkflowRecordChange): Promise<void> {
-    await this.plan(change);
+    const { version } = await this.plan(change);
+    // DOC-7: a version of an obsolete document (left over from before obsolescence was refused
+    // while a revision is in progress) can never become Effective.
+    if (change.toStatus === WorkflowInstanceStatus.APPROVED) {
+      await this.documentsService.assertDocumentNotObsolete(change.tenantId, version.documentId.toString());
+    }
   }
 
   // PLT-3 / Iron Rule 4: approvers sign the version's stored content, file hash included.
@@ -76,7 +82,7 @@ export class DocumentVersionWorkflowBinding implements WorkflowRecordBinding {
   }
 
   async apply(change: WorkflowRecordChange): Promise<void> {
-    const states = await this.plan(change);
+    const { states } = await this.plan(change);
     for (const [index, state] of states.entries()) {
       // The workflow comment is the reason for the move it asked for (the last one); a
       // pass-through hop carries none.
@@ -85,10 +91,10 @@ export class DocumentVersionWorkflowBinding implements WorkflowRecordBinding {
     }
   }
 
-  private async plan(change: WorkflowRecordChange): Promise<DocumentVersionState[]> {
+  private async plan(change: WorkflowRecordChange): Promise<{ version: DocumentVersionDocument; states: DocumentVersionState[] }> {
     const version = await this.documentsService.findVersionOrThrow(change.tenantId, change.entityId);
     try {
-      return planVersionStates(version.state, change);
+      return { version, states: planVersionStates(version.state, change) };
     } catch (error) {
       const label = formatVersionLabel(version.majorVersion, version.minorVersion);
       throw new AppException(

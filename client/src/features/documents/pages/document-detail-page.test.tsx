@@ -137,4 +137,41 @@ describe('DOC-3 DocumentDetailPage', () => {
     await user.click(screen.getByRole('button', { name: /submit for review/i }));
     await waitFor(() => expect(submitDocumentVersion).toHaveBeenCalledWith('doc-1', 'ver-1'));
   });
+  it('DOC-7: while a newer version is in progress the page explains why the document cannot be obsoleted and offers no obsolete action', async () => {
+    localStorage.clear();
+    localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ permissions: ['documents:approve'] }));
+    fetchTrainingAssessmentForAuthoring.mockResolvedValue(null);
+    const effectiveVersion = { ...draftVersion, id: 'ver-1', state: 'effective', effectiveDate: '2026-07-12T00:00:00.000Z' };
+    const revision = { ...draftVersion, id: 'ver-2', majorVersion: 2, versionLabel: '2.0', state: 'draft', changeSummary: 'Rewrite.' };
+    fetchDocument.mockResolvedValue({
+      id: 'doc-1',
+      tenantId: 't1',
+      docNumber: 'SOP-QA-001',
+      title: 'Cleaning of pH meters',
+      docType: 'sop',
+      departmentId: 'dept-1',
+      reviewFrequencyMonths: 12,
+      authorId: 'u1',
+      distributionRoleIds: [],
+      distributionDepartmentIds: [],
+      status: 'under_revision',
+      effectiveVersion,
+      latestVersion: revision,
+      nextReviewDate: '2027-07-12T00:00:00.000Z',
+      createdAt: '2026-07-11T00:00:00.000Z',
+    });
+    fetchDocumentVersions.mockResolvedValue([revision, effectiveVersion]);
+    fetchVersionWorkflow.mockResolvedValue(null);
+    fetchSignatures.mockResolvedValue([]);
+    fetchRoles.mockResolvedValue([]);
+    fetchDepartments.mockResolvedValue([]);
+    fetchAuditHistory.mockResolvedValue({ data: [], meta: { page: 1, limit: 20, total: 0 } });
+
+    renderPage();
+
+    expect(await screen.findByText('Obsolete this document')).toBeInTheDocument();
+    expect(screen.getByText(/Version 2\.0 is draft — finish or cancel it before obsoleting this document\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /obsolete with e-signature/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Reason for obsolescence')).not.toBeInTheDocument();
+  });
 });
