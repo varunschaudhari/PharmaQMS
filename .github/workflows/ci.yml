@@ -41,6 +41,11 @@ jobs:
           npx tsc --noEmit -p server/tsconfig.json
           npx tsc --noEmit -p client/tsconfig.json
 
+      # Jest and Vitest write their reports into this folder but do not create it. Without it Jest
+      # exits 1 after every test has passed (ENOENT writing server-jest.json), failing the run.
+      - name: Prepare test evidence folder
+        run: mkdir -p test-evidence
+
       - name: Server tests
         working-directory: server
         run: npx jest --ci --maxWorkers=2 --json --outputFile=../test-evidence/server-jest.json

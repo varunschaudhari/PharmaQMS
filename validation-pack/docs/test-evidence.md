@@ -42,8 +42,11 @@ node scripts/generate-traceability.js
 
 ## 4. Current status (2026-12-07)
 
-The code on `main` up to commit `6b81079` has **not yet run in CI**, because it has not been
-pushed. It includes Phase 2 (deviations, CAPA, change control) and the 2026-12-06/07 approval
+The code on `main` up to commit `6b81079` was pushed and merged on 2026-12-07 (pull request #1,
+merge commit `e1b884c`). CI has run since 2026-12-06, but every run failed at "Server tests" even
+though every test passed: Jest could not write its report because the `test-evidence` folder did not
+exist yet, and exited with code 1. The workflow now creates the folder first. A rehearsal of every
+CI step on Ubuntu 24.04 with Node 20 passed. The first passing CI run is the evidence to archive. It includes Phase 2 (deviations, CAPA, change control) and the 2026-12-06/07 approval
 workflow, e-signature, data-repair, equipment, training, material-lot and room-cleaning changes, and the fixes from the 2026-12-07 code and security review, recorded in
 `CHANGELOG.md`. Local runs (Node.js 24):
 
