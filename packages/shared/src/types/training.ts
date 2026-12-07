@@ -205,6 +205,10 @@ export interface TrainingSessionScanViewData {
   location: string | null;
   attendeeCount: number;
   hasCheckedIn: boolean;
+  // TRN-8: when attendance can be marked (see trainingSessionCheckInWindow), and whether it can now.
+  checkInOpensAt: string;
+  checkInClosesAt: string;
+  checkInOpen: boolean;
 }
 
 // DOC-9 + TRN-3: broadcast whenever a document's training audience or its currently-required

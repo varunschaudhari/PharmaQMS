@@ -47,6 +47,13 @@ export function TrainingSessionCard({ sessionId }: { sessionId: string }) {
         <div className="rounded-lg border-2 border-success-500 bg-success-50 p-6 text-center shadow-sm">
           <p className="text-2xl font-bold text-success-600">✔ You&apos;re checked in</p>
         </div>
+      ) : !card.checkInOpen ? (
+        // TRN-8: check-in is open from 30 minutes before the start until the end of that day.
+        <p className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-center text-sm text-neutral-700">
+          {Date.parse(card.checkInOpensAt) > Date.now()
+            ? `Check-in opens at ${formatDateTime(card.checkInOpensAt)}.`
+            : `Check-in closed at ${formatDateTime(card.checkInClosesAt)}.`}
+        </p>
       ) : (
         <button
           type="button"
