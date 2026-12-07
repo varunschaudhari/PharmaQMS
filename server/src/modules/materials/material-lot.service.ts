@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
+  MATERIAL_LOT_STATUS_TRANSITIONS,
   assertMaterialLotStatusTransition,
   AuditAction,
   ErrorCode,
@@ -229,8 +230,9 @@ export class MaterialLotService {
   }
 }
 
+// QRX-2: whether QA has any status change to offer (read from the transition map).
 function hasAnyTransition(status: MaterialLotStatus): boolean {
-  return status !== MaterialLotStatus.APPROVED && status !== MaterialLotStatus.REJECTED;
+  return MATERIAL_LOT_STATUS_TRANSITIONS[status].length > 0;
 }
 
 function escapeRegex(value: string): string {

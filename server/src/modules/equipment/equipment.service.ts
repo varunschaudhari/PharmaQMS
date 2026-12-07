@@ -5,7 +5,11 @@ import {
   CalibrationStatus,
   EquipmentStatus,
   ErrorCode,
+  DEFAULT_TENANT_TIMEZONE,
+  MaintenanceTaskStatus,
   assertEquipmentStatusTransition,
+  equipmentUsageBlockReason,
+  manualEquipmentStatusTransitions,
   deriveCalibrationStatus,
   derivePmStatus,
   deriveQualificationStatus,
@@ -30,6 +34,7 @@ import { CalibrationSchedule, CalibrationScheduleDocument } from './schemas/cali
 import { Equipment, EquipmentDocument } from './schemas/equipment.schema';
 import { LogbookEntry, LogbookEntryDocument } from './schemas/logbook-entry.schema';
 import { PmPlan, PmPlanDocument } from './schemas/pm-plan.schema';
+import { MaintenanceTask, MaintenanceTaskDocument } from './schemas/maintenance-task.schema';
 import { QualificationRecord, QualificationRecordDocument } from './schemas/qualification-record.schema';
 
 const RECENT_LOGBOOK_ENTRY_LIMIT = 5;
@@ -50,6 +55,7 @@ export class EquipmentService {
     @InjectModel(LogbookEntry.name) private readonly logbookEntryModel: Model<LogbookEntryDocument>,
     @InjectModel(QualificationRecord.name) private readonly qualificationRecordModel: Model<QualificationRecordDocument>,
     @InjectModel(PmPlan.name) private readonly pmPlanModel: Model<PmPlanDocument>,
+    @InjectModel(MaintenanceTask.name) private readonly maintenanceTaskModel: Model<MaintenanceTaskDocument>,
     private readonly numberingService: NumberingService,
     private readonly qrService: QrService,
     private readonly auditService: AuditService,
@@ -133,10 +139,12 @@ export class EquipmentService {
     const equipment = await this.findOrThrow(tenantId, equipmentId);
     const fromStatus = equipment.status;
 
-    if (fromStatus === EquipmentStatus.DO_NOT_USE || toStatus === EquipmentStatus.DO_NOT_USE) {
+    // EQP-5: Do Not Use is entered only by a failed calibration and cleared only by QA (release
+    // disposition, or verifying a later passing calibration); quarantined equipment may be retired.
+    if ((fromStatus === EquipmentStatus.DO_NOT_USE || toStatus === EquipmentStatus.DO_NOT_USE) && !manualEquipmentStatusTransitions(fromStatus).includes(toStatus)) {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,
-        'DO_NOT_USE can only be entered or cleared via the calibration disposition flow.',
+        'Do Not Use is set only by a failed calibration and cleared only by QA (a release disposition or a verified passing calibration); quarantined equipment can only be retired here.',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -151,27 +159,93 @@ export class EquipmentService {
       );
     }
 
+    // EQP-7: equipment with an open maintenance task stays out of use until the task is closed.
+    if (toStatus === EquipmentStatus.ACTIVE && (await this.hasOpenMaintenance(tenantId, equipmentId))) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        'This equipment has an open maintenance task. It returns to Active when the task is closed (and verified, where verification is required).',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
     equipment.status = toStatus;
+    // A status set by hand is never a breakdown hold.
+    equipment.heldForBreakdown = false;
     await equipment.save();
 
     return { before: { status: fromStatus }, after: await this.toData(tenantId, equipment) };
   }
 
-  // EQP-5: the ONLY entry point that may move equipment into/out of DO_NOT_USE — called
-  // exclusively by CalibrationService's OOT-quarantine (record-creation time) and disposition
-  // ('release') flows. Writes its own audit event since it is never reached through a
-  // controller's @Audited() decorator.
+  // EQP-5: the ONLY entry point that may move equipment into/out of DO_NOT_USE (apart from
+  // retiring it by hand) — called exclusively by CalibrationService: the OOT quarantine (record
+  // creation), a 'release' disposition, and QA verifying a later passing calibration. Writes its own
+  // audit event since it is never reached through a controller's @Audited() decorator.
   async setCalibrationLockStatus(
     tenantId: string,
     equipmentId: string,
     toStatus: EquipmentStatus.DO_NOT_USE | EquipmentStatus.ACTIVE,
     actor: { userId: string; fullName: string },
+    reason?: string,
+  ): Promise<EquipmentData> {
+    if (toStatus === EquipmentStatus.DO_NOT_USE) {
+      return this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.DO_NOT_USE, actor,
+        reason ?? 'Out-of-tolerance calibration result — equipment quarantined pending QA disposition.');
+    }
+    // EQP-7: released from quarantine, but a breakdown still awaiting its maintenance task keeps
+    // the equipment out of use.
+    const released = reason ?? 'QA disposition released the equipment back to Active.';
+    return (await this.hasOpenMaintenance(tenantId, equipmentId))
+      ? this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.UNDER_MAINTENANCE, actor,
+          `${released} It stays Under Maintenance until its open maintenance task is closed.`, { heldForBreakdown: true })
+      : this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.ACTIVE, actor, released);
+  }
+
+  // EQP-7 (decision recorded 2026-12-07 with the developer): a breakdown report takes Active
+  // equipment out of use until its maintenance task is closed.
+  async takeOutForMaintenance(tenantId: string, equipmentId: string, actor: { userId: string; fullName: string }): Promise<void> {
+    const equipment = await this.findOrThrow(tenantId, equipmentId);
+    if (equipment.status !== EquipmentStatus.ACTIVE) return; // already out of use (or retired)
+    await this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.UNDER_MAINTENANCE, actor,
+      'Breakdown reported — out of use until its maintenance task is closed.', { heldForBreakdown: true });
+  }
+
+  // EQP-7: once the last open maintenance task is closed (verified, where verification is
+  // required), equipment that a breakdown put Under Maintenance returns to Active. Equipment put
+  // Under Maintenance by hand (an overhaul, say) stays there until someone returns it.
+  async returnFromMaintenance(tenantId: string, equipmentId: string, actor: { userId: string; fullName: string }): Promise<void> {
+    const equipment = await this.findOrThrow(tenantId, equipmentId);
+    if (equipment.status !== EquipmentStatus.UNDER_MAINTENANCE || !equipment.heldForBreakdown) return;
+    if (await this.hasOpenMaintenance(tenantId, equipmentId)) return;
+    await this.setStatusBySystem(tenantId, equipmentId, EquipmentStatus.ACTIVE, actor,
+      'Maintenance task closed — equipment returned to Active.');
+  }
+
+  private async hasOpenMaintenance(tenantId: string, equipmentId: string): Promise<boolean> {
+    const open = await this.maintenanceTaskModel.exists({
+      tenantId,
+      equipmentId,
+      status: { $in: [MaintenanceTaskStatus.OPEN, MaintenanceTaskStatus.PENDING_VERIFICATION] },
+    });
+    return open !== null;
+  }
+
+  // A status change the system makes as the consequence of a recorded action (never a manual
+  // choice): checked against the transition map and audited with its reason. Never reached through
+  // a controller's @Audited() decorator, so it writes its own audit event.
+  private async setStatusBySystem(
+    tenantId: string,
+    equipmentId: string,
+    toStatus: EquipmentStatus,
+    actor: { userId: string; fullName: string },
+    reason: string,
+    options: { heldForBreakdown?: boolean } = {},
   ): Promise<EquipmentData> {
     const equipment = await this.findOrThrow(tenantId, equipmentId);
     const fromStatus = equipment.status;
     assertEquipmentStatusTransition(fromStatus, toStatus);
 
     equipment.status = toStatus;
+    equipment.heldForBreakdown = toStatus === EquipmentStatus.UNDER_MAINTENANCE && options.heldForBreakdown === true;
     await equipment.save();
 
     await this.auditService.record({
@@ -182,10 +256,7 @@ export class EquipmentService {
       action: AuditAction.STATUS_CHANGE,
       before: { status: fromStatus },
       after: { status: toStatus },
-      reason:
-        toStatus === EquipmentStatus.DO_NOT_USE
-          ? 'Out-of-tolerance calibration result — equipment quarantined pending QA disposition.'
-          : 'QA disposition released the equipment back to Active.',
+      reason,
     });
 
     return this.toData(tenantId, equipment);
@@ -247,8 +318,9 @@ export class EquipmentService {
 
     // "Authenticated operator" may log entries (EQP-6/7) without any elevated permission — the
     // scan itself is the access control. QA-type actions require the equipment permission matrix.
-    const availableActions = ['log_usage', 'log_cleaning', 'report_breakdown'];
-    if (actor.permissions.includes('equipment:approve') || actor.permissions.includes('equipment:edit')) {
+    // Retired equipment takes no further entries or work.
+    const availableActions = equipment.status === EquipmentStatus.RETIRED ? [] : ['log_usage', 'log_cleaning', 'report_breakdown'];
+    if (equipment.status !== EquipmentStatus.RETIRED && (actor.permissions.includes('equipment:approve') || actor.permissions.includes('equipment:edit'))) {
       availableActions.push('record_calibration', 'complete_pm');
     }
 
@@ -268,6 +340,7 @@ export class EquipmentService {
       pmStatus,
       pmDueDate,
       recentLogbookEntries: recentEntries.map(toLogbookEntryData),
+      usageBlockedReason: equipmentUsageBlockReason(equipment.status, calibrationBlocksUsage),
       availableActions,
     };
   }
@@ -281,6 +354,12 @@ export class EquipmentService {
     ]);
     const calibrationStatus = deriveCalibrationStatus(schedule ? schedule.nextDueDate.toISOString() : null);
     return calibrationStatus === CalibrationStatus.OVERDUE && resolveBlockUsageWhenCalibrationOverdue(tenant);
+  }
+
+  // Iron Rule 6: the tenant's plant timezone (PLT-8 setting).
+  async tenantTimeZone(tenantId: string): Promise<string> {
+    const tenant = await this.tenantModel.findById(tenantId, { settings: 1 }).lean();
+    return tenant?.settings?.timezone ?? DEFAULT_TENANT_TIMEZONE;
   }
 
   async findOrThrow(tenantId: string, equipmentId: string): Promise<EquipmentDocument> {

@@ -131,6 +131,35 @@ describe('QRX-1 Rooms & Cleaning Logs HTTP surface', () => {
     expect(amendment.body.data.amendsEntryId).toBe(originalEntryId);
   });
 
+  it('QRX-1: a correction saying a cleaning did not take place takes it back out of the due dates and the status card', async () => {
+    const before = await request(server()).get(`/api/v1/rooms/${roomId}/status-card`).set('Authorization', `Bearer ${operatorToken}`);
+    const realCleaning = before.body.data.lastCleaningEntry as { id: string };
+
+    const mistaken = await request(server())
+      .post(`/api/v1/rooms/${roomId}/cleaning-entries`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({ cleaningType: 'routine' });
+    const badFlag = await request(server())
+      .post(`/api/v1/rooms/${roomId}/cleaning-entries/${mistaken.body.data.id}/amend`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({ amendsEntryId: mistaken.body.data.id, description: 'Scanned by mistake.', cleaningDidNotTakePlace: 'yes' });
+    expect(badFlag.status).toBe(HttpStatus.BAD_REQUEST);
+
+    const correction = await request(server())
+      .post(`/api/v1/rooms/${roomId}/cleaning-entries/${mistaken.body.data.id}/amend`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({ amendsEntryId: mistaken.body.data.id, description: 'Scanned by mistake.', cleaningDidNotTakePlace: true });
+    expect(correction.status).toBe(HttpStatus.CREATED);
+    expect(correction.body.data.cleaningDidNotTakePlace).toBe(true);
+
+    const after = await request(server()).get(`/api/v1/rooms/${roomId}/status-card`).set('Authorization', `Bearer ${operatorToken}`);
+    expect(after.body.data.lastCleaningEntry.id).toBe(realCleaning.id);
+    expect(after.body.data.nextRoutineDueDate).toBe(before.body.data.nextRoutineDueDate);
+
+    const history = await request(server()).get(`/api/v1/audit/Room/${roomId}/history?limit=50`).set('Authorization', `Bearer ${adminToken}`);
+    expect((history.body.data as Array<{ reason: string | null }>).some((event) => event.reason === 'Scanned by mistake.')).toBe(true);
+  });
+
   it('QRX-1: a status transition follows the map — Active to Retired is audited, Retired to Active is rejected', async () => {
     const retired = await request(server())
       .post(`/api/v1/rooms/${roomId}/status`)

@@ -7,6 +7,7 @@ import { User, UserSchema } from '../../platform/auth/schemas/user.schema';
 import { EsignModule } from '../../platform/esign/esign.module';
 import { NumberingModule } from '../../platform/numbering/numbering.module';
 import { DueDateScannerRegistry } from '../../platform/notifications/due-date/due-date-scanner.registry';
+import { ONCE_A_DAY_MINUTES, ScheduledTaskRegistry } from '../../platform/notifications/scheduled/scheduled-task.registry';
 import { QrModule } from '../../platform/qr/qr.module';
 import { Department, DepartmentSchema } from '../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantSchema } from '../../platform/tenant/schemas/tenant.schema';
@@ -82,10 +83,29 @@ export class TrainingModule implements OnModuleInit {
     // PLT-6 NotificationsModule is global — injectable without importing the dynamic module.
     private readonly scannerRegistry: DueDateScannerRegistry,
     private readonly overdueScanner: TrainingOverdueScanner,
+    private readonly scheduledTasks: ScheduledTaskRegistry,
+    private readonly trainingService: TrainingService,
   ) {}
 
   // TRN-5: register the overdue-training scanner into the PLT-6 daily-scan framework.
   onModuleInit(): void {
     this.scannerRegistry.register(this.overdueScanner);
+    // PLT-6 repair: re-send training assignments to Quality's local copy (CAPA-6, CHG-7).
+    this.scheduledTasks.register({
+      key: 'training.republish-assignments',
+      intervalMinutes: ONCE_A_DAY_MINUTES,
+      runForTenant: async (tenantId) => {
+        await this.trainingService.republishAssignments(tenantId);
+      },
+    });
+    // TRN-1/TRN-5: close pending training nobody needs any more — this is how a deactivated
+    // employee's open training leaves the overdue list (the other causes are handled as they happen).
+    this.scheduledTasks.register({
+      key: 'training.close-not-required',
+      intervalMinutes: ONCE_A_DAY_MINUTES,
+      runForTenant: async (tenantId) => {
+        await this.trainingService.closeNoLongerRequired(tenantId);
+      },
+    });
   }
 }

@@ -1,8 +1,8 @@
 # PharmaQMS — Audit Trail, Electronic Signature & Session Control Design
 
-SPEC.md §5.5 deliverable, covering §5.1 (audit trail), §5.2 (electronic signatures), §5.3 (access
-control and identity) and §5.4 (data integrity). References are to SPEC.md requirement IDs and to
-the source code.
+SPEC.md §5.5 deliverable, covering §5.1 (audit trail), §5.2 (electronic signatures), the approval
+workflows that collect them (PLT-4), §5.3 (access control and identity) and §5.4 (data integrity).
+References are to SPEC.md requirement IDs and to the source code. Last revised 2026-12-07.
 
 ## 1. Audit trail (PLT-2, SPEC §5.1)
 
@@ -38,10 +38,20 @@ audit event for every edit or status change of a live master record:
 - CAPAs: cancelling a draft, extending a target, action or effectiveness-check date
 - change requests: cancelling a draft, returning a closure submission to implementation
 
-Document changes follow the document workflow: rejections and approvals carry comments, and every
-new version requires a change summary (DOC-8). Linking a document version to a change request
-(CHG-6) is audited on the document. A logged deviation is never edited after closure; corrections
-are appended as addenda, each audited.
+Document changes follow the document workflow:
+- rejections and approvals carry comments;
+- every new version requires a change summary (DOC-8);
+- withdrawing a version from review or approval requires a reason;
+- cancelling a draft takes an optional reason;
+- changing a document's review frequency requires a reason;
+- linking a document version to a change request (CHG-6) is audited on the document.
+
+A document's title is part of each version's approved content. It can be corrected in place only
+on a first draft that has never been submitted. Otherwise a new version carries the new title, and
+the document takes it when that version becomes Effective. That change is audited on the document
+with the reason "Version X.Y is now Effective with this title."
+
+A logged deviation is never edited after closure; corrections are appended as addenda, each audited.
 
 **Events without a human actor.** A few events are recorded with no actor, so they are never
 attributed to a person who did not act:
@@ -49,7 +59,9 @@ attributed to a person who did not act:
   (a retarget carries the reason "a new Effective version was issued"), or on a CAPA retraining
   request (the reason names the CAPA);
 - the one-time Phase 2 permission grant (`migrate:phase2`), recorded on each role it changed, with
-  the release as the reason.
+  the release as the reason;
+- a document version that the final approver dated in the future, becoming Effective on that date
+  (reason "Effective date YYYY-MM-DD reached."), and the prior version being superseded with it.
 
 **Authentication events.** Every login success, login failure, account lock, failed
 re-authentication (signature or unlock) and session unlock is audited against the user's record.
@@ -70,6 +82,9 @@ re-authentication (signature or unlock) and session unlock is audited against th
    `jti` is consumed atomically, so a replay fails.
 3. Every signing endpoint requires that token, through `SignatureGuard` or, for workflow
    approvals, the equivalent in-process check.
+4. There is no general endpoint for creating a signature. Each signature is created by the
+   business action it belongs to (for example a workflow approval or a calibration verification),
+   which checks that action's permission and records its audit event.
 
 **Lockout applies to signing.** A wrong password or PIN at the signature prompt counts toward the same
 consecutive-failure lockout as login and is audited (`credential_reauth_failed`). A locked account
@@ -86,22 +101,88 @@ attempt counts exactly once.
 Signature records are append-only. `verifySnapshot()` detects any later change to signed content,
 which can only be changed by creating a new version.
 
+**What an approval signs.** For approvals collected through a workflow, the record's own module
+builds the snapshot on the server from the stored record when the signature is created. Whatever
+snapshot the browser sends is ignored.
+
+| Record (approval) | The signed snapshot covers |
+|---|---|
+| Document version (DOC-3 review and approval steps) | Document id, number, title and type; version id and number; change summary; linked change request; file name, type, size and SHA-256 |
+| Deviation (DEV-6 closure) | Number, title, description, type, occurrence and discovery dates, department, product/batch reference, linked records, triage (classification, immediate action, initial impact, investigator), root-cause method, analysis and category, product impact assessment, attachments, CAPA links, addenda |
+| CAPA (CAPA-3 plan approval) | Number, title, source, problem statement, linked deviations, owner, department, target date, effectiveness criteria and check date, every action (type, kind, description, owner, due date, linked document and version, retraining users and roles) |
+| Change request (CHG-3 approval) | Number, title, description, justification, change type, duration, proposed implementation date, initiator, linked records and requalification flags, impact assessments, risk classification and rationale, tasks |
+
+Document obsolescence (DOC-7) and periodic-review reaffirmation (DOC-6) sign the same document
+content for the version they act on.
+
+Two other signatures are also built from stored content:
+- **Calibration verification (EQP-4) and disposition (EQP-5)** cover the result as recorded: ids,
+  performed date, result, tolerance and impact notes, who recorded it, the schedule's parameters and
+  tolerance class, and the certificate's name, type and SHA-256. A disposition also covers its
+  outcome, note and deviation reference. The certificate's hash is recorded at upload; if the stored
+  certificate no longer matches it, signing is refused.
+- **Read and understood (TRN-2)** covers the assignment, document and version, and the SHA-256 of the
+  version's file when it is the document's Effective version.
+
+**Document files.**
+- Each document version records the SHA-256 of its file when it is uploaded.
+- When the version is signed, the server hashes the file as stored at that moment and puts that
+  hash in the snapshot.
+- If the stored file no longer matches the hash recorded at upload, signing is refused and the
+  mismatch is logged.
+- Versions uploaded before 2026-12-07 have no recorded hash; their file is hashed when they are
+  signed.
+
+**Earlier approval signatures.** Approval signatures created before 2026-12-07 hashed only the
+record type and id. They remain as they are, but they cannot be checked against record content.
+
+**Who may approve (segregation of duties).** Some users may never approve or reject a record, even
+when they hold the step's role:
+
+| Record | Excluded from its approval steps |
+|---|---|
+| Document version | Its author, and whoever submitted it |
+| Deviation (closure) | Its investigator |
+| CAPA (plan approval) | Its owner |
+| Change request | Its initiator |
+| Calibration result (EQP-4 verification, EQP-5 disposition) | Whoever recorded it |
+| Maintenance task (EQP-7 verification) | The engineer who completed it |
+
+For quality records, the user who submits the record for approval is not excluded. That is often QA
+passing the record on: for example, the QA Head who classifies a change's risk and submits it may
+also sign its first approval step.
+
+The workflow engine enforces the rule in four places:
+- it refuses an excluded user before the signing token is used or anything is signed;
+- it never reassigns a step to an excluded user;
+- the record never appears in that user's pending tasks;
+- the approval page tells the user that another user must act.
+
 **Signing points in the Quality module (Phase 2).**
 
 | Step | Who signs | Meaning |
 |---|---|---|
 | Deviation triage (DEV-3) | QA with `deviations:approve` | Reviewed by |
-| Deviation closure (DEV-6) | Each step's assignee in the PLT-4 workflow | The step's meaning |
-| CAPA plan approval (CAPA-3) | Each step's assignee in the PLT-4 workflow | The step's meaning |
+| Deviation closure (DEV-6) | Each step's assignee in the PLT-4 workflow, except the deviation's investigator | The step's meaning |
+| CAPA plan approval (CAPA-3) | Each step's assignee in the PLT-4 workflow, except the CAPA's owner | The step's meaning |
 | CAPA action completion (CAPA-2, CAPA-6, CAPA-7) | The action's owner only | Action completed by |
 | CAPA effectiveness verdict (CAPA-4) | QA with `capa:approve` | Verified by |
 | Change impact assessment (CHG-2) | The assessor assigned to that function only | Reviewed by |
-| Change approval (CHG-3) | Each step's assignee; the template is chosen by risk (`ChangeRequest:minor` / `ChangeRequest:major`) | The step's meaning |
+| Change approval (CHG-3) | Each step's assignee, except the request's initiator; the template is chosen by risk (`ChangeRequest:minor` / `ChangeRequest:major`) | The step's meaning |
 | Change closure verification (CHG-5) | QA with `change_control:approve` | Verified by |
 
 Each signature snapshots what was signed, for example the triage classification and investigator,
 the action and its evidence, the function's impact and notes, or the effectiveness verdict and
 justification.
+
+**Signing points in the Documents and Training modules.**
+
+| Step | Who signs | Meaning |
+|---|---|---|
+| Document review and approval (DOC-3) | Each step's assignee in the PLT-4 workflow, except the version's author and submitter | The step's meaning |
+| Document obsolescence (DOC-7) | A user with `documents:approve` | QA Disposition |
+| Periodic-review reaffirmation (DOC-6) | A user with `documents:approve` | Reviewed by |
+| Read and understood (TRN-2) | The trainee | Trained — read and understood |
 
 **Signature manifest.** Name, meaning and timestamp in the tenant's timezone, plus the leading
 characters of the record hash, appear:
@@ -130,7 +211,55 @@ token.
   the user must then set a new one before signing.
 - Login and session unlock always use the password.
 
-## 3. Access control and sessions (PLT-1, PLT-8, SPEC §5.3)
+## 3. Approval workflows (PLT-4)
+
+The workflow engine is the approval authority. For document versions, deviations, CAPAs and
+change requests, the record's own module binds it to the engine (a record binding).
+
+**The record moves with each step, in the same request.**
+- Each approve or reject step changes the record's state inside the same request, before anyone is
+  notified.
+- Before anything is signed or saved, the module confirms the record can follow the step: it must
+  be awaiting that approval. Otherwise the step is refused with a clear error, the signing token is
+  not used and nothing is signed. The check and the change use the same server time, read once
+  per step, so they cannot disagree (for example about the day, either side of plant midnight).
+- If the record still cannot follow a step that has been signed and saved, the step is undone and
+  this is audited (`workflow_step_rolled_back`, with the cause). The error reaches the approver,
+  who can act again. The signature already given stays on record, because signatures are never
+  deleted; the audit event explains it.
+- People barred from approving a record (its author, submitter or originator) are left out of that
+  record's pending tasks and its "task assigned" notifications, and are refused if they try.
+
+**Submission only through the record's module.** These record types are submitted only through
+their own module, which checks the record first: for example, a document version must be a Draft
+and meet the CHG-6 change-control gate, and a deviation's investigation must be complete with its
+required CAPAs closed. The generic workflow submit endpoint refuses them.
+
+**Outcomes.**
+
+| Record | Final approval | Rejection back to the author | Other steps |
+|---|---|---|---|
+| Document version | Effective, or Approved until a future effective date | Draft | Under Review until the workflow reaches its final step, then Under Approval |
+| Deviation | Closed | Under Investigation | No change |
+| CAPA | Plan approved: In Progress; CAPA-6 retraining is requested | Draft | No change |
+| Change request | Approved | Rejected, with the mandatory comment | No change |
+
+**Document versions (DOC-2, DOC-3).**
+- **Effective date.** The final approver may choose the plant-local day the version becomes
+  Effective. Today, or no date, makes it Effective as it is signed. A later day leaves it Approved
+  until midnight that day at the plant, when a task that runs every 5 minutes makes it Effective
+  and supersedes the prior version, as an audited system event. Past dates, and dates on any step
+  but the final one, are refused before anything is signed.
+- **Withdraw.** The version's author or submitter can withdraw a version that is Under Review or
+  Under Approval back to Draft. A reason is mandatory and is recorded twice: on the version as
+  `workflow_withdrawn`, and on the document as the move to Draft. Signatures already given stay on
+  record; if the version is resubmitted, every step is signed again.
+- **Correcting a rejected draft.** A version's file never changes. A rejected draft is either
+  resubmitted unchanged, or cancelled and replaced by a new version.
+- **Obsolete documents.** An obsolete document cannot be revised, submitted or approved back into
+  use. A document cannot be obsoleted while a newer version is in progress.
+
+## 4. Access control and sessions (PLT-1, PLT-8, SPEC §5.3)
 
 **Accounts.** User accounts are unique and are deactivated, never deleted. A persistent "Logged in
 as {name}" banner and a fast "Switch user" button appear on the shop-floor scan pages.
@@ -185,7 +314,7 @@ approve / admin), edited by tenant administrators on the Roles page (`/api/v1/ad
   holding `admin:edit`; administrators then grant the rest deliberately. The Roles page flags any
   module that no non-administrator role holds.
 
-## 4. Time and data integrity (SPEC §5.4)
+## 5. Time and data integrity (SPEC §5.4)
 
 **Server time only.** All timestamps come from the server clock and are stored in UTC. Client
 timestamps are never trusted.
@@ -199,3 +328,15 @@ with the response).
 - The CSV audit export keeps UTC ISO timestamps so the data stays unambiguous.
 
 **Validated timezone.** The tenant timezone must be a valid IANA zone (validated on save).
+
+**Copies kept by other modules.** Modules never read each other's data. A module publishes facts as
+events, and the receiving module keeps a local copy:
+- training targets and document versions, from Documents;
+- training assignments, from Training;
+- qualification records, from Equipment;
+- change requests and CAPA retraining requests, from Quality.
+
+Each owning module re-sends its current data once a day, and after a server restart, so an update
+that was lost is restored. The receivers only update their copy, and Training never duplicates an
+assignment. A re-sent CAPA retraining request leaves alone anyone who has been reassigned, or has
+trained on that version, since the request.

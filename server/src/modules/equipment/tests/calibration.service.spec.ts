@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { getModelToken, MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
+  AuditAction,
   CalibrationDispositionOutcome,
   CalibrationRecordStatus,
   CalibrationResult,
@@ -17,6 +19,7 @@ import { AuditService } from '../../../platform/audit/audit.service';
 import { AuditEvent, AuditEventDocument, AuditEventSchema } from '../../../platform/audit/schemas/audit-event.schema';
 import { esignConfig } from '../../../platform/esign/config/esign.config';
 import { EsignService } from '../../../platform/esign/esign.service';
+import { hashEntitySnapshot } from '../../../platform/esign/snapshot-hash.util';
 import { Signature, SignatureSchema } from '../../../platform/esign/schemas/signature.schema';
 import { SigningTokenUsage, SigningTokenUsageSchema } from '../../../platform/esign/schemas/signing-token-usage.schema';
 import { NumberingService } from '../../../platform/numbering/numbering.service';
@@ -29,10 +32,12 @@ import { User, UserSchema } from '../../../platform/auth/schemas/user.schema';
 import { Department, DepartmentDocument, DepartmentSchema } from '../../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantDocument, TenantSchema } from '../../../platform/tenant/schemas/tenant.schema';
 import { CalibrationService } from '../calibration.service';
+import { formatDateInTimezone } from '../../../platform/notifications/due-date/due-date-scan.service';
 import { EquipmentService } from '../equipment.service';
 import { CalibrationAgency, CalibrationAgencySchema } from '../schemas/calibration-agency.schema';
 import { CalibrationRecord, CalibrationRecordDocument, CalibrationRecordSchema } from '../schemas/calibration-record.schema';
 import { CalibrationSchedule, CalibrationScheduleDocument, CalibrationScheduleSchema } from '../schemas/calibration-schedule.schema';
+import { MaintenanceTask, MaintenanceTaskSchema } from '../schemas/maintenance-task.schema';
 import { Equipment, EquipmentSchema } from '../schemas/equipment.schema';
 import { LogbookEntry, LogbookEntrySchema } from '../schemas/logbook-entry.schema';
 import { PmPlan, PmPlanSchema } from '../schemas/pm-plan.schema';
@@ -40,7 +45,7 @@ import { QualificationRecord, QualificationRecordSchema } from '../schemas/quali
 import { ReauthenticationModule } from '../../../platform/auth/reauthentication.module';
 
 class MemoryFileStorage implements FileStorage {
-  private readonly files = new Map<string, StoredFile>();
+  readonly files = new Map<string, StoredFile>();
   async put(key: string, buffer: Buffer, contentType: string): Promise<void> {
     this.files.set(key, { buffer, contentType });
   }
@@ -74,6 +79,8 @@ describe('EQP-4 EQP-5 CalibrationService', () => {
         ReauthenticationModule,
         MongooseModule.forFeature([
           { name: Equipment.name, schema: EquipmentSchema },
+          // EQP-7: EquipmentService checks for open maintenance tasks.
+          { name: MaintenanceTask.name, schema: MaintenanceTaskSchema },
           { name: Department.name, schema: DepartmentSchema },
           { name: Tenant.name, schema: TenantSchema },
           { name: User.name, schema: UserSchema },
@@ -237,10 +244,11 @@ describe('EQP-4 EQP-5 CalibrationService', () => {
     const equipment = await equipmentService.get(tenantId, equipmentId);
     expect(equipment.status).toBe(EquipmentStatus.DO_NOT_USE);
 
-    // EQP-1: the generic status endpoint may not touch DO_NOT_USE either way.
+    // EQP-1: the generic status endpoint may not release Do Not Use (only retire it).
     await expect(
       equipmentService.transitionStatus(tenantId, equipmentId, EquipmentStatus.UNDER_MAINTENANCE),
     ).rejects.toThrow(AppException);
+    await expect(equipmentService.transitionStatus(tenantId, equipmentId, EquipmentStatus.ACTIVE)).rejects.toThrow('cleared only by QA');
 
     // Verifying a FAIL result is rejected — only disposition applies to it.
     await expect(
@@ -386,5 +394,182 @@ describe('EQP-4 EQP-5 CalibrationService', () => {
     await expect(calibrationService.getSchedule(otherTenant, equipmentId)).rejects.toThrow(AppException);
     const due = await calibrationService.listDue(otherTenant);
     expect(due).toHaveLength(0);
+  });
+  describe('EQP-5 leaving quarantine', () => {
+    async function scheduled() {
+      const seeded = await seedEquipment();
+      await calibrationService.upsertSchedule(seeded.tenantId, seeded.equipmentId, actor, {
+        frequencyMonths: 12, parameters: 'pH 4/7/10', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-01',
+      });
+      return seeded;
+    }
+    const fail = (tenantId: string, equipmentId: string, date: string) =>
+      calibrationService.recordResult(tenantId, equipmentId, actor, date, CalibrationResult.FAIL, null, 'Drift beyond tolerance.', certificate());
+    const pass = (tenantId: string, equipmentId: string, date: string) =>
+      calibrationService.recordResult(tenantId, equipmentId, actor, date, CalibrationResult.PASS, null, null, certificate());
+    const dispose = (tenantId: string, equipmentId: string, recordId: string, outcome: CalibrationDispositionOutcome) =>
+      calibrationService.disposition(tenantId, equipmentId, recordId, { userId: qa.userId, tenantId, fullName: qa.fullName }, {
+        signingToken: 'unused-in-unit-test', outcome, note: 'QA decision.',
+      });
+    const status = async (tenantId: string, equipmentId: string) => (await equipmentService.get(tenantId, equipmentId)).status;
+
+    it('EQP-5: equipment QA kept in Do Not Use returns to service when QA verifies a later passing calibration (audited)', async () => {
+      const { tenantId, equipmentId } = await scheduled();
+      const failed = await fail(tenantId, equipmentId, '2026-01-01');
+      await dispose(tenantId, equipmentId, failed.id, CalibrationDispositionOutcome.RETAIN_DO_NOT_USE);
+      expect(await status(tenantId, equipmentId)).toBe(EquipmentStatus.DO_NOT_USE);
+
+      // Repaired and recalibrated.
+      const passed = await pass(tenantId, equipmentId, '2026-01-10');
+      await calibrationService.verify(tenantId, equipmentId, passed.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
+
+      expect(await status(tenantId, equipmentId)).toBe(EquipmentStatus.ACTIVE);
+      const release = await auditEventModel.findOne({ tenantId, entityId: equipmentId, reason: 'A passing calibration was verified by QA — released from Do Not Use.' }).lean();
+      expect(release).toMatchObject({ action: AuditAction.STATUS_CHANGE, actorName: qa.fullName });
+    });
+
+    it('EQP-5: one release does not clear two failures — the equipment stays Do Not Use while another failed result waits, even after a verified pass', async () => {
+      const { tenantId, equipmentId } = await scheduled();
+      const first = await fail(tenantId, equipmentId, '2026-01-01');
+      const second = await fail(tenantId, equipmentId, '2026-01-02');
+
+      await dispose(tenantId, equipmentId, first.id, CalibrationDispositionOutcome.RELEASE);
+      expect(await status(tenantId, equipmentId)).toBe(EquipmentStatus.DO_NOT_USE);
+
+      const passed = await pass(tenantId, equipmentId, '2026-01-10');
+      await calibrationService.verify(tenantId, equipmentId, passed.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
+      expect(await status(tenantId, equipmentId)).toBe(EquipmentStatus.DO_NOT_USE);
+
+      await dispose(tenantId, equipmentId, second.id, CalibrationDispositionOutcome.RELEASE);
+      expect(await status(tenantId, equipmentId)).toBe(EquipmentStatus.ACTIVE);
+    });
+
+    it('EQP-1 / EQP-5: quarantined equipment can be retired by hand (it never returns to use) but not released by hand', async () => {
+      const { tenantId, equipmentId } = await scheduled();
+      await fail(tenantId, equipmentId, '2026-01-01');
+      await expect(equipmentService.transitionStatus(tenantId, equipmentId, EquipmentStatus.ACTIVE)).rejects.toThrow(AppException);
+      const { after } = await equipmentService.transitionStatus(tenantId, equipmentId, EquipmentStatus.RETIRED);
+      expect(after.status).toBe(EquipmentStatus.RETIRED);
+    });
+  });
+  it('EQP-4: a calibration dated after today at the plant is refused — it would push the next due date past reality; today is accepted', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    await calibrationService.upsertSchedule(tenantId, equipmentId, actor, {
+      frequencyMonths: 12, parameters: 'pH 4/7/10', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-01',
+    });
+    const plantDay = (offsetDays: number) => formatDateInTimezone(new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000), 'Asia/Kolkata');
+
+    await expect(
+      calibrationService.recordResult(tenantId, equipmentId, actor, plantDay(1), CalibrationResult.PASS, null, null, certificate()),
+    ).rejects.toThrow('The calibration date cannot be in the future');
+    expect(await recordModel.countDocuments({ tenantId, equipmentId })).toBe(0);
+
+    const today = await calibrationService.recordResult(tenantId, equipmentId, actor, plantDay(0), CalibrationResult.PASS, null, null, certificate());
+    expect(today.result).toBe(CalibrationResult.PASS);
+  });
+  it('EQP-5 / EQP-7: QA\'s release keeps the equipment Under Maintenance while a breakdown\'s maintenance task is still open', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    await calibrationService.upsertSchedule(tenantId, equipmentId, actor, {
+      frequencyMonths: 12, parameters: 'pH 4/7/10', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-01',
+    });
+    await moduleRef.get(getModelToken(MaintenanceTask.name)).create({
+      tenantId, equipmentId, equipmentCode: 'EQP-0001', equipmentName: 'pH Meter', sourceLogbookEntryId: id(), status: 'open', verificationRequired: true,
+    });
+    const failed = await calibrationService.recordResult(tenantId, equipmentId, actor, '2026-01-01', CalibrationResult.FAIL, null, 'Drift.', certificate());
+    await calibrationService.disposition(tenantId, equipmentId, failed.id, { userId: qa.userId, tenantId, fullName: qa.fullName }, {
+      signingToken: 'unused-in-unit-test', outcome: CalibrationDispositionOutcome.RELEASE, note: 'Within acceptable risk.',
+    });
+    expect((await equipmentService.get(tenantId, equipmentId)).status).toBe(EquipmentStatus.UNDER_MAINTENANCE);
+  });
+  it('EQP-4 / EQP-5 segregation of duties: whoever recorded a calibration can neither verify nor disposition it; another QA user can', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    await calibrationService.upsertSchedule(tenantId, equipmentId, actor, {
+      frequencyMonths: 12, parameters: 'pH 4/7/10', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-01',
+    });
+    const recorder = { userId: actor.userId, tenantId, fullName: actor.fullName };
+    const passed = await calibrationService.recordResult(tenantId, equipmentId, actor, '2026-01-05', CalibrationResult.PASS, null, null, certificate());
+    const failed = await calibrationService.recordResult(tenantId, equipmentId, actor, '2026-01-06', CalibrationResult.FAIL, null, 'Drift.', certificate());
+
+    const ownVerify = calibrationService.verify(tenantId, equipmentId, passed.id, recorder);
+    await expect(ownVerify).rejects.toThrow('You recorded this calibration, so another user must verify or disposition it.');
+    await expect(ownVerify).rejects.toMatchObject({ status: 403 });
+    await expect(
+      calibrationService.disposition(tenantId, equipmentId, failed.id, recorder, { signingToken: 'unused-in-unit-test', outcome: CalibrationDispositionOutcome.RELEASE, note: 'Mine.' }),
+    ).rejects.toThrow('another user must verify or disposition it');
+    expect((await recordModel.findById(passed.id))!.status).toBe(CalibrationRecordStatus.PENDING_QA_VERIFICATION);
+
+    const verified = await calibrationService.verify(tenantId, equipmentId, passed.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
+    expect(verified.status).toBe(CalibrationRecordStatus.VERIFIED);
+  });
+  it('EQP-4: a verified calibration is next due the same calendar day a frequency later (12 months after 15 Jan 2026 is 15 Jan 2027)', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    await calibrationService.upsertSchedule(tenantId, equipmentId, actor, {
+      frequencyMonths: 12, parameters: 'pH 4/7/10', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-15',
+    });
+    const passed = await calibrationService.recordResult(tenantId, equipmentId, actor, '2026-01-15', CalibrationResult.PASS, null, null, certificate());
+    await calibrationService.verify(tenantId, equipmentId, passed.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
+    expect((await scheduleModel.findOne({ tenantId, equipmentId }))!.nextDueDate.toISOString()).toBe('2027-01-15T00:00:00.000Z');
+  });
+  describe('PLT-3 (Iron Rule 4) QA signatures on a calibration cover the result and its certificate', () => {
+    const sha256 = (buffer: Buffer) => createHash('sha256').update(buffer).digest('hex');
+    async function recorded(result: CalibrationResult) {
+      const seeded = await seedEquipment();
+      await calibrationService.upsertSchedule(seeded.tenantId, seeded.equipmentId, actor, {
+        frequencyMonths: 12, parameters: 'pH 4/7/10 buffers', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-01',
+      });
+      const record = await calibrationService.recordResult(
+        seeded.tenantId, seeded.equipmentId, actor, '2026-02-01', result, 'Max deviation 0.02 pH',
+        result === CalibrationResult.FAIL ? 'Drift beyond tolerance.' : null, certificate(),
+      );
+      return { ...seeded, record };
+    }
+    const expectedCalibration = (equipmentId: string, recordId: string, result: CalibrationResult) => ({
+      recordId,
+      equipmentId,
+      performedDate: '2026-02-01T00:00:00.000Z',
+      result,
+      toleranceNotes: 'Max deviation 0.02 pH',
+      impactAssessmentNote: result === CalibrationResult.FAIL ? 'Drift beyond tolerance.' : null,
+      recordedByUserId: actor.userId,
+      parameters: 'pH 4/7/10 buffers',
+      toleranceClass: 'Class A',
+      certificate: { name: 'cert.pdf', contentType: 'application/pdf', sha256: sha256(certificate().buffer) },
+    });
+
+    it('PLT-3 / EQP-4: the certificate hash is recorded at upload, and QA verification signs the readings, notes, recorder, schedule and certificate hash', async () => {
+      const { tenantId, equipmentId, record } = await recorded(CalibrationResult.PASS);
+      expect((await recordModel.findById(record.id))!.certificateSha256).toBe(sha256(certificate().buffer));
+
+      await calibrationService.verify(tenantId, equipmentId, record.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
+      const [signature] = await moduleRef.get(EsignService).findForEntity(tenantId, 'Equipment', equipmentId);
+      expect(signature.snapshotHash).toBe(hashEntitySnapshot({ action: 'verify', calibration: expectedCalibration(equipmentId, record.id, CalibrationResult.PASS) }));
+    });
+
+    it('PLT-3 / EQP-5: a QA disposition signs the decision and the failed result it was made on', async () => {
+      const { tenantId, equipmentId, record } = await recorded(CalibrationResult.FAIL);
+      await calibrationService.disposition(tenantId, equipmentId, record.id, { userId: qa.userId, tenantId, fullName: qa.fullName }, {
+        signingToken: 'unused-in-unit-test', outcome: CalibrationDispositionOutcome.RETAIN_DO_NOT_USE, note: 'Keep quarantined.', deviationRef: 'DEV-0007',
+      });
+      const [signature] = await moduleRef.get(EsignService).findForEntity(tenantId, 'Equipment', equipmentId);
+      expect(signature.snapshotHash).toBe(hashEntitySnapshot({
+        action: 'disposition',
+        outcome: CalibrationDispositionOutcome.RETAIN_DO_NOT_USE,
+        note: 'Keep quarantined.',
+        deviationRef: 'DEV-0007',
+        calibration: expectedCalibration(equipmentId, record.id, CalibrationResult.FAIL),
+      }));
+    });
+
+    it('PLT-3 (Iron Rule 4): a calibration whose stored certificate no longer matches the upload cannot be signed', async () => {
+      const { tenantId, equipmentId, record } = await recorded(CalibrationResult.PASS);
+      const stored = await recordModel.findById(record.id);
+      const storage = moduleRef.get<MemoryFileStorage>(FILE_STORAGE);
+      storage.files.set(stored!.certificateFileKey, { buffer: Buffer.from('ALTERED'), contentType: 'application/pdf' });
+
+      await expect(
+        calibrationService.verify(tenantId, equipmentId, record.id, { userId: qa.userId, tenantId, fullName: qa.fullName }),
+      ).rejects.toThrow('The stored calibration certificate no longer matches the file that was uploaded');
+      expect((await recordModel.findById(record.id))!.status).toBe(CalibrationRecordStatus.PENDING_QA_VERIFICATION);
+    });
   });
 });

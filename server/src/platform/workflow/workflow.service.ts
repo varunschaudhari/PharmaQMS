@@ -18,6 +18,7 @@ import {
 import { Model } from 'mongoose';
 import { AppException } from '../../common/exceptions/app.exception';
 import { User, UserDocument } from '../auth/schemas/user.schema';
+import { AuditService } from '../audit/audit.service';
 import { EsignService } from '../esign/esign.service';
 import {
   WorkflowInstance,
@@ -29,6 +30,8 @@ import {
   WorkflowTemplateStep,
 } from './schemas/workflow-template.schema';
 import { WorkflowEntityLabelRegistry, workflowEntityKey } from './workflow-entity-label.registry';
+import { WorkflowRecordBindingRegistry, type WorkflowRecordChange } from './workflow-record-binding.registry';
+import { WorkflowExcludedApproversRegistry } from './workflow-excluded-approvers.registry';
 
 export interface CreateWorkflowTemplateInput {
   tenantId: string;
@@ -56,8 +59,11 @@ export class WorkflowService {
     @InjectModel(WorkflowInstance.name) private readonly instanceModel: Model<WorkflowInstanceDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     private readonly esignService: EsignService,
+    private readonly auditService: AuditService,
     private readonly eventEmitter: EventEmitter2,
     private readonly labelRegistry: WorkflowEntityLabelRegistry,
+    private readonly recordBindings: WorkflowRecordBindingRegistry,
+    private readonly excludedApproverRules: WorkflowExcludedApproversRegistry,
   ) {}
 
   async createTemplate(input: CreateWorkflowTemplateInput): Promise<WorkflowTemplateData> {
@@ -160,10 +166,42 @@ export class WorkflowService {
     return { before, after: toInstanceData(instance, template) };
   }
 
+  // DOC-3 (decision recorded 2026-12-07 with the developer): the record's module takes a submission
+  // back to draft — its own endpoint decides who may (e.g. a document version's author or
+  // submitter) and audits it. Nothing is signed; the instance can be submitted again.
+  async withdraw(
+    tenantId: string,
+    entityType: string,
+    entityId: string,
+    actor: WorkflowActor,
+    reason: string,
+  ): Promise<{ before: Record<string, unknown>; after: WorkflowInstanceData }> {
+    const instance = await this.instanceModel.findOne({ tenantId, entityType, entityId });
+    if (!instance) {
+      throw new AppException(ErrorCode.NOT_FOUND, 'Workflow instance not found.', HttpStatus.NOT_FOUND);
+    }
+    try {
+      assertWorkflowActionAllowed(instance.status, WorkflowAction.WITHDRAW);
+    } catch (error) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, error instanceof Error ? error.message : 'Cannot withdraw.', HttpStatus.BAD_REQUEST);
+    }
+    const template = await this.findTemplateByIdOrThrow(tenantId, instance.templateId.toString());
+    const before = instanceSnapshot(instance);
+    const fromStepIndex = instance.currentStepIndex;
+    instance.status = WorkflowInstanceStatus.DRAFT;
+    instance.currentStepIndex = -1;
+    instance.currentStepRoleId = null;
+    instance.overrideAssigneeUserId = null;
+    await instance.save();
+    await this.emitStepChanged(instance, template, WorkflowAction.WITHDRAW, before.status as WorkflowInstanceStatus, fromStepIndex, actor, reason);
+    return { before, after: toInstanceData(instance, template) };
+  }
+
   async getInstance(tenantId: string, instanceId: string): Promise<WorkflowInstanceData> {
     const instance = await this.findInstanceOrThrow(tenantId, instanceId);
     const template = await this.findTemplateByIdOrThrow(tenantId, instance.templateId.toString());
-    return toInstanceData(instance, template);
+    // Segregation of duties: so the approval page can tell an excluded user why they cannot act.
+    return { ...toInstanceData(instance, template), excludedApproverUserIds: await this.excludedApprovers(instance) };
   }
 
   // Read-time join for entity detail pages — the workflow instance is the approval-state
@@ -184,7 +222,7 @@ export class WorkflowService {
   // PLT-4: the caller's own queue only (assigned by role or by reassignment), each task carrying
   // a readable label for its record from the owning module (see WorkflowEntityLabelRegistry).
   async myPendingTasks(tenantId: string, actor: WorkflowActor): Promise<PendingWorkflowTaskData[]> {
-    const instances = await this.instanceModel
+    let instances = await this.instanceModel
       .find({
         tenantId,
         status: WorkflowInstanceStatus.IN_PROGRESS,
@@ -195,6 +233,13 @@ export class WorkflowService {
       })
       .sort({ updatedAt: 1 })
       .exec();
+
+    // Segregation of duties: records the caller may never approve (their own) are not their tasks.
+    const actionable: typeof instances = [];
+    for (const instance of instances) {
+      if (!(await this.excludedApprovers(instance)).includes(actor.userId)) actionable.push(instance);
+    }
+    instances = actionable;
 
     const templateIds = [...new Set(instances.map((instance) => instance.templateId.toString()))];
     const templates = await this.templateModel.find({ tenantId, _id: { $in: templateIds } });
@@ -226,7 +271,7 @@ export class WorkflowService {
     if (dto.action === WorkflowAction.REASSIGN) {
       return this.reassign(tenantId, instance, template, actor, dto.userId, dto.reason);
     }
-    return this.approve(instance, template, actor, dto.signingToken, dto.entitySnapshot, dto.comment ?? null);
+    return this.approve(instance, template, actor, dto.signingToken, dto.entitySnapshot, dto.comment ?? null, dto.effectiveDate ?? null);
   }
 
   private async approve(
@@ -236,10 +281,29 @@ export class WorkflowService {
     signingToken: string,
     entitySnapshot: Record<string, unknown>,
     comment: string | null,
+    effectiveDate: string | null,
   ) {
     assertWorkflowActionAllowed(instance.status, WorkflowAction.APPROVE);
     const step = this.currentStepOrThrow(template, instance.currentStepIndex);
+    await this.assertNotExcludedApprover(instance, actor.userId);
     this.assertEligibleAssignee(instance, step, actor);
+
+    const isFinalStep = instance.currentStepIndex >= template.steps.length - 1;
+    const change = recordChange(instance, template, actor, comment, WorkflowAction.APPROVE, {
+      toStatus: isFinalStep ? WorkflowInstanceStatus.APPROVED : WorkflowInstanceStatus.IN_PROGRESS,
+      toStepIndex: isFinalStep ? instance.currentStepIndex : instance.currentStepIndex + 1,
+      effectiveDate,
+    });
+    // PLT-4: the record's module may refuse the step before the token is consumed or anything
+    // is signed or saved.
+    const binding = this.recordBindings.get(instance.entityType);
+    if (effectiveDate && !binding) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, 'This record does not take an effective date.', HttpStatus.BAD_REQUEST);
+    }
+    await binding?.assertCanApply(change);
+    // PLT-3 / Iron Rule 4: a bound record's signed content is built on the server from the stored
+    // record; the caller's snapshot is used only for record types without a binding.
+    const signedSnapshot = binding ? await binding.buildSignatureSnapshot(change.tenantId, change.entityId) : entitySnapshot;
 
     // PLT-3 / Iron Rule 4: approving IS an e-signature. verifyAndConsumeSigningToken enforces a
     // fresh, single-use credential challenge — a valid session alone is never sufficient.
@@ -251,13 +315,13 @@ export class WorkflowService {
       meaning: step.signatureMeaning,
       entityType: instance.entityType,
       entityId: instance.entityId,
-      entitySnapshot,
+      entitySnapshot: signedSnapshot,
       reason: comment,
     });
 
     const before = instanceSnapshot(instance);
     const fromStepIndex = instance.currentStepIndex;
-    const isFinalStep = instance.currentStepIndex >= template.steps.length - 1;
+    const previous = instancePosition(instance);
 
     if (isFinalStep) {
       instance.status = WorkflowInstanceStatus.APPROVED;
@@ -269,6 +333,8 @@ export class WorkflowService {
     instance.overrideAssigneeUserId = null;
     await instance.save();
 
+    // PLT-4: the record follows its workflow inside this request, before anyone is notified.
+    await this.applyOrUndo(binding, change, instance, previous);
     await this.emitStepChanged(instance, template, WorkflowAction.APPROVE, before.status as WorkflowInstanceStatus, fromStepIndex, actor, comment);
 
     return {
@@ -287,23 +353,37 @@ export class WorkflowService {
   ) {
     assertWorkflowActionAllowed(instance.status, WorkflowAction.REJECT);
     const step = this.currentStepOrThrow(template, instance.currentStepIndex);
+    await this.assertNotExcludedApprover(instance, actor.userId);
     this.assertEligibleAssignee(instance, step, actor);
+
+    const backToDraft = step.rejectToStepIndex === null || step.rejectToStepIndex === undefined;
+    const change = recordChange(instance, template, actor, comment, WorkflowAction.REJECT, {
+      toStatus: backToDraft ? WorkflowInstanceStatus.DRAFT : WorkflowInstanceStatus.IN_PROGRESS,
+      toStepIndex: backToDraft ? -1 : (step.rejectToStepIndex as number),
+      effectiveDate: null,
+    });
+    // PLT-4: the record's module may refuse the step before anything is saved.
+    const binding = this.recordBindings.get(instance.entityType);
+    await binding?.assertCanApply(change);
 
     const before = instanceSnapshot(instance);
     const fromStepIndex = instance.currentStepIndex;
+    const previous = instancePosition(instance);
 
-    if (step.rejectToStepIndex === null || step.rejectToStepIndex === undefined) {
+    if (backToDraft) {
       instance.status = WorkflowInstanceStatus.DRAFT;
       instance.currentStepIndex = -1;
       instance.currentStepRoleId = null;
     } else {
       instance.status = WorkflowInstanceStatus.IN_PROGRESS;
-      instance.currentStepIndex = step.rejectToStepIndex;
-      instance.currentStepRoleId = template.steps[step.rejectToStepIndex].roleId.toString();
+      instance.currentStepIndex = change.toStepIndex;
+      instance.currentStepRoleId = template.steps[change.toStepIndex].roleId.toString();
     }
     instance.overrideAssigneeUserId = null;
     await instance.save();
 
+    // PLT-4: the record follows its workflow inside this request, before anyone is notified.
+    await this.applyOrUndo(binding, change, instance, previous);
     await this.emitStepChanged(instance, template, WorkflowAction.REJECT, before.status as WorkflowInstanceStatus, fromStepIndex, actor, comment);
 
     return {
@@ -312,6 +392,37 @@ export class WorkflowService {
       auditAction: AuditAction.WORKFLOW_REJECTED,
       comment,
     };
+  }
+
+  // PLT-4: moves the record with its saved step. If the record cannot follow, the step is undone
+  // (audited, with the cause) so the instance never stays ahead of its record and the approver
+  // can act again; the error then reaches the caller. Signatures are append-only, so one given
+  // for an undone step stays on record (the audit event says why).
+  private async applyOrUndo(
+    binding: ReturnType<WorkflowRecordBindingRegistry['get']>,
+    change: WorkflowRecordChange,
+    instance: WorkflowInstanceDocument,
+    previous: InstancePosition,
+  ): Promise<void> {
+    if (!binding) return;
+    try {
+      await binding.apply(change);
+    } catch (error) {
+      const undone = instancePosition(instance);
+      Object.assign(instance, previous);
+      await instance.save();
+      await this.auditService.record({
+        tenantId: change.tenantId,
+        actor: change.actor,
+        entityType: instance.entityType,
+        entityId: instance.entityId,
+        action: AuditAction.WORKFLOW_STEP_ROLLED_BACK,
+        before: { ...undone },
+        after: { ...previous },
+        reason: `The record could not follow this ${change.action} step, so the step was undone: ${error instanceof Error ? error.message : String(error)}`,
+      });
+      throw error;
+    }
   }
 
   private async reassign(
@@ -327,6 +438,14 @@ export class WorkflowService {
     const targetUser = await this.userModel.findOne({ _id: targetUserId, tenantId, isActive: true });
     if (!targetUser) {
       throw new AppException(ErrorCode.NOT_FOUND, 'Target user not found or inactive.', HttpStatus.NOT_FOUND);
+    }
+    // Segregation of duties: a step is never handed to a user who may not approve the record.
+    if ((await this.excludedApprovers(instance)).includes(targetUserId)) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        'This user wrote or submitted the record, so the step cannot be reassigned to them.',
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     const before = instanceSnapshot(instance);
@@ -372,6 +491,22 @@ export class WorkflowService {
       throw new AppException(
         ErrorCode.PERMISSION_DENIED,
         'You are not an eligible assignee for this workflow step.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+  }
+
+  // PLT-4 segregation of duties: the users the record's module names as never approving it (see
+  // WorkflowExcludedApproversRegistry) — e.g. a document version's author and submitter.
+  private excludedApprovers(instance: WorkflowInstanceDocument): Promise<string[]> {
+    return this.excludedApproverRules.resolve(instance.tenantId.toString(), instance.entityType, instance.entityId, instance.submittedByUserId ?? null);
+  }
+
+  private async assertNotExcludedApprover(instance: WorkflowInstanceDocument, userId: string): Promise<void> {
+    if ((await this.excludedApprovers(instance)).includes(userId)) {
+      throw new AppException(
+        ErrorCode.PERMISSION_DENIED,
+        'You wrote or submitted this record, so another user must approve or reject it.',
         HttpStatus.FORBIDDEN,
       );
     }
@@ -459,10 +594,54 @@ export class WorkflowService {
       toStepName: toStep ? toStep.name : null,
       overrideAssigneeUserId: instance.overrideAssigneeUserId,
       submittedByUserId: instance.submittedByUserId,
+      excludedApproverUserIds: toStep ? await this.excludedApprovers(instance) : [],
       entityLabel: await this.recordLabel(instance.tenantId.toString(), instance.entityType, instance.entityId),
     };
     this.eventEmitter.emit(WORKFLOW_STEP_CHANGED_EVENT, event);
   }
+}
+
+// PLT-4: the step about to be applied, for the record's binding (WorkflowRecordBindingRegistry).
+function recordChange(
+  instance: WorkflowInstanceDocument,
+  template: WorkflowTemplateDocument,
+  actor: WorkflowActor,
+  comment: string | null,
+  action: WorkflowRecordChange['action'],
+  to: { toStatus: WorkflowInstanceStatus; toStepIndex: number; effectiveDate: string | null },
+): WorkflowRecordChange {
+  return {
+    tenantId: instance.tenantId.toString(),
+    entityType: instance.entityType,
+    entityId: instance.entityId,
+    action,
+    fromStatus: instance.status,
+    toStatus: to.toStatus,
+    fromStepIndex: instance.currentStepIndex,
+    toStepIndex: to.toStepIndex,
+    stepCount: template.steps.length,
+    actor: { userId: actor.userId, fullName: actor.fullName },
+    comment,
+    effectiveDate: to.effectiveDate,
+    decidedAt: new Date(),
+  };
+}
+
+// PLT-4: where an instance stands — what applyOrUndo puts back if the record cannot follow a step.
+interface InstancePosition {
+  status: WorkflowInstanceStatus;
+  currentStepIndex: number;
+  currentStepRoleId: string | null;
+  overrideAssigneeUserId: string | null;
+}
+
+function instancePosition(instance: WorkflowInstanceDocument): InstancePosition {
+  return {
+    status: instance.status,
+    currentStepIndex: instance.currentStepIndex,
+    currentStepRoleId: instance.currentStepRoleId ?? null,
+    overrideAssigneeUserId: instance.overrideAssigneeUserId ?? null,
+  };
 }
 
 function instanceSnapshot(instance: WorkflowInstanceDocument): Record<string, unknown> {
@@ -519,5 +698,6 @@ function toInstanceData(instance: WorkflowInstanceDocument, template: WorkflowTe
     currentStep,
     overrideAssigneeUserId: instance.overrideAssigneeUserId,
     totalSteps: templateData.steps.length,
+    submittedByUserId: instance.submittedByUserId ?? null,
   };
 }

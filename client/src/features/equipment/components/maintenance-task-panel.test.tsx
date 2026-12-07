@@ -15,7 +15,10 @@ const { fetchMaintenanceTasksForEquipment, closeMaintenanceTask, verifyMaintenan
 vi.mock('../../../lib/equipment-api', () => ({ fetchMaintenanceTasksForEquipment, closeMaintenanceTask, verifyMaintenanceTask }));
 
 const { challengeSignature } = vi.hoisted(() => ({ challengeSignature: vi.fn() }));
-vi.mock('../../../lib/esign-api', () => ({ challengeSignature }));
+vi.mock('../../../lib/esign-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/esign-api')>()),
+  challengeSignature,
+}));
 
 function renderPanel(permissions: PermissionKey[]) {
   localStorage.clear();
@@ -72,5 +75,12 @@ describe('EQP-7 MaintenanceTaskPanel', () => {
     renderPanel([]);
     await waitFor(() => expect(screen.getByText('Open')).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Close (completion note)' })).not.toBeInTheDocument();
+  });
+  it('EQP-7: the engineer who completed a task is not offered Verify — another user must verify it', async () => {
+    // The signed-in test user is user-1.
+    fetchMaintenanceTasksForEquipment.mockResolvedValue([{ ...baseTask, status: 'pending_verification', engineerCompletionNote: 'Replaced the seal.', completedByUserId: 'user-1' }]);
+    renderPanel(['equipment:approve', 'equipment:edit']);
+    expect(await screen.findByText('You completed this task, so another user must verify it.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Verify' })).not.toBeInTheDocument();
   });
 });

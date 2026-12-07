@@ -7,6 +7,7 @@ import { FormField } from '../../../components/ui/form-field';
 import { TwoStepSignDialog } from '../../../components/ui/two-step-sign-dialog';
 import { useAuth } from '../../auth/context/auth-context';
 import { extractErrorMessage } from '../../../lib/api-error';
+import { signaturesQueryKey } from '../../../lib/esign-api';
 import { completePmTask, fetchPmPlan, fetchPmTasksForEquipment, upsertPmPlan } from '../../../lib/equipment-api';
 import { formatDate } from '../../../lib/tenant-time';
 
@@ -31,6 +32,8 @@ export function PmPanel({ equipmentId }: { equipmentId: string }) {
     void queryClient.invalidateQueries({ queryKey: ['pm-plan', equipmentId] });
     void queryClient.invalidateQueries({ queryKey: ['pm-tasks', equipmentId] });
     void queryClient.invalidateQueries({ queryKey: ['equipment-status-card', equipmentId] });
+    void queryClient.invalidateQueries({ queryKey: ['audit-history', 'Equipment', equipmentId] });
+    void queryClient.invalidateQueries({ queryKey: signaturesQueryKey('Equipment', equipmentId) });
   }
 
   const planMutation = useMutation({

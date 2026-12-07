@@ -1,14 +1,15 @@
-import { SignatureMeaning } from '@pharmaqms/shared';
+import { SignatureMeaning, type TrainingAssignmentData } from '@pharmaqms/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { PageHeader } from '../../../components/ui/page-header';
 import { SignatureDialog } from '../../../components/ui/signature-dialog';
 import { extractErrorMessage } from '../../../lib/api-error';
-import { completeTrainingAssignment, fetchMyTrainingAssignments } from '../../../lib/training-api';
+import { completeTrainingAssignment, fetchMyTrainingAssignments, openAssignedDocument } from '../../../lib/training-api';
 import { TrainingAssessmentQuiz } from '../components/training-assessment-quiz';
-import { formatDate } from '../../../lib/tenant-time';
+import { formatDate, formatDateTime } from '../../../lib/tenant-time';
 
 // TRN-2: read-and-understood flow, mobile-first (SPEC §7.2 "works on mobile") — narrow card
 // layout rather than a wide table so it renders equally well on a phone or the desktop shell.
@@ -22,6 +23,25 @@ export function MyTrainingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [signingAssignmentId, setSigningAssignmentId] = useState<string | null>(null);
   const [quizAssignmentId, setQuizAssignmentId] = useState<string | null>(null);
+  const [openingAssignmentId, setOpeningAssignmentId] = useState<string | null>(null);
+
+  // TRN-2: open the assigned version's document; signing is offered once it has been opened.
+  async function handleOpen(assignment: TrainingAssignmentData): Promise<void> {
+    setOpeningAssignmentId(assignment.id);
+    try {
+      await openAssignedDocument(assignment);
+      setError(null);
+      await queryClient.invalidateQueries({ queryKey: ['my-trainings'] });
+    } catch (err) {
+      setError(
+        isAxiosError(err) && err.response?.status === 403
+          ? 'You do not have permission to view documents. Ask your administrator to give your role Documents view access.'
+          : (extractErrorMessage(err) ?? 'The document could not be opened.'),
+      );
+    } finally {
+      setOpeningAssignmentId(null);
+    }
+  }
 
   async function handleSign(signingToken: string): Promise<void> {
     if (!signingAssignmentId) return;
@@ -61,6 +81,17 @@ export function MyTrainingsPage() {
                     {assignment.isOverdue ? 'Overdue' : 'Due'} {formatDate(assignment.dueDate)}
                   </p>
                 )}
+                {/* TRN-2: step 1 — open the document (again after it moves to a new version). */}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void handleOpen(assignment)}
+                  isLoading={openingAssignmentId === assignment.id}
+                  className="mt-3 w-full"
+                >
+                  Open document
+                </Button>
+                {assignment.openedAt && <p className="mt-1 text-xs text-neutral-500">Opened {formatDateTime(assignment.openedAt)}</p>}
                 {/* TRN-6: "Retraining required" is derived — an attempt exists but hasn't passed yet. */}
                 {assignment.assessment && assignment.assessment.attemptCount > 0 && !assignment.assessment.passed && (
                   <p className="mt-1 text-xs font-semibold text-warning-600">
@@ -79,9 +110,18 @@ export function MyTrainingsPage() {
                     Take assessment
                   </Button>
                 ) : (
-                  <Button type="button" variant="primary" onClick={() => setSigningAssignmentId(assignment.id)} className="mt-3 w-full">
-                    I have read and understood this document
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      disabled={!assignment.openedAt}
+                      onClick={() => setSigningAssignmentId(assignment.id)}
+                      className="mt-3 w-full"
+                    >
+                      I have read and understood this document
+                    </Button>
+                    {!assignment.openedAt && <p className="mt-1 text-xs text-neutral-500">Open the document before signing.</p>}
+                  </>
                 )}
               </Card>
             </li>

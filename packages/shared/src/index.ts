@@ -11,6 +11,8 @@ export * from './room-transitions';
 export * from './room-status';
 export * from './material-lot-transitions';
 export * from './training-assessment-transitions';
+export * from './training-assignment-transitions';
+export * from './training-session-check-in';
 export * from './calibration-agency-transitions';
 export * from './spare-part-transitions';
 export * from './datetime';

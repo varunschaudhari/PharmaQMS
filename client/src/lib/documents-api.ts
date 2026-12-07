@@ -85,14 +85,29 @@ export interface CreateVersionInput {
   bump: 'major' | 'minor';
   changeSummary: string;
   file: File;
+  // DOC-1/DOC-2: only when this version brings a new title.
+  title?: string;
 }
 
 export async function createDocumentVersion(id: string, input: CreateVersionInput): Promise<DocumentVersionData> {
   const form = new FormData();
   form.append('bump', input.bump);
   form.append('changeSummary', input.changeSummary);
+  if (input.title !== undefined) form.append('title', input.title);
   form.append('file', input.file);
   const response = await apiClient.post(`/documents/${id}/versions`, form);
+  return response.data.data;
+}
+
+// Iron Rule 3 / DOC-2: a draft is cancelled (never deleted); the optional reason is audited.
+export async function cancelDocumentVersion(id: string, versionId: string, reason: string): Promise<DocumentVersionData> {
+  const response = await apiClient.post(`/documents/${id}/versions/${versionId}/cancel`, reason.trim() ? { reason: reason.trim() } : {});
+  return response.data.data;
+}
+
+// DOC-3: the author or submitter takes a version back from review/approval to Draft (reason required).
+export async function withdrawDocumentVersion(id: string, versionId: string, reason: string): Promise<DocumentVersionData> {
+  const response = await apiClient.post(`/documents/${id}/versions/${versionId}/withdraw`, { reason: reason.trim() });
   return response.data.data;
 }
 

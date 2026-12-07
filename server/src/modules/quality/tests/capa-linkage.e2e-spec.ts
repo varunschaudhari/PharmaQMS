@@ -15,6 +15,8 @@ import { NumberingScheme, NumberingSchemeDocument } from '../../../platform/numb
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
 import { DocumentDirectoryService } from '../mirrors/document-directory.service';
 import { RecordDirectoryService } from '../mirrors/record-directory.service';
+import { TrainingService } from '../../training/training.service';
+import { CapaService } from '../capa.service';
 
 const PASSWORD = 'Correct1!';
 
@@ -225,8 +227,12 @@ describe('CAPA-6 CAPA-7 retraining and document-revision actions', () => {
     expect(early.body.error.message).toContain('2 of 2');
 
     for (const token of [traineeToken, operatorToken]) {
-      const mine = (await request(server()).get('/api/v1/training/my-assignments').set(auth(token))).body.data as Array<{ id: string; versionId: string }>;
+      const mine = (await request(server()).get('/api/v1/training/my-assignments').set(auth(token))).body.data as Array<{ id: string; versionId: string; userId: string }>;
       const assignment = mine.find((entry) => entry.versionId === effectiveVersionId)!;
+      // TRN-2: what Documents reports when it serves the file (this test's document exists only in Quality's copy).
+      await app.get(TrainingService).recordDocumentOpened({
+        tenantId, documentId, versionId: effectiveVersionId, userId: assignment.userId, userFullName: 'Trainee', openedAt: new Date().toISOString(),
+      });
       await request(server())
         .post(`/api/v1/training/assignments/${assignment.id}/complete`)
         .set(auth(token))
@@ -240,6 +246,13 @@ describe('CAPA-6 CAPA-7 retraining and document-revision actions', () => {
       'retraining progress to reach 2 of 2',
     );
     expect(progressed.actions[0].retraining).toMatchObject({ total: 2, trained: 2, docNumber: 'SOP-PROD-007', versionLabel: '2.0' });
+
+    // PLT-6 repair: the daily re-send of open retraining requests asks nobody to retrain twice.
+    expect(await app.get(CapaService).republishRetrainingRequests(tenantId)).toBe(1);
+    for (const token of [traineeToken, operatorToken]) {
+      const mine = (await request(server()).get('/api/v1/training/my-assignments').set(auth(token))).body.data as Array<{ versionId: string; status: string }>;
+      expect(mine.filter((entry) => entry.versionId === effectiveVersionId && entry.status === 'pending')).toHaveLength(0);
+    }
 
     const signed = await request(server())
       .post(`/api/v1/quality/capas/${capa.id}/actions/${actionId}/complete`)

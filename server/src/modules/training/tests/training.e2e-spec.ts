@@ -131,7 +131,8 @@ describe('TRN-1 TRN-2 TRN-3 TRN-4 TRN-5 Training HTTP surface', () => {
     const qaHeadRole = await roleModel.create({ tenantId, name: 'QA Head', permissions: [] });
     await userModel.create({ tenantId, email: 'qh@example.com', fullName: 'Quinn Qahead', passwordHash, roleId: qaHeadRole._id });
 
-    const operatorRole = await roleModel.create({ tenantId, name: 'Operator', permissions: [] });
+    // TRN-2: a trainee opens the documents they train on, so the role needs Documents view.
+    const operatorRole = await roleModel.create({ tenantId, name: 'Operator', permissions: ['documents:view'] });
     operatorRoleId = operatorRole._id.toString();
     const operatorUser = await userModel.create({ tenantId, email: 'operator@example.com', fullName: 'Olive Operator', passwordHash, roleId: operatorRole._id });
     operatorUserId = operatorUser._id.toString();
@@ -203,10 +204,36 @@ describe('TRN-1 TRN-2 TRN-3 TRN-4 TRN-5 Training HTTP surface', () => {
     expect(assignment!.versionLabel).toBe('1.0');
   });
 
-  it('TRN-2: the operator reads and e-signs "Trained — read and understood" to complete it', async () => {
+  it('TRN-2: the operator opens the document, then e-signs "Trained — read and understood" to complete it', async () => {
     const assignment = await waitForAssignment(operatorToken, 'SOP-QA-001');
-    const signingToken = await challenge(operatorToken);
 
+    const unopened = await request(server())
+      .post(`/api/v1/training/assignments/${assignment!.id}/complete`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({ signingToken: await challenge(operatorToken) });
+    expect(unopened.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(unopened.body.error.message).toBe('Open the document before signing that you have read and understood it.');
+
+    // Opening is recorded when the server serves the file to the trainee — not when anyone else
+    // downloads it, and there is no endpoint to mark it opened.
+    const { documentId, versionId } = assignment as unknown as { documentId: string; versionId: string };
+    const fileUrl = `/api/v1/documents/${documentId}/versions/${versionId}/file`;
+    expect((await request(server()).get(fileUrl).set('Authorization', `Bearer ${adminToken}`)).status).toBe(HttpStatus.OK);
+    const removed = await request(server()).post(`/api/v1/training/assignments/${assignment!.id}/opened`).set('Authorization', `Bearer ${operatorToken}`);
+    expect(removed.status).toBe(HttpStatus.NOT_FOUND);
+    const stillUnopened = await waitForAssignment(operatorToken, 'SOP-QA-001');
+    expect((stillUnopened as unknown as { openedAt: string | null }).openedAt).toBeNull();
+
+    const file = await request(server()).get(fileUrl).set('Authorization', `Bearer ${operatorToken}`);
+    expect(file.status).toBe(HttpStatus.OK);
+    const opened = await waitForAssignment(operatorToken, 'SOP-QA-001');
+    expect((opened as unknown as { openedAt: string | null }).openedAt).not.toBeNull();
+    const history = await request(server())
+      .get(`/api/v1/audit/TrainingAssignment/${assignment!.id}/history?limit=50`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect((history.body.data as Array<{ action: string }>).map((event) => event.action)).toContain('training_document_opened');
+
+    const signingToken = await challenge(operatorToken);
     const complete = await request(server())
       .post(`/api/v1/training/assignments/${assignment!.id}/complete`)
       .set('Authorization', `Bearer ${operatorToken}`)
@@ -319,5 +346,56 @@ describe('TRN-1 TRN-2 TRN-3 TRN-4 TRN-5 Training HTTP surface', () => {
 
     const matrix = await request(server()).get('/api/v1/training/matrix').set('Authorization', `Bearer ${outsiderToken}`);
     expect(matrix.body.data).toEqual([]);
+  });
+
+  it('TRN-4 / PLT-3: the employee record shows each completed training with its read-and-understood signature; pending rows have none', async () => {
+    const response = await request(server())
+      .get(`/api/v1/training/employees/${operatorUserId}/record`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(response.status).toBe(HttpStatus.OK);
+    type Row = { versionLabel: string; status: string; signature: { userId: string; meaning: string; signedAt: string } | null };
+    const rows = (response.body.data as Row[]).filter((row) => ['1.0', '2.0'].includes(row.versionLabel));
+
+    const completed = rows.find((row) => row.versionLabel === '1.0')!;
+    expect(completed.status).toBe('completed');
+    expect(completed.signature).toMatchObject({ userId: operatorUserId, meaning: SignatureMeaning.TRAINED_READ_AND_UNDERSTOOD });
+    expect(Date.parse(completed.signature!.signedAt)).not.toBeNaN();
+
+    const pending = rows.find((row) => row.versionLabel === '2.0')!;
+    expect(pending.status).toBe('pending');
+    expect(pending.signature).toBeNull();
+  });
+
+  // Runs last: obsoletes SOP-QA-001.
+  it('TRN-3 / DOC-7: obsoleting the document closes the pending training as "No longer required" (audited) and keeps the completed record', async () => {
+    const documents = await request(server()).get('/api/v1/documents').set('Authorization', `Bearer ${adminToken}`);
+    const document = (documents.body.data as Array<{ id: string; docNumber: string }>).find((d) => d.docNumber === 'SOP-QA-001')!;
+    const obsoleted = await request(server())
+      .post(`/api/v1/documents/${document.id}/obsolete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ signingToken: await challenge(adminToken), reason: 'Replaced by SOP-QA-014.' });
+    expect(obsoleted.status).toBe(HttpStatus.CREATED);
+
+    type Row = { id: string; versionLabel: string; status: string; closedReason: string | null };
+    let rows: Row[] = [];
+    const start = Date.now();
+    do {
+      rows = (await request(server()).get('/api/v1/training/my-assignments').set('Authorization', `Bearer ${operatorToken}`)).body.data as Row[];
+      if (rows.find((row) => row.versionLabel === '2.0')?.status === 'not_required') break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    } while (Date.now() - start < 5000);
+
+    const closed = rows.find((row) => row.versionLabel === '2.0')!;
+    expect(closed).toMatchObject({ status: 'not_required', closedReason: 'The document is no longer Effective (made obsolete).' });
+    expect(rows.find((row) => row.versionLabel === '1.0')!.status).toBe('completed');
+
+    const history = await request(server())
+      .get(`/api/v1/audit/TrainingAssignment/${closed.id}/history?limit=50`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    const event = (history.body.data as Array<{ action: string; reason: string | null }>).find((e) => e.action === 'training_not_required');
+    expect(event?.reason).toBe('The document is no longer Effective (made obsolete).');
+
+    const overdue = await request(server()).get('/api/v1/training/overdue').set('Authorization', `Bearer ${adminToken}`);
+    expect((overdue.body.data as Row[]).map((row) => row.id)).not.toContain(closed.id);
   });
 });

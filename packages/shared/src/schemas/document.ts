@@ -11,16 +11,29 @@ export const createDocumentRequestSchema = z.object({
 });
 export type CreateDocumentRequest = z.infer<typeof createDocumentRequestSchema>;
 
-export const updateDocumentRequestSchema = z.object({
-  title: z.string().min(1).optional(),
-  reviewFrequencyMonths: z.coerce.number().int().min(1).max(120).optional(),
-});
+// DOC-1: the title can be corrected here only on a never-submitted first draft (afterwards it is part
+// of the approved content: a new version carries a new title). Changing the review frequency needs a
+// reason (SPEC.md §5.1), recorded in the audit trail. Decision recorded 2026-12-06 with the developer.
+export const updateDocumentRequestSchema = z
+  .object({
+    title: z.string().trim().min(1).optional(),
+    reviewFrequencyMonths: z.coerce.number().int().min(1).max(120).optional(),
+    reason: z.string().trim().max(1000).optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.reviewFrequencyMonths !== undefined && !value.reason) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'A reason is required to change the review frequency.' });
+    }
+  });
 export type UpdateDocumentRequest = z.infer<typeof updateDocumentRequestSchema>;
 
 // DOC-2 major/minor versioning; DOC-8 mandatory change summary on every new version.
 export const createDocumentVersionRequestSchema = z.object({
   bump: z.enum(['major', 'minor']),
   changeSummary: z.string().min(1, 'A change summary (what changed and why) is required on every new version.'),
+  // DOC-1/DOC-2: a new title for this version (absent = the document's current title). The
+  // document takes it when this version becomes Effective.
+  title: z.string().trim().min(1, 'The title cannot be empty.').optional(),
 });
 export type CreateDocumentVersionRequest = z.infer<typeof createDocumentVersionRequestSchema>;
 
@@ -37,6 +50,20 @@ export const obsoleteDocumentRequestSchema = z.object({
   reason: z.string().min(1, 'A reason is required to obsolete a document.'),
 });
 export type ObsoleteDocumentRequest = z.infer<typeof obsoleteDocumentRequestSchema>;
+
+// DOC-3 (decision recorded 2026-12-07 with the developer): the author or submitter withdraws a
+// version under review or approval back to Draft; the reason is mandatory and audited.
+export const withdrawDocumentVersionRequestSchema = z.object({
+  reason: z.string().trim().min(1, 'A reason is required to withdraw a version.').max(1000),
+});
+export type WithdrawDocumentVersionRequest = z.infer<typeof withdrawDocumentVersionRequestSchema>;
+
+// Iron Rule 3: a never-submitted draft version is cancelled, never deleted. The optional reason
+// lands in the audit event, so it is validated at the edge like every other body (Iron Rule 7).
+export const cancelDocumentVersionRequestSchema = z.object({
+  reason: z.string().trim().max(1000).optional(),
+});
+export type CancelDocumentVersionRequest = z.infer<typeof cancelDocumentVersionRequestSchema>;
 
 // DOC-6: periodic-review reaffirmation is e-signed; the note lands in the audit trail.
 export const reaffirmDocumentRequestSchema = z.object({

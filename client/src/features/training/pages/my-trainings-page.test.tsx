@@ -4,11 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MyTrainingsPage } from './my-trainings-page';
 
-const { fetchMyTrainingAssignments, completeTrainingAssignment } = vi.hoisted(() => ({
+const { fetchMyTrainingAssignments, completeTrainingAssignment, openAssignedDocument } = vi.hoisted(() => ({
   fetchMyTrainingAssignments: vi.fn(),
   completeTrainingAssignment: vi.fn(),
+  openAssignedDocument: vi.fn(),
 }));
-vi.mock('../../../lib/training-api', () => ({ fetchMyTrainingAssignments, completeTrainingAssignment }));
+vi.mock('../../../lib/training-api', () => ({ fetchMyTrainingAssignments, completeTrainingAssignment, openAssignedDocument }));
 
 const { challengeSignature } = vi.hoisted(() => ({ challengeSignature: vi.fn() }));
 vi.mock('../../../lib/esign-api', () => ({ challengeSignature }));
@@ -29,10 +30,9 @@ function renderPage() {
 }
 
 describe('TRN-2 MyTrainingsPage', () => {
-  it('TRN-2: shows a pending assignment and completes it with an e-signature (Trained — read and understood)', async () => {
+  it('TRN-2: the trainee opens the document, then completes it with an e-signature (Trained — read and understood)', async () => {
     const user = userEvent.setup();
-    fetchMyTrainingAssignments.mockResolvedValue([
-      {
+    const pendingAssignment = {
         id: 'assign-1',
         tenantId: 't1',
         userId: 'u1',
@@ -47,8 +47,15 @@ describe('TRN-2 MyTrainingsPage', () => {
         dueDate: '2026-07-08T00:00:00.000Z',
         isOverdue: false,
         completedAt: null,
-      },
-    ]);
+        openedAt: null,
+        assessment: null,
+      };
+    fetchMyTrainingAssignments.mockResolvedValue([pendingAssignment]);
+    openAssignedDocument.mockImplementation(async () => {
+      const opened = { ...pendingAssignment, openedAt: '2026-07-02T05:00:00.000Z' };
+      fetchMyTrainingAssignments.mockResolvedValue([opened]);
+      return opened;
+    });
     challengeSignature.mockResolvedValue({ signingToken: 'signing-token-1', expiresAt: '2026-01-01T00:00:00.000Z' });
     completeTrainingAssignment.mockResolvedValue({ status: 'completed' });
 
@@ -56,6 +63,15 @@ describe('TRN-2 MyTrainingsPage', () => {
 
     await waitFor(() => expect(screen.getByText('SOP-QA-001')).toBeInTheDocument());
     expect(screen.getByText('Cleaning of pH meters')).toBeInTheDocument();
+    // Not before the document has been opened.
+    expect(screen.getByRole('button', { name: /i have read and understood/i })).toBeDisabled();
+    expect(screen.getByText('Open the document before signing.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Open document' }));
+    expect(openAssignedDocument).toHaveBeenCalledWith(expect.objectContaining({ id: 'assign-1', documentId: 'doc-1', versionId: 'ver-1' }));
+    // Plant-local time (Asia/Kolkata): 05:00 UTC is 10:30.
+    expect(await screen.findByText(/Opened 2026-07-02 10:30/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: /i have read and understood/i })).toBeEnabled());
 
     await user.click(screen.getByRole('button', { name: /i have read and understood/i }));
     expect(screen.getByText('Trained — read and understood')).toBeInTheDocument();
@@ -90,6 +106,7 @@ describe('TRN-2 MyTrainingsPage', () => {
         dueDate: '2026-07-08T00:00:00.000Z',
         isOverdue: false,
         completedAt: null,
+        openedAt: null,
         assessment: { assessmentId: 'assess-1', attemptCount: 0, bestScorePercentage: null, passed: false, maxAttemptsReached: false },
       },
     ]);

@@ -2,6 +2,7 @@ import {
   DEFAULT_TENANT_TIMEZONE,
   formatDateInZone,
   formatDateTimeInZone,
+  utcToZonedWallTime,
   zonedWallTimeToUtcIso,
   type AccessTokenPayload,
 } from '@pharmaqms/shared';
@@ -42,6 +43,11 @@ export function formatDate(value: DateInput, fallback = '—'): string {
 // "YYYY-MM-DD HH:mm" in plant-local time.
 export function formatDateTime(value: DateInput, fallback = '—'): string {
   return formatDateTimeInZone(value, getTenantTimeZone(), fallback);
+}
+
+// Today's date AT THE PLANT ("YYYY-MM-DD"), e.g. the earliest effective date a document can take.
+export function plantToday(now: Date = new Date()): string {
+  return utcToZonedWallTime(now, getTenantTimeZone()).slice(0, 10);
 }
 
 // An <input type="datetime-local"> value is a wall-clock time AT THE PLANT, whatever timezone the

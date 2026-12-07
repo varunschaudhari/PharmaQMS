@@ -9,7 +9,7 @@ import { WorkflowInstanceStatus } from './enums/workflow-instance-status';
 // WorkflowService, which is the one place allowed to actually set instance.status.
 export const WORKFLOW_ALLOWED_ACTIONS: Record<WorkflowInstanceStatus, readonly WorkflowAction[]> = {
   [WorkflowInstanceStatus.DRAFT]: [WorkflowAction.SUBMIT],
-  [WorkflowInstanceStatus.IN_PROGRESS]: [WorkflowAction.APPROVE, WorkflowAction.REJECT, WorkflowAction.REASSIGN],
+  [WorkflowInstanceStatus.IN_PROGRESS]: [WorkflowAction.APPROVE, WorkflowAction.REJECT, WorkflowAction.REASSIGN, WorkflowAction.WITHDRAW],
   [WorkflowInstanceStatus.APPROVED]: [],
 };
 

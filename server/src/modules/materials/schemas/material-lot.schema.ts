@@ -6,7 +6,7 @@ export type MaterialLotDocument = HydratedDocument<MaterialLot>;
 
 // QRX-2: material lot status-verification record (SPEC.md §7.4, Non-Goals §3 — no quantity/UOM
 // field anywhere on this schema; that would be inventory). Regulated entity: no hard delete (Iron
-// Rule 3); Approved/Rejected are terminal statuses, not deleted records.
+// Rule 3); Rejected is a final status, not a deleted record.
 @Schema({ collection: 'materialLots', timestamps: true })
 export class MaterialLot {
   @Prop({ type: SchemaTypes.ObjectId, required: true, index: true })

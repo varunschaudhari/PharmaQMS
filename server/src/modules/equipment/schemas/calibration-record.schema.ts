@@ -34,6 +34,12 @@ export class CalibrationRecord {
   @Prop({ required: true })
   certificateContentType!: string;
 
+  // PLT-3 / Iron Rule 4: SHA-256 (hex) of the certificate as uploaded. QA's verification and
+  // disposition signatures hash the stored certificate, and are refused if it no longer matches.
+  // Null only on records created before it was recorded; their certificate is hashed when signed.
+  @Prop({ type: String, default: null })
+  certificateSha256!: string | null;
+
   @Prop({ type: String, default: null })
   toleranceNotes!: string | null;
 

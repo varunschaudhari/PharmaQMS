@@ -23,6 +23,7 @@ import { User, UserSchema } from '../../../platform/auth/schemas/user.schema';
 import { Department, DepartmentDocument, DepartmentSchema } from '../../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantSchema } from '../../../platform/tenant/schemas/tenant.schema';
 import { CalibrationSchedule, CalibrationScheduleSchema } from '../schemas/calibration-schedule.schema';
+import { MaintenanceTask, MaintenanceTaskSchema } from '../schemas/maintenance-task.schema';
 import { Equipment, EquipmentSchema } from '../schemas/equipment.schema';
 import { EquipmentService } from '../equipment.service';
 import { LogbookEntry, LogbookEntrySchema } from '../schemas/logbook-entry.schema';
@@ -53,6 +54,8 @@ describe('EQP-9 PmService', () => {
         ReauthenticationModule,
         MongooseModule.forFeature([
           { name: Equipment.name, schema: EquipmentSchema },
+          // EQP-7: EquipmentService checks for open maintenance tasks.
+          { name: MaintenanceTask.name, schema: MaintenanceTaskSchema },
           { name: Department.name, schema: DepartmentSchema },
           { name: Tenant.name, schema: TenantSchema },
           { name: User.name, schema: UserSchema },
@@ -181,5 +184,28 @@ describe('EQP-9 PmService', () => {
     const otherTenant = id();
     await expect(pmService.getPlan(otherTenant, equipmentId)).rejects.toThrow(AppException);
     expect(await pmService.listOpenTasks(otherTenant)).toEqual([]);
+  });
+
+  it('Iron Rule 5 / EQP-9: completing a PM task never advances another tenant\'s plan', async () => {
+    const tenantA = await seedEquipment();
+    const tenantB = await seedEquipment();
+    await pmService.upsertPlan(tenantB.tenantId, tenantB.equipmentId, actor, { frequencyMonths: 3, checklistText: 'Checklist.', nextDueDate: '2020-01-01' });
+    const planB = await planModel.findOne({ tenantId: tenantB.tenantId, equipmentId: tenantB.equipmentId });
+
+    // A corrupt task in tenant A that points at tenant B's plan.
+    const task = await taskModel.create({
+      tenantId: tenantA.tenantId,
+      equipmentId: tenantA.equipmentId,
+      equipmentCode: 'EQP-0001',
+      equipmentName: 'Autoclave',
+      planId: planB!._id,
+      status: PmTaskStatus.OPEN,
+      dueDate: new Date('2020-01-01'),
+    });
+
+    await pmService.completeTask(tenantA.tenantId, task._id.toString(), { userId: actor.userId, tenantId: tenantA.tenantId, fullName: actor.fullName }, 'Serviced.');
+
+    const planBAfter = await planModel.findById(planB!._id);
+    expect(planBAfter!.nextDueDate.toISOString()).toBe(planB!.nextDueDate.toISOString());
   });
 });

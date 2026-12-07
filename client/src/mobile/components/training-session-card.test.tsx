@@ -32,6 +32,9 @@ function baseCard(overrides: Record<string, unknown> = {}) {
     location: 'Training Room A',
     attendeeCount: 3,
     hasCheckedIn: false,
+    checkInOpensAt: '2026-08-05T09:30:00.000Z',
+    checkInClosesAt: '2026-08-05T18:29:59.999Z',
+    checkInOpen: true,
     ...overrides,
   };
 }
@@ -54,6 +57,21 @@ describe('TRN-8 TrainingSessionCard', () => {
     renderCard();
 
     await waitFor(() => expect(screen.getByText("✔ You're checked in")).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Mark my attendance' })).not.toBeInTheDocument();
+  });
+
+  it('TRN-8: outside the check-in window there is no action, only when check-in opens or that it has closed', async () => {
+    fetchTrainingSessionScanView.mockResolvedValue(baseCard({ checkInOpen: false }));
+    const { unmount } = renderCard();
+    // Plant time (Asia/Kolkata): 18:29:59 UTC is 23:59.
+    await waitFor(() => expect(screen.getByText('Check-in closed at 2026-08-05 23:59.')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Mark my attendance' })).not.toBeInTheDocument();
+    unmount();
+
+    const inAnHour = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    fetchTrainingSessionScanView.mockResolvedValue(baseCard({ checkInOpen: false, checkInOpensAt: inAnHour }));
+    renderCard();
+    await waitFor(() => expect(screen.getByText(/^Check-in opens at /)).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Mark my attendance' })).not.toBeInTheDocument();
   });
 

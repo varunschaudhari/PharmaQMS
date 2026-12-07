@@ -24,6 +24,11 @@ export class DocumentVersion {
   @Prop({ type: String, enum: Object.values(DocumentVersionState), required: true })
   state!: DocumentVersionState;
 
+  // DOC-1/DOC-2: the title this version carries (part of its signed content). Null only on
+  // versions created before titles were kept per version — they carry the document's title.
+  @Prop({ type: String, default: null })
+  title!: string | null;
+
   // DOC-8: mandatory on every version after the first; null only on 1.0.
   @Prop({ type: String, default: null })
   changeSummary!: string | null;
@@ -42,8 +47,19 @@ export class DocumentVersion {
   @Prop({ type: Number, required: true })
   fileSize!: number;
 
+  // PLT-3 / Iron Rule 4: SHA-256 (hex) of the file as uploaded. Signatures on the version hash the
+  // file's stored bytes, and signing is refused if they no longer match this. Null only on
+  // versions uploaded before it was recorded; their file is hashed when signed.
+  @Prop({ type: String, default: null })
+  fileSha256!: string | null;
+
   @Prop({ type: Date, default: null })
   effectiveDate!: Date | null;
+
+  // DOC-2: the instant an Approved version becomes Effective (plant-local midnight of the day the
+  // final approver chose). Set only by DocumentsService.transitionVersion() on approval.
+  @Prop({ type: Date, default: null })
+  plannedEffectiveDate!: Date | null;
 
   @Prop({ type: String, required: true })
   createdByUserId!: string;

@@ -30,6 +30,10 @@ export class RoomCleaningEntry {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'RoomCleaningEntry', default: null })
   amendsEntryId!: Types.ObjectId | null;
 
+  // QRX-1: AMENDMENT only — the corrected cleaning did not take place (logged in error).
+  @Prop({ type: Boolean, default: false })
+  cleaningDidNotTakePlace!: boolean;
+
   @Prop({ type: String, required: true })
   performedByUserId!: string;
 

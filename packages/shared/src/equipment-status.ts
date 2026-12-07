@@ -1,4 +1,4 @@
-import { CalibrationStatus, QualificationStatus } from './enums/equipment';
+import { CalibrationStatus, EquipmentStatus, QualificationStatus } from './enums/equipment';
 
 // EQP-3/EQP-4: "Valid until DD-MMM / DUE / OVERDUE — color-coded" (SPEC.md §7.3). A pure,
 // timezone-agnostic function so it's fully testable now, ahead of EQP-4 actually populating a
@@ -67,4 +67,22 @@ export function derivePmStatus(nextDueDate: string | null, now: Date = new Date(
     due_soon: CalibrationStatus.DUE_SOON,
     overdue: CalibrationStatus.OVERDUE,
   }[windowStatus];
+}
+
+// EQP-4 / EQP-5 / EQP-6 / EQP-7: why a usage session cannot start right now, or null when it can.
+// One source for the logbook (which refuses the start) and the scan card (which hides the action
+// and shows the reason). Stopping an open session is always allowed.
+export function equipmentUsageBlockReason(status: EquipmentStatus, calibrationBlocksUsage: boolean): string | null {
+  switch (status) {
+    case EquipmentStatus.DO_NOT_USE:
+      return 'Equipment is flagged Do Not Use pending QA disposition — usage logging is blocked.';
+    case EquipmentStatus.UNDER_MAINTENANCE:
+      return 'Equipment is Under Maintenance — usage logging is blocked until its maintenance is complete.';
+    case EquipmentStatus.UNDER_QUALIFICATION:
+      return 'Equipment is Under Qualification — usage logging is blocked until it is released to Active.';
+    case EquipmentStatus.RETIRED:
+      return 'Equipment is Retired — no further logbook entries may be logged.';
+    default:
+      return calibrationBlocksUsage ? 'Calibration is overdue for this equipment — usage logging is blocked until it is resolved.' : null;
+  }
 }

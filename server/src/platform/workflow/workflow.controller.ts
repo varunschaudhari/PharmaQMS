@@ -24,13 +24,17 @@ import {
   type SubmitWorkflowRequest,
   type UpdateWorkflowTemplateRequest,
 } from './dto/workflow.dto';
+import { WorkflowRecordBindingRegistry } from './workflow-record-binding.registry';
 import { WorkflowService } from './workflow.service';
 
 const REASSIGN_PERMISSION_KEY = `${PermissionModule.ADMIN}:${PermissionAction.ADMIN}`;
 
 @Controller('workflow')
 export class WorkflowController {
-  constructor(private readonly workflowService: WorkflowService) {}
+  constructor(
+    private readonly workflowService: WorkflowService,
+    private readonly recordBindings: WorkflowRecordBindingRegistry,
+  ) {}
 
   @RequirePermission(PermissionModule.ADMIN, PermissionAction.CREATE)
   @Audited({ entityType: 'WorkflowTemplate', action: AuditAction.CREATE })
@@ -88,6 +92,18 @@ export class WorkflowController {
         ErrorCode.PERMISSION_DENIED,
         'You do not have permission to submit this entity type for approval.',
         HttpStatus.FORBIDDEN,
+      );
+    }
+
+    // PLT-4 / DOC-3 / CHG-6: a record type whose module keeps the record in step with its workflow
+    // (a registered record binding) is submitted only through that module, which checks the
+    // record first — e.g. a document version must be a Draft and pass the CHG-6 change-control
+    // gate, and it moves to Under Review as it is submitted.
+    if (this.recordBindings.get(dto.entityType)) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        `${dto.entityType} records are submitted for approval from their own page, not through this endpoint.`,
+        HttpStatus.BAD_REQUEST,
       );
     }
 

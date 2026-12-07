@@ -11,6 +11,8 @@ export interface NotificationsConfig {
   // itself is platform-level.
   dueDateScanCron: string;
   digestCron: string;
+  // PLT-6: how often registered scheduled tasks run (e.g. DOC-2 effective-date release).
+  scheduledTasksCron: string;
 }
 
 export const notificationsConfig = registerAs<NotificationsConfig>('notifications', () => ({
@@ -19,6 +21,8 @@ export const notificationsConfig = registerAs<NotificationsConfig>('notification
   // 01:00 UTC = 06:30 IST — before the plant's working day starts.
   dueDateScanCron: process.env.JOBS_DUE_DATE_SCAN_CRON ?? '0 1 * * *',
   digestCron: process.env.JOBS_DIGEST_CRON ?? '30 1 * * *',
+  // Every 5 minutes: an Approved document becomes Effective within minutes of plant midnight.
+  scheduledTasksCron: process.env.JOBS_SCHEDULED_TASKS_CRON ?? '*/5 * * * *',
 }));
 
 // PLT-6: BullMQ (Redis) is required for jobs in dev/prod, but tests run with JOBS_ENABLED=false

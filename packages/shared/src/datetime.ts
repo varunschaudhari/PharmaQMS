@@ -129,3 +129,16 @@ export function utcToZonedWallTime(value: DateInput, timeZone: string = DEFAULT_
   const c = wallClock(date, timeZone);
   return `${c.year}-${c.month}-${c.day}T${c.hour}:${c.minute}`;
 }
+
+// EQP-4 / EQP-8 / EQP-9: a frequency in months is calendar months — the same day of the month, not
+// 30-day blocks (12 x 30 days falls due 5 days early every year). Works in UTC on the stored value
+// and clamps to the last day of a shorter month (31 Jan + 1 month = 28 or 29 Feb).
+export function addCalendarMonths(date: Date, months: number): Date {
+  const day = date.getUTCDate();
+  const result = new Date(date.getTime());
+  result.setUTCDate(1);
+  result.setUTCMonth(result.getUTCMonth() + months);
+  const lastDayOfMonth = new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)).getUTCDate();
+  result.setUTCDate(Math.min(day, lastDayOfMonth));
+  return result;
+}

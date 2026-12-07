@@ -32,6 +32,12 @@ export interface WorkflowInstanceData {
   currentStep: WorkflowTemplateStepData | null;
   overrideAssigneeUserId: string | null;
   totalSteps: number;
+  // PLT-4 segregation of duties: who submitted the record (null on instances never submitted, or
+  // submitted before this was recorded). That user may not approve or reject its steps.
+  submittedByUserId: string | null;
+  // PLT-4 segregation of duties: users who may never approve or reject this record (its
+  // originator, as its module defines it). Present on GET /workflow/instances/:id only.
+  excludedApproverUserIds?: string[];
 }
 
 // PLT-4: a pending approval as shown to its assignee (GET /workflow/my-pending-tasks): the
@@ -85,6 +91,9 @@ export interface WorkflowStepChangedEvent {
   overrideAssigneeUserId: string | null;
   // PLT-6: the author who submitted the instance — recipient of approved/rejected outcomes.
   submittedByUserId: string | null;
+  // PLT-4 segregation of duties: users who may never approve or reject this record (its author,
+  // submitter or originator). Left out of task-assigned notifications even if they hold the role.
+  excludedApproverUserIds: string[];
   // PLT-6: the record's readable label when the event fired (e.g. "SOP-QA-001 v1.0 — Gowning
   // Procedure"), from the module that owns the record type (PLT-4 label registry), so notifications
   // can name the record. Null when no module labels that type or the record was not found.

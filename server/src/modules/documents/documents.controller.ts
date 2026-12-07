@@ -21,6 +21,10 @@ import {
   linkDocumentChangeRequestRequestSchema,
   listDocumentsQuerySchema,
   obsoleteDocumentRequestSchema,
+  cancelDocumentVersionRequestSchema,
+  type CancelDocumentVersionRequest,
+  withdrawDocumentVersionRequestSchema,
+  type WithdrawDocumentVersionRequest,
   reaffirmDocumentRequestSchema,
   updateDocumentDistributionRequestSchema,
   updateDocumentRequestSchema,
@@ -106,6 +110,8 @@ export class DocumentsController {
         entityId: after.id,
         before,
         after: { title: after.title, reviewFrequencyMonths: after.reviewFrequencyMonths },
+        // SPEC.md §5.1: why the review frequency changed.
+        reason: dto.reason ?? null,
       },
     };
   }
@@ -139,13 +145,13 @@ export class DocumentsController {
     @CurrentTenant() tenantId: string,
     @CurrentUser() user: AuthenticatedUser,
     @Param('versionId') versionId: string,
-    @Body() body: { reason?: string },
+    @Body(new ZodValidationPipe(cancelDocumentVersionRequestSchema)) dto: CancelDocumentVersionRequest,
   ) {
     const version = await this.documentsService.cancelDraft(
       tenantId,
       versionId,
       { userId: user.userId, fullName: user.fullName },
-      body?.reason ?? null,
+      dto.reason || null,
     );
     return { data: version };
   }
@@ -183,6 +189,27 @@ export class DocumentsController {
       tenantId,
       { userId: user.userId, fullName: user.fullName, roleId: user.roleId },
       versionId,
+    );
+    return { data };
+  }
+
+  // DOC-3: the author or submitter withdraws a version from review/approval back to Draft
+  // (audited in-service: the workflow change on the version, the state change on the document).
+  @RequirePermission(PermissionModule.DOCUMENTS, PermissionAction.EDIT)
+  @Post(':id/versions/:versionId/withdraw')
+  async withdrawVersion(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('versionId') versionId: string,
+    @Body(new ZodValidationPipe(withdrawDocumentVersionRequestSchema)) dto: WithdrawDocumentVersionRequest,
+  ) {
+    const data = await this.documentsService.withdrawVersion(
+      tenantId,
+      { userId: user.userId, fullName: user.fullName, roleId: user.roleId },
+      id,
+      versionId,
+      dto.reason,
     );
     return { data };
   }
@@ -316,10 +343,12 @@ export class DocumentsController {
   @Get(':id/versions/:versionId/file')
   async getFile(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Param('versionId') versionId: string,
     @Res() res: Response,
   ): Promise<void> {
-    const file = await this.documentsService.getVersionFile(tenantId, versionId);
+    // TRN-2: serving the file is what counts as the user opening this version.
+    const file = await this.documentsService.getVersionFile(tenantId, versionId, { userId: user.userId, fullName: user.fullName });
     res.setHeader('Content-Type', file.contentType);
     res.setHeader('Content-Disposition', contentDisposition('attachment', file.fileName));
     res.send(file.buffer);

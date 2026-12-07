@@ -4,6 +4,7 @@ import {
   assertRoomStatusTransition,
   deriveRoomCleaningStatus,
   ErrorCode,
+  RoomCleaningEntryType,
   RoomStatus,
   type CreateRoomRequest,
   type ListRoomsQuery,
@@ -16,7 +17,7 @@ import { AppException } from '../../common/exceptions/app.exception';
 import { NumberingService } from '../../platform/numbering/numbering.service';
 import { QrService } from '../../platform/qr/qr.service';
 import { Department, DepartmentDocument } from '../../platform/tenant/schemas/department.schema';
-import { toRoomCleaningEntryData } from './room-cleaning-mapper';
+import { toRoomCleaningEntryData, voidedCleaningEntries } from './room-cleaning-mapper';
 import { ROOM_ENTITY_TYPE, ROOM_NUMBERING_TYPE } from './room-entity-types';
 import { Room, RoomDocument } from './schemas/room.schema';
 import { RoomCleaningEntry, RoomCleaningEntryDocument } from './schemas/room-cleaning-entry.schema';
@@ -131,16 +132,23 @@ export class RoomService {
 
   // QRX-1: the scan-to-status-card view — mirrors EQP-3, narrowed to cleaning status only.
   async getStatusCard(tenantId: string, roomId: string): Promise<RoomStatusCardData> {
-    const [room, schedule, recentEntries] = await Promise.all([
+    const [room, schedule, recentEntries, didNotTakePlace] = await Promise.all([
       this.findOrThrow(tenantId, roomId),
       this.scheduleModel.findOne({ tenantId, roomId }),
       this.entryModel.find({ tenantId, roomId }).sort({ occurredAt: -1 }).limit(RECENT_CLEANING_ENTRY_LIMIT),
+      this.entryModel.find({ tenantId, roomId, cleaningDidNotTakePlace: true }),
     ]);
+    // QRX-1: "last cleaned, by whom" is the latest cleaning that took place — never a correction,
+    // and never a cleaning a correction says did not happen.
+    const voided = voidedCleaningEntries(didNotTakePlace);
+    const lastCleaning = await this.entryModel
+      .findOne({ tenantId, roomId, entryType: RoomCleaningEntryType.CLEANING, _id: { $nin: [...voided.keys()] } })
+      .sort({ occurredAt: -1 });
 
     const nextRoutineDueDate = schedule ? schedule.nextRoutineDueDate.toISOString() : null;
     const nextFullDueDate = schedule ? schedule.nextFullDueDate.toISOString() : null;
     const cleaningStatus = deriveRoomCleaningStatus(nextRoutineDueDate, nextFullDueDate);
-    const mappedEntries = recentEntries.map(toRoomCleaningEntryData);
+    const mappedEntries = recentEntries.map((entry) => toRoomCleaningEntryData(entry, voided));
 
     return {
       id: room._id.toString(),
@@ -152,7 +160,7 @@ export class RoomService {
       cleaningStatus,
       nextRoutineDueDate,
       nextFullDueDate,
-      lastCleaningEntry: mappedEntries[0] ?? null,
+      lastCleaningEntry: lastCleaning ? toRoomCleaningEntryData(lastCleaning, voided) : null,
       recentCleaningEntries: mappedEntries,
       // "Authenticated operator" may log a cleaning entry (QRX-1) without any elevated
       // permission — the scan itself is the access control, same as EQP-6.

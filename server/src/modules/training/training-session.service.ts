@@ -3,6 +3,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import {
   AuditAction,
   ErrorCode,
+  formatDateTimeInZone,
+  trainingSessionCheckInWindow,
   type CreateTrainingSessionRequest,
   type ListTrainingSessionsQuery,
   type TrainingSessionAttendanceData,
@@ -15,6 +17,8 @@ import { NumberingService } from '../../platform/numbering/numbering.service';
 import { QrService } from '../../platform/qr/qr.service';
 import { AuditService } from '../../platform/audit/audit.service';
 import { User, UserDocument } from '../../platform/auth/schemas/user.schema';
+import { Tenant, TenantDocument } from '../../platform/tenant/schemas/tenant.schema';
+import { resolveTenantTimezone } from '../../platform/tenant/tenant-settings.util';
 import { TRAINING_SESSION_ENTITY_TYPE, TRAINING_SESSION_NUMBERING_TYPE } from './training-entity-types';
 import { TrainingSession, TrainingSessionDocument } from './schemas/training-session.schema';
 import { TrainingSessionAttendance, TrainingSessionAttendanceDocument } from './schemas/training-session-attendance.schema';
@@ -38,6 +42,7 @@ export class TrainingSessionService {
     @InjectModel(TrainingSession.name) private readonly sessionModel: Model<TrainingSessionDocument>,
     @InjectModel(TrainingSessionAttendance.name) private readonly attendanceModel: Model<TrainingSessionAttendanceDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
     private readonly numberingService: NumberingService,
     private readonly qrService: QrService,
     private readonly auditService: AuditService,
@@ -130,10 +135,13 @@ export class TrainingSessionService {
   // model), narrowed to "have I already checked in" rather than a full admin availableActions set.
   async getScanView(tenantId: string, sessionId: string, viewerUserId: string): Promise<TrainingSessionScanViewData> {
     const session = await this.findOrThrow(tenantId, sessionId);
-    const [attendeeCount, viewerAttendance] = await Promise.all([
+    const [attendeeCount, viewerAttendance, tenant] = await Promise.all([
       this.attendanceModel.countDocuments({ tenantId, sessionId }),
       this.attendanceModel.findOne({ tenantId, sessionId, userId: viewerUserId }),
+      this.tenantModel.findById(tenantId),
     ]);
+    const window = trainingSessionCheckInWindow(session.scheduledAt, resolveTenantTimezone(tenant));
+    const now = new Date();
     return {
       id: session._id.toString(),
       sessionCode: session.sessionCode,
@@ -143,6 +151,9 @@ export class TrainingSessionService {
       location: session.location,
       attendeeCount,
       hasCheckedIn: Boolean(viewerAttendance),
+      checkInOpensAt: window.opensAt.toISOString(),
+      checkInClosesAt: window.closesAt.toISOString(),
+      checkInOpen: now >= window.opensAt && now <= window.closesAt,
     };
   }
 
@@ -150,11 +161,26 @@ export class TrainingSessionService {
   // unique (tenantId, sessionId, userId) index is the atomic guard), not a duplicate row or an
   // error, since re-scanning by accident is an expected real-world occurrence, not a bug.
   async markAttendance(tenantId: string, sessionId: string, actor: TrainingSessionActor): Promise<TrainingSessionAttendanceData> {
-    await this.findOrThrow(tenantId, sessionId);
+    const session = await this.findOrThrow(tenantId, sessionId);
 
     const existing = await this.attendanceModel.findOne({ tenantId, sessionId, userId: actor.userId });
     if (existing) {
       return this.toAttendanceData(existing, actor.fullName);
+    }
+
+    // TRN-8: only around the session itself (server time, Iron Rule 6) — a photo of the QR cannot
+    // be used to check in another day.
+    const timeZone = resolveTenantTimezone(await this.tenantModel.findById(tenantId));
+    const window = trainingSessionCheckInWindow(session.scheduledAt, timeZone);
+    const now = new Date();
+    if (now < window.opensAt || now > window.closesAt) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        now < window.opensAt
+          ? `Check-in for this session opens at ${formatDateTimeInZone(window.opensAt, timeZone)}.`
+          : `Check-in for this session closed at ${formatDateTimeInZone(window.closesAt, timeZone)}.`,
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     let created: TrainingSessionAttendanceDocument;

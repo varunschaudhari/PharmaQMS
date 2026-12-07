@@ -49,6 +49,11 @@ export class Equipment {
   @Prop({ type: String, enum: Object.values(EquipmentStatus), required: true, default: EquipmentStatus.ACTIVE })
   status!: EquipmentStatus;
 
+  // EQP-7: Under Maintenance because a breakdown (an open maintenance task) put it there, not by
+  // hand. Only then does closing the last maintenance task return the equipment to Active.
+  @Prop({ type: Boolean, default: false })
+  heldForBreakdown!: boolean;
+
   @Prop({ type: Date, default: null })
   installDate!: Date | null;
 }

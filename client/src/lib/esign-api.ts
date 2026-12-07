@@ -1,4 +1,4 @@
-import type { CreateSignatureRequest, SignatureChallengeResponse, SignatureData } from '@pharmaqms/shared';
+import type { SignatureChallengeResponse, SignatureData } from '@pharmaqms/shared';
 import { apiClient } from './api-client';
 
 export async function challengeSignature(credential: string): Promise<SignatureChallengeResponse> {
@@ -6,9 +6,9 @@ export async function challengeSignature(credential: string): Promise<SignatureC
   return response.data.data;
 }
 
-export async function createSignature(payload: CreateSignatureRequest): Promise<SignatureData> {
-  const response = await apiClient.post('/esign/signatures', payload);
-  return response.data.data;
+// PLT-3: one cache key per record's signature manifest, so whoever signs can refresh it.
+export function signaturesQueryKey(entityType: string, entityId: string) {
+  return ['signatures', entityType, entityId] as const;
 }
 
 export async function fetchSignatures(entityType: string, entityId: string): Promise<SignatureData[]> {

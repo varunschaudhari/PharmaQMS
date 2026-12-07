@@ -93,7 +93,7 @@ describe('TRN-8 Training Session HTTP surface', () => {
     const response = await request(server())
       .post('/api/v1/training/sessions')
       .set('Authorization', `Bearer ${qaToken}`)
-      .send({ title: 'GMP Awareness Refresher', trainerName: 'Quinn QA', scheduledAt: '2026-08-05T10:00:00.000Z', location: 'Training Room A' });
+      .send({ title: 'GMP Awareness Refresher', trainerName: 'Quinn QA', scheduledAt: new Date().toISOString(), location: 'Training Room A' });
 
     expect(response.status).toBe(HttpStatus.CREATED);
     expect(response.body.data.sessionCode).toBe('TRS-0001');
@@ -122,6 +122,7 @@ describe('TRN-8 Training Session HTTP surface', () => {
 
     const beforeScan = await request(server()).get(`/api/v1/training/sessions/${sessionId}/scan-view`).set('Authorization', `Bearer ${attendeeToken}`);
     expect(beforeScan.body.data.hasCheckedIn).toBe(false);
+    expect(beforeScan.body.data.checkInOpen).toBe(true);
 
     const marked = await request(server()).post(`/api/v1/training/sessions/${sessionId}/attendance`).set('Authorization', `Bearer ${attendeeToken}`);
     expect(marked.status).toBe(HttpStatus.CREATED);
@@ -134,6 +135,16 @@ describe('TRN-8 Training Session HTTP surface', () => {
     const afterScan = await request(server()).get(`/api/v1/training/sessions/${sessionId}/scan-view`).set('Authorization', `Bearer ${attendeeToken}`);
     expect(afterScan.body.data.hasCheckedIn).toBe(true);
     expect(afterScan.body.data.attendeeCount).toBe(1);
+  });
+
+  it('TRN-8: a session from an earlier day refuses check-in — a photo of its QR cannot be reused later', async () => {
+    const past = await request(server())
+      .post('/api/v1/training/sessions')
+      .set('Authorization', `Bearer ${qaToken}`)
+      .send({ title: 'Last Month', trainerName: 'Quinn QA', scheduledAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString() });
+    const refused = await request(server()).post(`/api/v1/training/sessions/${past.body.data.id}/attendance`).set('Authorization', `Bearer ${attendeeToken}`);
+    expect(refused.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(refused.body.error.message).toMatch(/^Check-in for this session closed at /);
   });
 
   it('TRN-8: QA sees the resolved attendee name in the roster', async () => {

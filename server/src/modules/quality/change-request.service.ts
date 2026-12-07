@@ -278,10 +278,11 @@ export class ChangeRequestService {
     return this.toData(tenantId, change);
   }
 
-  // CHG-3: applied by QualityWorkflowListener when the approval workflow approves or rejects.
+  // CHG-3: applied by ChangeRequestWorkflowBinding inside the approve/reject request. A request that
+  // is not pending approval is refused (never silently skipped).
   async applyApprovalOutcome(tenantId: string, id: string, outcome: 'approved' | 'rejected', actor: QualityActor, comment: string | null): Promise<void> {
     const change = await this.findOrThrow(tenantId, id);
-    if (change.status !== ChangeRequestStatus.PENDING_APPROVAL) return;
+    if (change.status !== ChangeRequestStatus.PENDING_APPROVAL) throw badRequest(`${change.changeNumber} is not pending approval.`);
     if (outcome === 'approved') {
       change.approvedAt = new Date();
       change.rejectionComment = null;
@@ -631,14 +632,19 @@ export class ChangeRequestService {
 
   // CHG-6: Documents mirrors each change request's number, title and status.
   private publish(change: ChangeRequestDocument): void {
-    const event: ChangeRequestChangedEvent = {
-      tenantId: change.tenantId.toString(),
-      changeRequestId: change._id.toString(),
-      changeNumber: change.changeNumber,
-      title: change.title,
-      status: change.status,
-    };
-    this.eventEmitter.emit(CHANGE_REQUEST_CHANGED_EVENT, event);
+    this.eventEmitter.emit(CHANGE_REQUEST_CHANGED_EVENT, toChangeRequestChangedEvent(change));
+  }
+
+  // PLT-6 repair (daily scheduled task): Documents keeps a local copy of change requests (CHG-6
+  // gate and link list), fed by events that are not retried when a handler fails. Re-sends every
+  // request's current state, one at a time; Documents only upserts.
+  async republishChangeRequests(tenantId: string): Promise<number> {
+    let sent = 0;
+    for await (const change of this.changeModel.find({ tenantId }).cursor()) {
+      await this.eventEmitter.emitAsync(CHANGE_REQUEST_CHANGED_EVENT, toChangeRequestChangedEvent(change));
+      sent += 1;
+    }
+    return sent;
   }
 
   private async audit(
@@ -761,5 +767,15 @@ function taskSnapshot(task: ChangeTaskDoc): Record<string, unknown> {
     status: task.status,
     evidenceFileName: task.evidenceFileName,
     completionNote: task.completionNote,
+  };
+}
+
+function toChangeRequestChangedEvent(change: ChangeRequestDocument): ChangeRequestChangedEvent {
+  return {
+    tenantId: change.tenantId.toString(),
+    changeRequestId: change._id.toString(),
+    changeNumber: change.changeNumber,
+    title: change.title,
+    status: change.status,
   };
 }

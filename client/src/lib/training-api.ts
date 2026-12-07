@@ -1,7 +1,9 @@
 import type {
   CreateTrainingSessionRequest,
+  EmployeeTrainingRecordResponse,
   ExternalTrainingRecordData,
   PaginationMeta,
+  TrainingAssignmentAssessmentSummary,
   TrainingAssignmentData,
   TrainingMatrixEntryData,
   TrainingSessionAttendanceData,
@@ -20,6 +22,35 @@ export async function completeTrainingAssignment(id: string, signingToken: strin
   return response.data.data;
 }
 
+// TRN-2: "employee opens assigned document" — the version's file comes from Documents (needs
+// documents:view) and is saved for the trainee to read. The server records the opening as it
+// serves the file (signing read-and-understood requires it); the browser does not report it.
+export async function openAssignedDocument(
+  assignment: Pick<TrainingAssignmentData, 'documentId' | 'versionId' | 'docNumber' | 'versionLabel'>,
+): Promise<void> {
+  const file = await apiClient.get(`/documents/${assignment.documentId}/versions/${assignment.versionId}/file`, { responseType: 'blob' });
+  const url = URL.createObjectURL(file.data as Blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileNameFromDisposition(file.headers['content-disposition']) ?? `${assignment.docNumber} v${assignment.versionLabel}`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+// RFC 6266: prefer filename*=UTF-8''… (the exact name), else the plain filename="…".
+function fileNameFromDisposition(header: unknown): string | null {
+  if (typeof header !== 'string') return null;
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1]);
+    } catch {
+      // fall through to the plain name
+    }
+  }
+  return /filename="([^"]+)"/i.exec(header)?.[1] ?? null;
+}
+
 export async function fetchTrainingMatrix(): Promise<TrainingMatrixEntryData[]> {
   const response = await apiClient.get('/training/matrix');
   return response.data.data;
@@ -30,8 +61,15 @@ export async function fetchOverdueTraining(): Promise<TrainingAssignmentData[]> 
   return response.data.data;
 }
 
-export async function fetchEmployeeTrainingRecord(userId: string): Promise<TrainingAssignmentData[]> {
+// TRN-4: the record, plus what this viewer may do on it (TRN-6: allow new assessment attempts).
+export async function fetchEmployeeTrainingRecord(userId: string): Promise<EmployeeTrainingRecordResponse> {
   const response = await apiClient.get(`/training/employees/${userId}/record`);
+  return response.data;
+}
+
+// TRN-6: QA or the trainee's department head allows a fresh set of assessment attempts (audited reason).
+export async function allowNewAssessmentAttempts(assignmentId: string, reason: string): Promise<TrainingAssignmentAssessmentSummary> {
+  const response = await apiClient.post(`/training/assignments/${assignmentId}/assessment/allow-new-attempts`, { reason });
   return response.data.data;
 }
 

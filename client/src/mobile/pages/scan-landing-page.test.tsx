@@ -135,6 +135,9 @@ describe('PLT-7 mobile scan landing (/s/:code)', () => {
       location: 'Training Room A',
       attendeeCount: 0,
       hasCheckedIn: false,
+      checkInOpensAt: '2026-08-05T09:30:00.000Z',
+      checkInClosesAt: '2026-08-05T18:29:59.999Z',
+      checkInOpen: true,
     });
 
     renderScan('/s/ABCDE23456');

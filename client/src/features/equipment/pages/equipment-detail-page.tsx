@@ -1,4 +1,4 @@
-import { EquipmentStatus, EQUIPMENT_STATUS_TRANSITIONS } from '@pharmaqms/shared';
+import { EquipmentStatus, manualEquipmentStatusTransitions } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -6,6 +6,7 @@ import { Button, ButtonLink } from '../../../components/ui/button';
 import { Card, CardHeader } from '../../../components/ui/card';
 import { Textarea } from '../../../components/ui/form-controls';
 import { HistoryTab } from '../../../components/ui/history-tab';
+import { SignaturesCard } from '../../../components/ui/signatures-card';
 import { PageHeader } from '../../../components/ui/page-header';
 import { extractErrorMessage } from '../../../lib/api-error';
 import {
@@ -51,7 +52,9 @@ export function EquipmentDetailPage() {
     return <p className="text-sm text-neutral-500">Loading…</p>;
   }
 
-  const allowedTransitions = EQUIPMENT_STATUS_TRANSITIONS[equipment.status] ?? [];
+  // EQP-1 / EQP-5: only the moves a user may make by hand (Do Not Use is set and cleared by QA's
+  // calibration decisions; quarantined equipment can only be retired here).
+  const allowedTransitions = manualEquipmentStatusTransitions(equipment.status);
 
   return (
     <div className="space-y-6">
@@ -135,7 +138,7 @@ export function EquipmentDetailPage() {
         </Card>
       )}
 
-      <CalibrationPanel equipmentId={equipment.id} equipmentLabel={`${equipment.equipmentCode} — ${equipment.name}`} />
+      <CalibrationPanel equipmentId={equipment.id} equipmentLabel={`${equipment.equipmentCode} — ${equipment.name}`} equipmentStatus={equipment.status} />
 
       <QualificationPanel equipmentId={equipment.id} />
 
@@ -146,6 +149,9 @@ export function EquipmentDetailPage() {
       <MaintenanceTaskPanel equipmentId={equipment.id} />
 
       <EquipmentUtilizationPanel equipmentId={equipment.id} />
+
+      {/* PLT-3: calibration verification, QA disposition, PM completion and maintenance verification sign this equipment. */}
+      <SignaturesCard entityType="Equipment" entityId={equipment.id} />
 
       <Card>
         <HistoryTab entityType="Equipment" entityId={equipment.id} />

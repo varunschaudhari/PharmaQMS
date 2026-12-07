@@ -47,9 +47,11 @@ export const DOCUMENT_STATUS_TONE: Record<DocumentStatus, ToneEntry> = {
   [DocumentStatus.DRAFT]: { tone: 'neutral', label: 'Draft' },
   [DocumentStatus.UNDER_REVIEW]: { tone: 'info', label: 'Under review' },
   [DocumentStatus.UNDER_APPROVAL]: { tone: 'info', label: 'Under approval' },
+  [DocumentStatus.APPROVED]: { tone: 'info', label: 'Approved' },
   [DocumentStatus.EFFECTIVE]: { tone: 'success', label: 'Effective' },
   [DocumentStatus.UNDER_REVISION]: { tone: 'warning', label: 'Under revision' },
   [DocumentStatus.OBSOLETE]: { tone: 'danger', label: 'Obsolete' },
+  [DocumentStatus.CANCELLED]: { tone: 'neutral', label: 'Cancelled' },
 };
 
 // Preserves the exact tone meanings/label text of equipment-list-page.tsx's/equipment-detail-
@@ -128,6 +130,8 @@ export const MATERIAL_LOT_STATUS_TONE: Record<MaterialLotStatus, ToneEntry> = {
 export const TRAINING_ASSIGNMENT_STATUS_TONE: Record<TrainingAssignmentStatus, ToneEntry> = {
   [TrainingAssignmentStatus.PENDING]: { tone: 'warning', label: 'Pending' },
   [TrainingAssignmentStatus.COMPLETED]: { tone: 'success', label: 'Completed' },
+  // TRN-1/TRN-3/TRN-5: closed by the system; the reason is shown beside it.
+  [TrainingAssignmentStatus.NOT_REQUIRED]: { tone: 'neutral', label: 'No longer required' },
 };
 
 // TRN-6: training-assessment-panel.tsx's question-bank status.

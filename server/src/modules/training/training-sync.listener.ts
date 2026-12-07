@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
   DOCUMENT_TRAINING_TARGET_CHANGED_EVENT,
+  DOCUMENT_VERSION_FILE_OPENED_EVENT,
+  type DocumentVersionFileOpenedEvent,
   USER_ROLE_ASSIGNED_EVENT,
   type DocumentTrainingTargetChangedEvent,
   type UserRoleAssignedEvent,
@@ -24,6 +26,20 @@ export class TrainingSyncListener {
     } catch (error) {
       this.logger.error(
         `Failed to sync training target for document ${event.documentId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  // TRN-2: a document file served to a trainee is their opening of it. A failure here must not
+  // break the download itself, so it is logged (the trainee can open it again).
+  @OnEvent(DOCUMENT_VERSION_FILE_OPENED_EVENT)
+  async handleDocumentFileOpened(event: DocumentVersionFileOpenedEvent): Promise<void> {
+    try {
+      await this.trainingService.recordDocumentOpened(event);
+    } catch (error) {
+      this.logger.error(
+        `Failed to record that user ${event.userId} opened document version ${event.versionId}`,
         error instanceof Error ? error.stack : String(error),
       );
     }

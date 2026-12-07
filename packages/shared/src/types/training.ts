@@ -1,5 +1,6 @@
 import type { TrainingAssignmentStatus } from '../enums/training';
 import type { TrainingAssessmentStatus } from '../enums/training-assessment';
+import type { SignatureData } from './esign';
 
 // TRN-6: derived per-assignment summary of assessment progress — null when the assignment's
 // document version has no APPROVED assessment configured (the ordinary, assessment-free flow is
@@ -35,8 +36,32 @@ export interface TrainingAssignmentData {
   dueDate: string | null;
   isOverdue: boolean;
   completedAt: string | null;
+  // TRN-2: when the trainee first opened THIS version's document; null until then (and again after
+  // the assignment moves to a new version). Signing requires it.
+  openedAt: string | null;
+  // TRN-1/TRN-3/TRN-5: set when the system closed it as not required, with the reason.
+  closedAt: string | null;
+  closedReason: string | null;
   // TRN-6: null when this version has no configured assessment.
   assessment: TrainingAssignmentAssessmentSummary | null;
+}
+
+// TRN-4 / PLT-3 (SPEC.md §5.2): one row of an employee's training record — the assignment plus
+// its read-and-understood signature (null until completed), so the on-screen record shows the
+// same signatures as the printed one.
+export interface EmployeeTrainingRecordEntry extends TrainingAssignmentData {
+  signature: SignatureData | null;
+}
+
+// TRN-4 / TRN-6: what the viewer of an employee record may do there — whether they may allow a
+// fresh set of assessment attempts (QA, or the employee's department head; never the employee).
+export interface EmployeeTrainingRecordMeta {
+  canAllowNewAssessmentAttempts: boolean;
+}
+
+export interface EmployeeTrainingRecordResponse {
+  data: EmployeeTrainingRecordEntry[];
+  meta: EmployeeTrainingRecordMeta;
 }
 
 // TRN-6: one MCQ question as shown to a TRAINEE — never carries the answer key.
@@ -180,6 +205,10 @@ export interface TrainingSessionScanViewData {
   location: string | null;
   attendeeCount: number;
   hasCheckedIn: boolean;
+  // TRN-8: when attendance can be marked (see trainingSessionCheckInWindow), and whether it can now.
+  checkInOpensAt: string;
+  checkInClosesAt: string;
+  checkInOpen: boolean;
 }
 
 // DOC-9 + TRN-3: broadcast whenever a document's training audience or its currently-required
@@ -195,6 +224,9 @@ export interface DocumentTrainingTargetChangedEvent {
   title: string;
   effectiveVersionId: string | null;
   effectiveVersionLabel: string | null;
+  // PLT-3 / TRN-2: SHA-256 of the Effective version's file, so "read and understood" signs the
+  // content itself. Null for versions uploaded before file hashes were recorded.
+  effectiveVersionFileSha256: string | null;
   distributionRoleIds: string[];
   distributionDepartmentIds: string[];
 }

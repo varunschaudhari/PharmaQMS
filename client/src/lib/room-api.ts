@@ -86,8 +86,14 @@ export async function createRoomCleaningAmendment(
   roomId: string,
   amendsEntryId: string,
   description: string,
+  // QRX-1: the corrected cleaning did not take place — the room's due dates are recalculated without it.
+  cleaningDidNotTakePlace = false,
 ): Promise<RoomCleaningEntryData> {
-  const response = await apiClient.post(`/rooms/${roomId}/cleaning-entries/${amendsEntryId}/amend`, { amendsEntryId, description });
+  const response = await apiClient.post(`/rooms/${roomId}/cleaning-entries/${amendsEntryId}/amend`, {
+    amendsEntryId,
+    description,
+    cleaningDidNotTakePlace,
+  });
   return response.data.data;
 }
 

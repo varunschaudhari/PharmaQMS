@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button, ButtonLink } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
-import { Textarea } from '../../../components/ui/form-controls';
+import { Input, Textarea } from '../../../components/ui/form-controls';
 import { FormField } from '../../../components/ui/form-field';
 import { HistoryTab } from '../../../components/ui/history-tab';
 import { PageHeader } from '../../../components/ui/page-header';
@@ -15,6 +15,7 @@ import { useAuth } from '../../auth/context/auth-context';
 import { extractErrorMessage } from '../../../lib/api-error';
 import { fetchDocumentVersion } from '../../../lib/documents-api';
 import { actOnWorkflowStep, fetchMyPendingTasks, fetchWorkflowInstance } from '../../../lib/workflow-api';
+import { plantToday } from '../../../lib/tenant-time';
 import { workflowEntityTypeLabel } from '../../../lib/workflow-labels';
 
 // DEV-6 / CAPA-3 / CHG-3: approvers open the record they are signing off before they sign.
@@ -53,6 +54,8 @@ export function WorkflowInstancePage() {
   const [showSignatureDialog, setShowSignatureDialog] = useState(false);
   const [rejectComment, setRejectComment] = useState('');
   const [showRejectForm, setShowRejectForm] = useState(false);
+  // DOC-2: the plant-local day a document version becomes Effective, chosen at its final approval.
+  const [effectiveDate, setEffectiveDate] = useState(plantToday());
   const [error, setError] = useState<string | null>(null);
 
   const rejectMutation = useMutation({
@@ -67,11 +70,15 @@ export function WorkflowInstancePage() {
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to reject.'),
   });
 
+  const isFinalDocumentApproval =
+    isDocumentVersion && instance !== undefined && instance.currentStepIndex === instance.totalSteps - 1;
+
   async function handleSign(signingToken: string): Promise<void> {
     await actOnWorkflowStep(id as string, {
       action: WorkflowAction.APPROVE,
       signingToken,
       entitySnapshot: instance ? { entityType: instance.entityType, entityId: instance.entityId } : {},
+      ...(isFinalDocumentApproval ? { effectiveDate } : {}),
     });
     setShowSignatureDialog(false);
     void queryClient.invalidateQueries({ queryKey: ['workflow-instance', id] });
@@ -83,7 +90,10 @@ export function WorkflowInstancePage() {
     return <p className="text-sm text-neutral-500">Loading…</p>;
   }
 
-  const canAct = instance.status === 'in_progress' && instance.currentStep;
+  // PLT-4 segregation of duties (the server refuses it too): the users the record's module names —
+  // its originator (and, for a document version, its submitter) — never approve or reject it.
+  const isOwnRecord = Boolean(user?.userId) && (instance.excludedApproverUserIds ?? []).includes(user?.userId as string);
+  const canAct = instance.status === 'in_progress' && instance.currentStep && !isOwnRecord;
   const recordRoute =
     RECORD_ROUTES[instance.entityType]?.(instance.entityId) ??
     (isDocumentVersion && documentVersion ? `/documents/${documentVersion.documentId}` : null);
@@ -105,6 +115,19 @@ export function WorkflowInstancePage() {
       <WorkflowStepper instance={instance} />
 
       {error && <p className="text-sm text-danger-600">{error}</p>}
+
+      {instance.status === 'in_progress' && isOwnRecord && (
+        <p className="text-sm text-neutral-600">You submitted or wrote this record, so another user must approve or reject it.</p>
+      )}
+
+      {canAct && isFinalDocumentApproval && (
+        <div className="max-w-xs">
+          <FormField label="Effective date" htmlFor="effective-date">
+            <Input id="effective-date" type="date" min={plantToday()} value={effectiveDate} onChange={(event) => setEffectiveDate(event.target.value)} />
+          </FormField>
+          <p className="mt-1 text-xs text-neutral-500">Today makes it Effective as soon as you sign; a later day keeps it Approved until then.</p>
+        </div>
+      )}
 
       {canAct && (
         <div className="flex gap-2">

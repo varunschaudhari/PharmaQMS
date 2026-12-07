@@ -14,9 +14,20 @@ export const EQUIPMENT_STATUS_TRANSITIONS: Record<EquipmentStatus, readonly Equi
   ],
   [EquipmentStatus.UNDER_MAINTENANCE]: [EquipmentStatus.ACTIVE, EquipmentStatus.RETIRED, EquipmentStatus.DO_NOT_USE],
   [EquipmentStatus.UNDER_QUALIFICATION]: [EquipmentStatus.ACTIVE, EquipmentStatus.RETIRED, EquipmentStatus.DO_NOT_USE],
-  [EquipmentStatus.DO_NOT_USE]: [EquipmentStatus.ACTIVE, EquipmentStatus.RETIRED],
+  // EQP-5/EQP-7: QA's release goes to Under Maintenance instead of Active while a breakdown's
+  // maintenance task is still open.
+  [EquipmentStatus.DO_NOT_USE]: [EquipmentStatus.ACTIVE, EquipmentStatus.UNDER_MAINTENANCE, EquipmentStatus.RETIRED],
   [EquipmentStatus.RETIRED]: [],
 };
+
+// EQP-1 / EQP-5: the moves a user may make by hand (the equipment status-change endpoint and its
+// buttons). Do Not Use is entered only by a failed calibration and left only by QA's decision — a
+// release disposition, or verifying a later passing calibration — except that quarantined
+// equipment may be retired (it then never returns to use).
+export function manualEquipmentStatusTransitions(from: EquipmentStatus): EquipmentStatus[] {
+  if (from === EquipmentStatus.DO_NOT_USE) return [EquipmentStatus.RETIRED];
+  return EQUIPMENT_STATUS_TRANSITIONS[from].filter((to) => to !== EquipmentStatus.DO_NOT_USE);
+}
 
 export function isEquipmentStatusTransitionAllowed(from: EquipmentStatus, to: EquipmentStatus): boolean {
   return EQUIPMENT_STATUS_TRANSITIONS[from].includes(to);

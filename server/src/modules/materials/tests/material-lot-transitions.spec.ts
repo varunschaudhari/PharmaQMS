@@ -20,13 +20,16 @@ describe('QRX-2 material lot status transition map', () => {
     ]);
   });
 
-  it('QRX-2: Approved and Rejected are both terminal — no transitions out (Iron Rule 3)', () => {
-    expect(MATERIAL_LOT_STATUS_TRANSITIONS[MaterialLotStatus.APPROVED]).toEqual([]);
+  it('QRX-2: QA can put an Approved lot back on hold (Quarantine) or reject it — never straight back to Under Test', () => {
+    expect(MATERIAL_LOT_STATUS_TRANSITIONS[MaterialLotStatus.APPROVED]).toEqual([MaterialLotStatus.QUARANTINE, MaterialLotStatus.REJECTED]);
+    expect(() => assertMaterialLotStatusTransition(MaterialLotStatus.APPROVED, MaterialLotStatus.UNDER_TEST)).toThrow(
+      /Invalid material lot status transition/,
+    );
+  });
+
+  it('QRX-2: Rejected is final — no transitions out (Iron Rule 3)', () => {
     expect(MATERIAL_LOT_STATUS_TRANSITIONS[MaterialLotStatus.REJECTED]).toEqual([]);
     for (const target of Object.values(MaterialLotStatus)) {
-      expect(() => assertMaterialLotStatusTransition(MaterialLotStatus.APPROVED, target)).toThrow(
-        /Invalid material lot status transition/,
-      );
       expect(() => assertMaterialLotStatusTransition(MaterialLotStatus.REJECTED, target)).toThrow(
         /Invalid material lot status transition/,
       );

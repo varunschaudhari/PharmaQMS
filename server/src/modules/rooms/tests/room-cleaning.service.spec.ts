@@ -6,7 +6,8 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
 import { PdfRenderService } from '../../../common/pdf/pdf-render.service';
 import { AuditService } from '../../../platform/audit/audit.service';
-import { AuditEvent, AuditEventSchema } from '../../../platform/audit/schemas/audit-event.schema';
+import { AppException } from '../../../common/exceptions/app.exception';
+import { AuditEvent, AuditEventDocument, AuditEventSchema } from '../../../platform/audit/schemas/audit-event.schema';
 import { NumberingService } from '../../../platform/numbering/numbering.service';
 import { NumberingCounter, NumberingCounterSchema } from '../../../platform/numbering/schemas/numbering-counter.schema';
 import { NumberingScheme, NumberingSchemeSchema } from '../../../platform/numbering/schemas/numbering-scheme.schema';
@@ -19,7 +20,7 @@ import { RoomCleaningService } from '../room-cleaning.service';
 import { RoomService } from '../room.service';
 import { Room, RoomSchema } from '../schemas/room.schema';
 import { RoomCleaningEntry, RoomCleaningEntryDocument, RoomCleaningEntrySchema } from '../schemas/room-cleaning-entry.schema';
-import { RoomCleaningSchedule, RoomCleaningScheduleSchema } from '../schemas/room-cleaning-schedule.schema';
+import { RoomCleaningSchedule, RoomCleaningScheduleDocument, RoomCleaningScheduleSchema } from '../schemas/room-cleaning-schedule.schema';
 
 describe('QRX-1 RoomCleaningService', () => {
   let mongod: MongoMemoryServer;
@@ -28,6 +29,8 @@ describe('QRX-1 RoomCleaningService', () => {
   let roomService: RoomService;
   let numberingService: NumberingService;
   let entryModel: Model<RoomCleaningEntryDocument>;
+  let scheduleModel: Model<RoomCleaningScheduleDocument>;
+  let auditModel: Model<AuditEventDocument>;
 
   beforeAll(async () => {
     mongod = await MongoMemoryServer.create();
@@ -54,6 +57,8 @@ describe('QRX-1 RoomCleaningService', () => {
     roomService = moduleRef.get(RoomService);
     numberingService = moduleRef.get(NumberingService);
     entryModel = moduleRef.get(getModelToken(RoomCleaningEntry.name));
+    scheduleModel = moduleRef.get(getModelToken(RoomCleaningSchedule.name));
+    auditModel = moduleRef.get(getModelToken(AuditEvent.name));
   });
 
   afterAll(async () => {
@@ -143,6 +148,78 @@ describe('QRX-1 RoomCleaningService', () => {
 
     const originalReloaded = await entryModel.findById(original.id);
     expect(originalReloaded!.cleaningType).toBe('routine'); // untouched
+  });
+
+  describe('QRX-1: a correction saying the cleaning did not take place', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const schedule = (tenantId: string, roomId: string) => roomCleaningService.getSchedule(tenantId, roomId);
+
+    it('QRX-1: recalculates the due dates without it — the full clean falls back to the dates QA set, a later cleaning still counts', async () => {
+      const { tenantId, roomId } = await seedRoom();
+      await seedSchedule(tenantId, roomId); // daily routine, 7-day full, both due 2026-07-01
+      const full = await roomCleaningService.logCleaning(tenantId, roomId, actor, 'full' as never);
+      const routine = await roomCleaningService.logCleaning(tenantId, roomId, actor, 'routine' as never);
+      expect((await roomService.getStatusCard(tenantId, roomId)).lastCleaningEntry!.id).toBe(routine.id);
+
+      // The full clean never happened: the full due date goes back to QA's; the later routine clean still sets the routine date.
+      await roomCleaningService.createAmendment(tenantId, roomId, actor, full.id, 'Logged against the wrong room.', true);
+      let current = await schedule(tenantId, roomId);
+      expect(current!.nextFullDueDate).toBe('2026-07-01T00:00:00.000Z');
+      expect(Date.parse(current!.nextRoutineDueDate)).toBe(Date.parse(routine.occurredAt) + DAY);
+
+      // Nor did the routine clean: nothing real remains, so both dates are QA's again and nothing shows as last cleaned.
+      const correction = await roomCleaningService.createAmendment(tenantId, roomId, actor, routine.id, 'Scanned by mistake.', true);
+      current = await schedule(tenantId, roomId);
+      expect(current!.nextRoutineDueDate).toBe('2026-07-01T00:00:00.000Z');
+      const card = await roomService.getStatusCard(tenantId, roomId);
+      expect(card.lastCleaningEntry).toBeNull();
+      expect(card.recentCleaningEntries.find((e) => e.id === routine.id)!.voidedByEntryId).toBe(correction.id);
+      expect(correction.cleaningDidNotTakePlace).toBe(true);
+
+      const history = await roomCleaningService.listForRoom(tenantId, roomId);
+      expect(history.find((e) => e.id === full.id)!.voidedByEntryId).not.toBeNull();
+      const audit = await auditModel.findOne({ tenantId, entityId: roomId, reason: 'Scanned by mistake.' });
+      expect(audit!.changes.find((c) => c.field === 'nextRoutineDueDate')).toMatchObject({ newValue: '2026-07-01T00:00:00.000Z' });
+    });
+
+    it('QRX-1: falls back to the latest earlier real cleaning; with no known starting point the room is due from the false entry', async () => {
+      const { tenantId, roomId } = await seedRoom();
+      await seedSchedule(tenantId, roomId);
+      const real = await roomCleaningService.logCleaning(tenantId, roomId, actor, 'routine' as never);
+      const mistaken = await roomCleaningService.logCleaning(tenantId, roomId, actor, 'routine' as never);
+      await roomCleaningService.createAmendment(tenantId, roomId, actor, mistaken.id, 'Double scan.', true);
+      expect(Date.parse((await schedule(tenantId, roomId))!.nextRoutineDueDate)).toBe(Date.parse(real.occurredAt) + DAY);
+      expect((await roomService.getStatusCard(tenantId, roomId)).lastCleaningEntry!.id).toBe(real.id);
+
+      // A schedule set before QA's dates were recorded (older data): no starting point is known.
+      const older = await seedRoom();
+      await seedSchedule(older.tenantId, older.roomId);
+      await scheduleModel.updateOne({ tenantId: older.tenantId, roomId: older.roomId }, { $set: { configuredAt: null, configuredRoutineDueDate: null, configuredFullDueDate: null } });
+      const only = await roomCleaningService.logCleaning(older.tenantId, older.roomId, actor, 'routine' as never);
+      await roomCleaningService.createAmendment(older.tenantId, older.roomId, actor, only.id, 'Never cleaned.', true);
+      expect((await schedule(older.tenantId, older.roomId))!.nextRoutineDueDate).toBe(only.occurredAt);
+    });
+
+    it('QRX-1: only a cleaning entry can be marked, and only once; a plain correction leaves the due dates alone', async () => {
+      const { tenantId, roomId } = await seedRoom();
+      await seedSchedule(tenantId, roomId);
+      const cleaning = await roomCleaningService.logCleaning(tenantId, roomId, actor, 'routine' as never);
+      const dueAfterCleaning = (await schedule(tenantId, roomId))!.nextRoutineDueDate;
+
+      const note = await roomCleaningService.createAmendment(tenantId, roomId, actor, cleaning.id, 'Remarks were incomplete.');
+      expect(note.cleaningDidNotTakePlace).toBe(false);
+      expect((await schedule(tenantId, roomId))!.nextRoutineDueDate).toBe(dueAfterCleaning);
+
+      await expect(roomCleaningService.createAmendment(tenantId, roomId, actor, note.id, 'x', true)).rejects.toThrow(
+        'Only a cleaning entry can be marked as not having taken place.',
+      );
+      await roomCleaningService.createAmendment(tenantId, roomId, actor, cleaning.id, 'Did not happen.', true);
+      await expect(roomCleaningService.createAmendment(tenantId, roomId, actor, cleaning.id, 'Again.', true)).rejects.toThrow(
+        'This cleaning has already been marked as not having taken place.',
+      );
+      // Iron Rule 5: another tenant cannot reach the entry.
+      await expect(roomCleaningService.createAmendment(id(), roomId, actor, cleaning.id, 'x', true)).rejects.toThrow(AppException);
+    });
   });
 
   it('QRX-1: cleaning entries are append-only — a direct update/delete attempt throws', async () => {

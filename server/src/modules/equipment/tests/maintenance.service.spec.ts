@@ -20,8 +20,11 @@ import { NotificationsService } from '../../../platform/notifications/notificati
 import { Notification, NotificationSchema } from '../../../platform/notifications/schemas/notification.schema';
 import { Tenant, TenantDocument, TenantSchema } from '../../../platform/tenant/schemas/tenant.schema';
 import { MaintenanceService } from '../maintenance.service';
+import { EquipmentService } from '../equipment.service';
 import { MaintenanceTask, MaintenanceTaskDocument, MaintenanceTaskSchema } from '../schemas/maintenance-task.schema';
 import { ReauthenticationModule } from '../../../platform/auth/reauthentication.module';
+
+const equipmentServiceMock = { returnFromMaintenance: jest.fn().mockResolvedValue(undefined) };
 
 describe('EQP-7 MaintenanceService', () => {
   let mongod: MongoMemoryServer;
@@ -57,6 +60,8 @@ describe('EQP-7 MaintenanceService', () => {
         EsignService,
         NotificationsService,
         { provide: NOTIFICATION_JOBS, useValue: { enqueueEmail: jest.fn() } },
+        // EQP-7: closing a task hands the equipment back (EquipmentService decides whether it can).
+        { provide: EquipmentService, useValue: equipmentServiceMock },
       ],
     }).compile();
 
@@ -160,5 +165,34 @@ describe('EQP-7 MaintenanceService', () => {
     const tenantId = await seedTenant(true, null);
     await maintenanceService.createTaskFromBreakdown(tenantId, equipmentSnapshot, id(), actor);
     expect(await taskModel.countDocuments({ tenantId })).toBeGreaterThan(0);
+  });
+  it('EQP-7: a closed task hands the equipment back — straight away without verification, only after QA verification when it is required', async () => {
+    const tenantId = id();
+    await tenantModel.create({ _id: tenantId, name: 'Acme', slug: `acme-${tenantId}`, settings: { requireMaintenanceVerification: true } });
+    const verified = await maintenanceService.createTaskFromBreakdown(tenantId, equipmentSnapshot, id(), actor);
+    equipmentServiceMock.returnFromMaintenance.mockClear();
+    await maintenanceService.close(tenantId, verified.id, actor, 'Replaced the seal.');
+    expect(equipmentServiceMock.returnFromMaintenance).not.toHaveBeenCalled();
+    await maintenanceService.verify(tenantId, verified.id, { userId: id(), tenantId, fullName: 'Quinn QA' }, 'Confirmed.');
+    expect(equipmentServiceMock.returnFromMaintenance).toHaveBeenCalledWith(tenantId, equipmentSnapshot.id, expect.objectContaining({ fullName: 'Quinn QA' }));
+
+    await tenantModel.updateOne({ _id: tenantId }, { $set: { 'settings.requireMaintenanceVerification': false } });
+    const direct = await maintenanceService.createTaskFromBreakdown(tenantId, equipmentSnapshot, id(), actor);
+    equipmentServiceMock.returnFromMaintenance.mockClear();
+    await maintenanceService.close(tenantId, direct.id, actor, 'Fixed on the spot.');
+    expect(equipmentServiceMock.returnFromMaintenance).toHaveBeenCalledWith(tenantId, equipmentSnapshot.id, actor);
+  });
+  it('EQP-7 segregation of duties: the engineer who completed a task cannot verify it; another user can', async () => {
+    const tenantId = id();
+    await tenantModel.create({ _id: tenantId, name: 'Acme', slug: `acme-${tenantId}`, settings: { requireMaintenanceVerification: true } });
+    const task = await maintenanceService.createTaskFromBreakdown(tenantId, equipmentSnapshot, id(), actor);
+    await maintenanceService.close(tenantId, task.id, actor, 'Replaced the seal.');
+
+    const own = maintenanceService.verify(tenantId, task.id, { userId: actor.userId, tenantId, fullName: actor.fullName }, 'Looks fine.');
+    await expect(own).rejects.toThrow('You completed this maintenance task, so another user must verify it.');
+    await expect(own).rejects.toMatchObject({ status: 403 });
+
+    const verified = await maintenanceService.verify(tenantId, task.id, { userId: id(), tenantId, fullName: 'Quinn QA' }, 'Confirmed.');
+    expect(verified.status).toBe('closed');
   });
 });

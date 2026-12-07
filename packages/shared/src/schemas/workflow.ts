@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SignatureMeaning } from '../enums/signature-meaning';
 import { WorkflowAction } from '../enums/workflow-action';
+import { isValidDateInput } from './date-input';
 
 const workflowTemplateStepSchema = z.object({
   name: z.string().min(1, 'name is required'),
@@ -37,6 +38,13 @@ export const actOnWorkflowStepRequestSchema = z.discriminatedUnion('action', [
     signingToken: z.string().min(1, 'signingToken is required'),
     entitySnapshot: z.record(z.unknown()),
     comment: z.string().optional(),
+    // DOC-2/DOC-3: on the FINAL approval of a record whose module takes one (document versions),
+    // the plant-local calendar day it becomes Effective. Absent = effective immediately.
+    effectiveDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'effectiveDate must be a calendar date (YYYY-MM-DD).')
+      .refine(isValidDateInput, 'effectiveDate must be a real calendar date.')
+      .optional(),
   }),
   z.object({
     action: z.literal(WorkflowAction.REJECT),

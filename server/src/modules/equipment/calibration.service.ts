@@ -1,6 +1,8 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { InjectModel } from '@nestjs/mongoose';
 import {
+  addCalendarMonths,
   AuditAction,
   CalibrationDispositionOutcome,
   CalibrationRecordStatus,
@@ -24,6 +26,7 @@ import { AuditService } from '../../platform/audit/audit.service';
 import { EsignService } from '../../platform/esign/esign.service';
 import { EQUIPMENT_ENTITY_TYPE } from './equipment-entity-types';
 import { EquipmentService } from './equipment.service';
+import { assertNotAfterPlantToday } from './plant-date.util';
 import { CalibrationAgency, CalibrationAgencyDocument } from './schemas/calibration-agency.schema';
 import { CalibrationRecord, CalibrationRecordDocument } from './schemas/calibration-record.schema';
 import { CalibrationSchedule, CalibrationScheduleDocument } from './schemas/calibration-schedule.schema';
@@ -43,7 +46,6 @@ export interface CalibrationActor {
 
 const ALLOWED_CERTIFICATE_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_CERTIFICATE_SIZE_BYTES = 20 * 1024 * 1024;
-const MILLIS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // EQP-4/EQP-5 (SPEC.md §7.3): calibration is a sub-concern of the Equipment module, not a
 // separate top-level business module — EquipmentService is depended on directly here (its
@@ -53,6 +55,8 @@ const MILLIS_PER_DAY = 24 * 60 * 60 * 1000;
 // Training), not sub-concerns within one module.
 @Injectable()
 export class CalibrationService {
+  private readonly logger = new Logger(CalibrationService.name);
+
   constructor(
     @InjectModel(CalibrationSchedule.name) private readonly scheduleModel: Model<CalibrationScheduleDocument>,
     @InjectModel(CalibrationRecord.name) private readonly recordModel: Model<CalibrationRecordDocument>,
@@ -200,6 +204,7 @@ export class CalibrationService {
       );
     }
     this.assertValidCertificate(file);
+    assertNotAfterPlantToday(performedDate, await this.equipmentService.tenantTimeZone(tenantId), 'calibration');
     if (result === CalibrationResult.FAIL && !impactAssessmentNote?.trim()) {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,
@@ -219,6 +224,7 @@ export class CalibrationService {
       certificateFileKey: '',
       certificateFileName: file.originalname,
       certificateContentType: file.mimetype,
+      certificateSha256: sha256Hex(file.buffer),
       toleranceNotes: toleranceNotes ?? null,
       impactAssessmentNote: result === CalibrationResult.FAIL ? impactAssessmentNote : null,
       status: CalibrationRecordStatus.PENDING_QA_VERIFICATION,
@@ -286,6 +292,7 @@ export class CalibrationService {
         HttpStatus.BAD_REQUEST,
       );
     }
+    this.assertNotRecorder(record, signer.userId);
 
     await this.esignService.createSignature({
       tenantId,
@@ -294,11 +301,8 @@ export class CalibrationService {
       meaning: SignatureMeaning.VERIFIED_BY,
       entityType: EQUIPMENT_ENTITY_TYPE,
       entityId: equipmentId,
-      entitySnapshot: {
-        recordId: record._id.toString(),
-        performedDate: record.performedDate.toISOString(),
-        result: record.result,
-      },
+      // PLT-3 / Iron Rule 4: QA signs the result as recorded, certificate included.
+      entitySnapshot: { action: 'verify', calibration: await this.signedRecordSnapshot(record) },
       reason: null,
     });
 
@@ -307,9 +311,15 @@ export class CalibrationService {
 
     const schedule = await this.scheduleModel.findOne({ tenantId, equipmentId, _id: record.scheduleId });
     if (schedule) {
-      schedule.nextDueDate = new Date(record.performedDate.getTime() + schedule.frequencyMonths * 30 * MILLIS_PER_DAY);
+      // EQP-4: calendar months from the calibration date (not 30-day blocks).
+      schedule.nextDueDate = addCalendarMonths(record.performedDate, schedule.frequencyMonths);
       await schedule.save();
     }
+
+    // EQP-5: a verified passing calibration is the way back for equipment QA kept in Do Not Use —
+    // unless another failed result is still waiting for its disposition.
+    const equipment = await this.equipmentService.findOrThrow(tenantId, equipmentId);
+    const releases = equipment.status === EquipmentStatus.DO_NOT_USE && !(await this.hasPendingFailure(tenantId, equipmentId));
 
     await this.auditService.record({
       tenantId,
@@ -318,8 +328,18 @@ export class CalibrationService {
       entityId: equipmentId,
       action: AuditAction.CALIBRATION_VERIFIED,
       before: { status: CalibrationRecordStatus.PENDING_QA_VERIFICATION },
-      after: { status: record.status, nextDueDate: schedule?.nextDueDate ?? null },
+      after: { status: record.status, nextDueDate: schedule?.nextDueDate ?? null, ...(releases ? { equipmentReleased: true } : {}) },
     });
+
+    if (releases) {
+      await this.equipmentService.setCalibrationLockStatus(
+        tenantId,
+        equipmentId,
+        EquipmentStatus.ACTIVE,
+        { userId: signer.userId, fullName: signer.fullName },
+        'A passing calibration was verified by QA — released from Do Not Use.',
+      );
+    }
 
     return toRecordData(record);
   }
@@ -350,6 +370,7 @@ export class CalibrationService {
         HttpStatus.BAD_REQUEST,
       );
     }
+    this.assertNotRecorder(record, signer.userId);
 
     await this.esignService.createSignature({
       tenantId,
@@ -358,10 +379,13 @@ export class CalibrationService {
       meaning: SignatureMeaning.QA_DISPOSITION,
       entityType: EQUIPMENT_ENTITY_TYPE,
       entityId: equipmentId,
+      // PLT-3 / Iron Rule 4: QA's decision, and the failed result it was made on.
       entitySnapshot: {
-        recordId: record._id.toString(),
+        action: 'disposition',
         outcome: dto.outcome,
         note: dto.note,
+        deviationRef: dto.deviationRef ?? null,
+        calibration: await this.signedRecordSnapshot(record),
       },
       reason: dto.note,
     });
@@ -370,14 +394,13 @@ export class CalibrationService {
     record.deviationRef = dto.deviationRef ?? null;
     await record.save();
 
-    if (dto.outcome === CalibrationDispositionOutcome.RELEASE) {
-      await this.equipmentService.setCalibrationLockStatus(
-        tenantId,
-        equipmentId,
-        EquipmentStatus.ACTIVE,
-        { userId: signer.userId, fullName: signer.fullName },
-      );
-    }
+    // EQP-5: a release clears the quarantine only when no other failed result is still waiting
+    // for its own disposition.
+    const equipment = await this.equipmentService.findOrThrow(tenantId, equipmentId);
+    const releases =
+      dto.outcome === CalibrationDispositionOutcome.RELEASE &&
+      equipment.status === EquipmentStatus.DO_NOT_USE &&
+      !(await this.hasPendingFailure(tenantId, equipmentId));
 
     await this.auditService.record({
       tenantId,
@@ -386,9 +409,18 @@ export class CalibrationService {
       entityId: equipmentId,
       action: AuditAction.CALIBRATION_DISPOSITIONED,
       before: { status: CalibrationRecordStatus.PENDING_QA_VERIFICATION },
-      after: { status: record.status, outcome: dto.outcome, deviationRef: record.deviationRef },
+      after: { status: record.status, outcome: dto.outcome, deviationRef: record.deviationRef, equipmentReleased: releases },
       reason: dto.note,
     });
+
+    if (releases) {
+      await this.equipmentService.setCalibrationLockStatus(
+        tenantId,
+        equipmentId,
+        EquipmentStatus.ACTIVE,
+        { userId: signer.userId, fullName: signer.fullName },
+      );
+    }
 
     return toRecordData(record);
   }
@@ -399,6 +431,70 @@ export class CalibrationService {
     const record = await this.findRecordOrThrow(tenantId, equipmentId, recordId);
     const stored = await this.fileStorage.get(record.certificateFileKey);
     return { buffer: stored.buffer, contentType: stored.contentType, fileName: record.certificateFileName };
+  }
+
+  // EQP-4 / EQP-5 segregation of duties (decision recorded 2026-12-07 with the developer): QA's
+  // verification or disposition is a second person's check — never by whoever recorded the result.
+  private assertNotRecorder(record: CalibrationRecordDocument, signerUserId: string): void {
+    if (record.recordedByUserId === signerUserId) {
+      throw new AppException(
+        ErrorCode.PERMISSION_DENIED,
+        'You recorded this calibration, so another user must verify or disposition it.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+  }
+
+  // PLT-3 / Iron Rule 4: what a QA signature on a calibration covers — the result as recorded,
+  // the schedule it was recorded against, and the SHA-256 of the certificate as stored now.
+  private async signedRecordSnapshot(record: CalibrationRecordDocument): Promise<Record<string, unknown>> {
+    const schedule = await this.scheduleModel.findOne({ tenantId: record.tenantId, _id: record.scheduleId });
+    return {
+      recordId: record._id.toString(),
+      equipmentId: record.equipmentId.toString(),
+      performedDate: record.performedDate.toISOString(),
+      result: record.result,
+      toleranceNotes: record.toleranceNotes ?? null,
+      impactAssessmentNote: record.impactAssessmentNote ?? null,
+      recordedByUserId: record.recordedByUserId,
+      parameters: schedule?.parameters ?? null,
+      toleranceClass: schedule?.toleranceClass ?? null,
+      certificate: {
+        name: record.certificateFileName,
+        contentType: record.certificateContentType,
+        sha256: await this.verifiedCertificateSha256(record),
+      },
+    };
+  }
+
+  // The SHA-256 of the certificate as stored now; refuses (nothing gets signed) when it differs
+  // from the hash recorded at upload, i.e. the stored certificate was altered.
+  private async verifiedCertificateSha256(record: CalibrationRecordDocument): Promise<string> {
+    const stored = await this.fileStorage.get(record.certificateFileKey);
+    const digest = sha256Hex(stored.buffer);
+    if (record.certificateSha256 && record.certificateSha256 !== digest) {
+      this.logger.error(
+        `Integrity check failed: stored certificate ${record.certificateFileKey} of calibration record ${record._id.toString()} hashes to ${digest}, uploaded as ${record.certificateSha256}.`,
+      );
+      throw new AppException(
+        ErrorCode.INTERNAL_ERROR,
+        'The stored calibration certificate no longer matches the file that was uploaded, so it cannot be signed. Contact your system administrator.',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+    return digest;
+  }
+
+  // EQP-5: a failed (out-of-tolerance) result still waiting for QA's disposition keeps the
+  // equipment quarantined.
+  private async hasPendingFailure(tenantId: string, equipmentId: string): Promise<boolean> {
+    const pending = await this.recordModel.exists({
+      tenantId,
+      equipmentId,
+      result: CalibrationResult.FAIL,
+      status: CalibrationRecordStatus.PENDING_QA_VERIFICATION,
+    });
+    return pending !== null;
   }
 
   private async findRecordOrThrow(
@@ -458,4 +554,8 @@ function toRecordData(doc: CalibrationRecordDocument): CalibrationRecordData {
     recordedByUserId: doc.recordedByUserId,
     createdAt: (doc as unknown as { createdAt: Date }).createdAt.toISOString(),
   };
+}
+
+function sha256Hex(buffer: Buffer): string {
+  return createHash('sha256').update(buffer).digest('hex');
 }

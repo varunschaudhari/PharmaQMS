@@ -6,6 +6,8 @@ import { Button, ButtonLink } from '../../../components/ui/button';
 import { Card, CardHeader } from '../../../components/ui/card';
 import { Textarea } from '../../../components/ui/form-controls';
 import { HistoryTab } from '../../../components/ui/history-tab';
+import { SignaturesCard } from '../../../components/ui/signatures-card';
+import { signaturesQueryKey } from '../../../lib/esign-api';
 import { PageHeader } from '../../../components/ui/page-header';
 import { TwoStepSignDialog } from '../../../components/ui/two-step-sign-dialog';
 import { extractErrorMessage } from '../../../lib/api-error';
@@ -47,6 +49,7 @@ export function MaterialLotDetailPage() {
       closeDisposition();
       void queryClient.invalidateQueries({ queryKey: ['material-lot', id] });
       void queryClient.invalidateQueries({ queryKey: ['audit-history', 'MaterialLot', id] });
+      void queryClient.invalidateQueries({ queryKey: signaturesQueryKey('MaterialLot', id as string) });
     },
     onError: (err) => {
       closeDisposition();
@@ -111,6 +114,9 @@ export function MaterialLotDetailPage() {
         </Card>
       )}
 
+      {/* PLT-3: each QA status disposition is e-signed on this lot. */}
+      <SignaturesCard entityType="MaterialLot" entityId={lot.id} />
+
       <Card>
         <HistoryTab entityType="MaterialLot" entityId={lot.id} />
       </Card>
@@ -128,10 +134,13 @@ export function MaterialLotDetailPage() {
           }}
           onCancel={closeDisposition}
         >
-          {(disposition.toStatus === MaterialLotStatus.APPROVED || disposition.toStatus === MaterialLotStatus.REJECTED) && (
-            <p className="text-xs font-medium text-danger-600">
-              {toneFor(MATERIAL_LOT_STATUS_TONE, disposition.toStatus).label} is terminal — this cannot be undone. A lot found bad after
-              approval gets a new record.
+          {/* QRX-2: Rejected is final; an Approved lot put back on hold is tested again before any new approval. */}
+          {disposition.toStatus === MaterialLotStatus.REJECTED && (
+            <p className="text-xs font-medium text-danger-600">Rejected is final — this cannot be undone.</p>
+          )}
+          {lot.status === MaterialLotStatus.APPROVED && disposition.toStatus === MaterialLotStatus.QUARANTINE && (
+            <p className="text-xs font-medium text-warning-700">
+              The lot goes back on hold. It must be tested again before it can be approved.
             </p>
           )}
           <Textarea

@@ -10,12 +10,19 @@ export interface DocumentVersionData {
   // e.g. "3.0" — always derived, never stored separately.
   versionLabel: string;
   state: DocumentVersionState;
+  // DOC-1/DOC-2: the title this version carries — part of its approved content, so a new title
+  // comes with a new version. Null only on versions created before titles were kept per version
+  // (they carry the document's title).
+  title: string | null;
   // DOC-8: mandatory on every version after the first ("what changed and why").
   changeSummary: string | null;
   fileName: string;
   fileContentType: string;
   fileSize: number;
   effectiveDate: string | null;
+  // DOC-2: set while Approved — the instant (plant-local midnight of the chosen day) it becomes
+  // Effective. Kept afterwards: it is then also its effectiveDate.
+  plannedEffectiveDate: string | null;
   createdByUserId: string;
   createdAt: string;
   // CHG-6: the change request this revision implements.

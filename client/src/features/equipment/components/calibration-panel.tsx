@@ -1,4 +1,4 @@
-import { CalibrationDispositionOutcome, CalibrationResult, SignatureMeaning } from '@pharmaqms/shared';
+import { CalibrationDispositionOutcome, CalibrationResult, SignatureMeaning, EquipmentStatus } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button, ButtonLink } from '../../../components/ui/button';
@@ -8,6 +8,7 @@ import { SignatureDialog } from '../../../components/ui/signature-dialog';
 import { TwoStepSignDialog } from '../../../components/ui/two-step-sign-dialog';
 import { useAuth } from '../../auth/context/auth-context';
 import { extractErrorMessage } from '../../../lib/api-error';
+import { signaturesQueryKey } from '../../../lib/esign-api';
 import { fetchCalibrationAgencies } from '../../../lib/calibration-agency-api';
 import {
   dispositionCalibrationRecord,
@@ -18,7 +19,7 @@ import {
   verifyCalibrationRecord,
 } from '../../../lib/equipment-api';
 import { formatEnumLabel } from '../../../lib/humanize';
-import { formatDate } from '../../../lib/tenant-time';
+import { formatDate, plantToday } from '../../../lib/tenant-time';
 
 const EDIT_PERMISSION = 'equipment:edit';
 const APPROVE_PERMISSION = 'equipment:approve';
@@ -26,7 +27,15 @@ const APPROVE_PERMISSION = 'equipment:approve';
 // EQP-4/EQP-5: calibration schedule + record management, nested in the equipment detail page.
 // Scheduling/recording is gated to equipment:edit (engineering); QA verify/disposition sign-offs
 // are gated to equipment:approve — the same split enforced server-side by CalibrationController.
-export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId: string; equipmentLabel?: string }) {
+export function CalibrationPanel({
+  equipmentId,
+  equipmentLabel,
+  equipmentStatus,
+}: {
+  equipmentId: string;
+  equipmentLabel?: string;
+  equipmentStatus?: EquipmentStatus;
+}) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +67,7 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
     queryKey: ['calibration-records', equipmentId],
     queryFn: () => fetchCalibrationRecords(equipmentId),
   });
+  const failureAwaitingDisposition = (records ?? []).some((record) => record.result === 'fail' && record.status === 'pending_qa_verification');
   // EQP-11: agencies are an opaque picker convenience — the server re-validates agencyId exists.
   const { data: agencies } = useQuery({ queryKey: ['calibration-agencies'], queryFn: fetchCalibrationAgencies });
 
@@ -66,6 +76,7 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
     void queryClient.invalidateQueries({ queryKey: ['calibration-records', equipmentId] });
     void queryClient.invalidateQueries({ queryKey: ['equipment', equipmentId] });
     void queryClient.invalidateQueries({ queryKey: ['audit-history', 'Equipment', equipmentId] });
+    void queryClient.invalidateQueries({ queryKey: signaturesQueryKey('Equipment', equipmentId) });
   }
 
   const scheduleMutation = useMutation({
@@ -219,7 +230,8 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
           <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Record a calibration result</h3>
           <form onSubmit={handleRecordSubmit} className="mt-4 grid gap-4 sm:grid-cols-2">
             <FormField label="Performed date" htmlFor="cal-performed" required>
-              <Input id="cal-performed" name="performedDate" type="date" required />
+              {/* EQP-4: a calibration cannot be dated after today at the plant (the server refuses it). */}
+              <Input id="cal-performed" name="performedDate" type="date" required max={plantToday()} />
             </FormField>
             <FormField label="Result" htmlFor="cal-result" required>
               <Select id="cal-result" name="result">
@@ -265,12 +277,26 @@ export function CalibrationPanel({ equipmentId, equipmentLabel }: { equipmentId:
                   — {formatEnumLabel(record.status)}
                 </p>
                 {record.impactAssessmentNote && <p className="text-xs text-neutral-600">Impact: {record.impactAssessmentNote}</p>}
-                {canApprove && record.result === 'pass' && record.status === 'pending_qa_verification' && (
-                  <Button type="button" variant="secondary" size="sm" className="mt-1" onClick={() => setSigningRecordId(record.id)}>
-                    QA verify
-                  </Button>
+                {/* EQP-4/EQP-5: QA's sign-off is a second person's check — never by whoever recorded the result. */}
+                {canApprove && record.status === 'pending_qa_verification' && record.recordedByUserId === user?.userId && (
+                  <p className="mt-1 text-xs text-neutral-600">You recorded this calibration, so another user must verify or disposition it.</p>
                 )}
-                {canApprove && record.result === 'fail' && record.status === 'pending_qa_verification' && (
+                {canApprove && record.result === 'pass' && record.status === 'pending_qa_verification' && record.recordedByUserId !== user?.userId && (
+                  <>
+                    <Button type="button" variant="secondary" size="sm" className="mt-1" onClick={() => setSigningRecordId(record.id)}>
+                      QA verify
+                    </Button>
+                    {/* EQP-5: verifying a pass is how QA brings quarantined equipment back. */}
+                    {equipmentStatus === EquipmentStatus.DO_NOT_USE && (
+                      <p className="mt-1 text-xs text-neutral-600">
+                        {failureAwaitingDisposition
+                          ? 'The equipment stays Do Not Use until the failed result below is dispositioned.'
+                          : 'Verifying this passing calibration also releases the equipment from Do Not Use.'}
+                      </p>
+                    )}
+                  </>
+                )}
+                {canApprove && record.result === 'fail' && record.status === 'pending_qa_verification' && record.recordedByUserId !== user?.userId && (
                   <Button type="button" variant="secondary" size="sm" className="mt-1 border-danger-300 text-danger-700" onClick={() => setDispositionRecordId(record.id)}>
                     QA disposition
                   </Button>

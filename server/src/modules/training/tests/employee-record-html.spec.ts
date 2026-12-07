@@ -17,6 +17,9 @@ function assignment(overrides: Partial<TrainingAssignmentData> = {}): TrainingAs
     dueDate: null,
     isOverdue: false,
     completedAt: '2026-07-31T20:30:00.000Z',
+    openedAt: null,
+    closedAt: null,
+    closedReason: null,
     assessment: null,
     ...overrides,
   };

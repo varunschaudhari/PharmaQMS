@@ -78,7 +78,7 @@ export class EsignService {
 
   // PLT-3 / Iron Rule 4: verifies a signing token and atomically consumes it (single-use — the
   // unique index on `jti` makes a replay's insert fail even under concurrent requests). Used by
-  // SignatureGuard (generic HTTP path, see /esign/signatures) and reused in-process by
+  // SignatureGuard (on each e-signed module action) and reused in-process by
   // WorkflowService's approve action — there is no other way to compose PLT-3 into PLT-4, since
   // Signature records are append-only and can never be mutated to mark them "consumed by a
   // workflow" after the fact; the workflow engine must create the signature itself using a fresh

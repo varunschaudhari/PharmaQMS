@@ -257,6 +257,9 @@ export interface EquipmentStatusCardData {
   pmStatus: CalibrationStatus;
   pmDueDate: string | null;
   recentLogbookEntries: LogbookEntryData[];
+  // EQP-6: why a usage session cannot start right now (null when it can) — the same reason the
+  // logbook gives when it refuses the start. Stopping an open session is always allowed.
+  usageBlockedReason: string | null;
   // EQP-3 "action buttons per user role" — real handlers as of EQP-4 (calibration)/EQP-6
   // (logbook)/EQP-8 (qualification)/EQP-9 (PM).
   availableActions: string[];

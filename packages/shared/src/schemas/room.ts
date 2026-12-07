@@ -61,5 +61,8 @@ export type LogRoomCleaningRequest = z.infer<typeof logRoomCleaningRequestSchema
 export const createRoomCleaningAmendmentRequestSchema = z.object({
   amendsEntryId: z.string().min(1, 'amendsEntryId is required'),
   description: z.string().min(1, 'A correction note is required'),
+  // QRX-1: the corrected cleaning was logged in error and did not take place — the room's due
+  // dates are recalculated without it.
+  cleaningDidNotTakePlace: z.boolean().optional(),
 });
 export type CreateRoomCleaningAmendmentRequest = z.infer<typeof createRoomCleaningAmendmentRequestSchema>;

@@ -136,7 +136,44 @@ describe('QRX-2 MaterialLotService', () => {
     ).rejects.toThrow(AppException);
   });
 
-  it('QRX-2: Approved and Rejected are terminal — no further disposition is possible', async () => {
+  it('QRX-2: an Approved lot can be put back on hold, tested and approved again, or rejected — each e-signed and audited', async () => {
+    const tenantId = await seedTenant();
+    const signer = { userId: qa.userId, tenantId, fullName: qa.fullName };
+    const lot = await materialLotService.create(tenantId, { materialName: 'Lactose', receivedDate: '2026-07-01' });
+    await materialLotService.dispositionStatus(tenantId, lot.id, signer, MaterialLotStatus.UNDER_TEST, 'Sampled for testing.');
+    await materialLotService.dispositionStatus(tenantId, lot.id, signer, MaterialLotStatus.APPROVED, 'COA conforms.');
+
+    const approvedView = await materialLotService.getScanView(tenantId, lot.id, { permissions: ['materials:approve'] });
+    expect(approvedView.availableActions).toEqual(['change_status']);
+
+    // Not straight back to testing: on hold first.
+    await expect(materialLotService.dispositionStatus(tenantId, lot.id, signer, MaterialLotStatus.UNDER_TEST, 'Retest.')).rejects.toThrow(AppException);
+    const onHold = await materialLotService.dispositionStatus(tenantId, lot.id, signer, MaterialLotStatus.QUARANTINE, 'Supplier recall notice for this batch.');
+    expect(onHold.status).toBe(MaterialLotStatus.QUARANTINE);
+    await materialLotService.dispositionStatus(tenantId, lot.id, signer, MaterialLotStatus.UNDER_TEST, 'Retesting after the recall notice.');
+    await materialLotService.dispositionStatus(tenantId, lot.id, signer, MaterialLotStatus.APPROVED, 'Retest conforms.');
+    const rejected = await materialLotService.dispositionStatus(tenantId, lot.id, signer, MaterialLotStatus.REJECTED, 'Customer complaint confirmed contamination.');
+    expect(rejected.status).toBe(MaterialLotStatus.REJECTED);
+
+    const auditEvents = await auditEventModel.find({ tenantId, entityId: lot.id, action: 'material_lot_dispositioned' }).sort({ occurredAt: 1, _id: 1 });
+    const statusChange = (event: (typeof auditEvents)[number]) => {
+      const change = event.changes.find((c) => c.field === 'status');
+      return [change?.oldValue, change?.newValue];
+    };
+    expect(auditEvents.map(statusChange)).toEqual([
+      ['quarantine', 'under_test'],
+      ['under_test', 'approved'],
+      ['approved', 'quarantine'],
+      ['quarantine', 'under_test'],
+      ['under_test', 'approved'],
+      ['approved', 'rejected'],
+    ]);
+    expect(auditEvents[2].reason).toBe('Supplier recall notice for this batch.');
+    const view = await materialLotService.getScanView(tenantId, lot.id, { permissions: [] });
+    expect(view.lastDisposition!.reason).toBe('Customer complaint confirmed contamination.');
+  });
+
+  it('QRX-2: Rejected is final — no further disposition is possible', async () => {
     const tenantId = await seedTenant();
     const lot = await materialLotService.create(tenantId, { materialName: 'Talc', receivedDate: '2026-07-01' });
     await materialLotService.dispositionStatus(tenantId, lot.id, { userId: qa.userId, tenantId, fullName: qa.fullName }, MaterialLotStatus.REJECTED, 'Failed identification test.');

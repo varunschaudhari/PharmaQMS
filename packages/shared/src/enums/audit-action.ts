@@ -17,6 +17,11 @@ export enum AuditAction {
   WORKFLOW_APPROVED = 'workflow_approved',
   WORKFLOW_REJECTED = 'workflow_rejected',
   WORKFLOW_REASSIGNED = 'workflow_reassigned',
+  // DOC-3: the author or submitter took the submission back to draft (reason mandatory).
+  WORKFLOW_WITHDRAWN = 'workflow_withdrawn',
+  // PLT-4: an approve/reject step was undone because the record could not follow it (the
+  // signature given for it stays on record; the approver can act again).
+  WORKFLOW_STEP_ROLLED_BACK = 'workflow_step_rolled_back',
   // DOC-2: recorded against the Document when a new version is drafted.
   VERSION_CREATED = 'version_created',
   // DOC-4: who printed which controlled-copy version, when.
@@ -28,6 +33,12 @@ export enum AuditAction {
   // TRN-2: recorded against the TrainingAssignment when the e-signed read-and-understood
   // flow completes.
   TRAINING_COMPLETED = 'training_completed',
+  // TRN-2: the trainee opened the assigned document version (first time per version) — signing
+  // read-and-understood requires it.
+  TRAINING_DOCUMENT_OPENED = 'training_document_opened',
+  // TRN-1/TRN-3/TRN-5: the system closed a pending training assignment as no longer required
+  // (reason recorded: deactivated, left the distribution list, or document obsolete).
+  TRAINING_NOT_REQUIRED = 'training_not_required',
   // EQP-4: recorded against the Equipment when a calibration schedule is created/updated, or a
   // result is recorded.
   CALIBRATION_SCHEDULED = 'calibration_scheduled',
@@ -62,6 +73,8 @@ export enum AuditAction {
   TRAINING_ASSESSMENT_UPSERTED = 'training_assessment_upserted',
   TRAINING_ASSESSMENT_APPROVED = 'training_assessment_approved',
   TRAINING_ASSESSMENT_ATTEMPTED = 'training_assessment_attempted',
+  // TRN-6: QA or the trainee's department head allowed a fresh set of attempts (reason mandatory).
+  TRAINING_ASSESSMENT_ATTEMPTS_RESET = 'training_assessment_attempts_reset',
   // EQP-11: recorded against the CalibrationAgency for accreditation-certificate uploads.
   CALIBRATION_CERTIFICATE_UPLOADED = 'calibration_certificate_uploaded',
   // TRN-7: recorded against the ExternalTrainingRecord itself when a classroom/external training

@@ -184,6 +184,13 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
         </div>
       )}
 
+      {/* EQP-6/EQP-7: any other reason usage cannot start (Under Maintenance, Under Qualification, Retired). */}
+      {card.usageBlockedReason && card.status !== 'do_not_use' && !card.calibrationBlocksUsage && (
+        <div className="rounded-lg border border-warning-300 bg-warning-100 p-3 text-center text-sm font-medium text-warning-700">
+          {card.usageBlockedReason}
+        </div>
+      )}
+
       {error && <p className="text-sm text-danger-600">{error}</p>}
 
       <div className="grid grid-cols-2 gap-3">
@@ -239,6 +246,8 @@ export function EquipmentStatusCard({ equipmentId }: { equipmentId: string }) {
       <div className="grid grid-cols-2 gap-2">
         {card.availableActions.map((action) => {
           if (action === 'log_usage') {
+            // EQP-6: a session cannot start while usage is blocked; an open one can always be stopped.
+            if (!isUsageOpen && card.usageBlockedReason) return null;
             return (
               <button key={action} type="button" onClick={handleLogUsageClick} className="min-h-[44px] rounded-lg border border-neutral-300 bg-surface px-3 py-3 text-sm font-medium text-neutral-900">
                 {isUsageOpen ? 'Stop Usage' : 'Start Usage'}

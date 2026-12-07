@@ -1,7 +1,8 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConfigModule } from '@nestjs/config';
 import { getModelToken, MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
-import { QualificationResult, QualificationType } from '@pharmaqms/shared';
+import { QualificationResult, QualificationType, QUALIFICATION_RECORDED_EVENT } from '@pharmaqms/shared';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
 import { AppException } from '../../../common/exceptions/app.exception';
@@ -18,11 +19,13 @@ import { QrCode, QrCodeSchema } from '../../../platform/qr/schemas/qr-code.schem
 import { Department, DepartmentDocument, DepartmentSchema } from '../../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantSchema } from '../../../platform/tenant/schemas/tenant.schema';
 import { CalibrationSchedule, CalibrationScheduleSchema } from '../schemas/calibration-schedule.schema';
+import { MaintenanceTask, MaintenanceTaskSchema } from '../schemas/maintenance-task.schema';
 import { Equipment, EquipmentSchema } from '../schemas/equipment.schema';
 import { EquipmentService } from '../equipment.service';
 import { LogbookEntry, LogbookEntrySchema } from '../schemas/logbook-entry.schema';
 import { PmPlan, PmPlanSchema } from '../schemas/pm-plan.schema';
 import { QualificationService } from '../qualification.service';
+import { formatDateInTimezone } from '../../../platform/notifications/due-date/due-date-scan.service';
 import { QualificationRecord, QualificationRecordDocument, QualificationRecordSchema } from '../schemas/qualification-record.schema';
 
 class MemoryFileStorage implements FileStorage {
@@ -36,6 +39,8 @@ class MemoryFileStorage implements FileStorage {
     return file;
   }
 }
+
+const emitter = { emit: jest.fn(), emitAsync: jest.fn().mockResolvedValue([]) };
 
 describe('EQP-8 QualificationService', () => {
   let mongod: MongoMemoryServer;
@@ -55,6 +60,8 @@ describe('EQP-8 QualificationService', () => {
         MongooseModule.forRoot(mongod.getUri()),
         MongooseModule.forFeature([
           { name: Equipment.name, schema: EquipmentSchema },
+          // EQP-7: EquipmentService checks for open maintenance tasks.
+          { name: MaintenanceTask.name, schema: MaintenanceTaskSchema },
           { name: Department.name, schema: DepartmentSchema },
           { name: Tenant.name, schema: TenantSchema },
           { name: CalibrationSchedule.name, schema: CalibrationScheduleSchema },
@@ -75,6 +82,8 @@ describe('EQP-8 QualificationService', () => {
         PdfRenderService,
         AuditService,
         { provide: FILE_STORAGE, useValue: new MemoryFileStorage() },
+        // CHG-8: qualification records are published for Quality's local copy.
+        { provide: EventEmitter2, useValue: emitter },
       ],
     }).compile();
 
@@ -206,5 +215,58 @@ describe('EQP-8 QualificationService', () => {
     await expect(qualificationService.listForEquipment(otherTenant, equipmentId)).rejects.toThrow(AppException);
     const records = await recordModel.find({ tenantId: otherTenant });
     expect(records).toHaveLength(0);
+  });
+  it('CHG-8 / PLT-6: the daily re-send emits every qualification record of the tenant — and only that tenant — as recorded', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    const other = await seedEquipment();
+    const record = await qualificationService.recordQualification(
+      tenantId, equipmentId, actor,
+      { qualificationType: QualificationType.PQ, performedDate: '2026-03-01', result: QualificationResult.PASS },
+      protocolFile(), null,
+    );
+    await qualificationService.recordQualification(
+      other.tenantId, other.equipmentId, actor,
+      { qualificationType: QualificationType.IQ, performedDate: '2026-03-02', result: QualificationResult.PASS },
+      protocolFile(), null,
+    );
+    emitter.emitAsync.mockClear();
+
+    expect(await qualificationService.republishQualifications(tenantId)).toBe(1);
+    expect(emitter.emitAsync).toHaveBeenCalledWith(QUALIFICATION_RECORDED_EVENT, {
+      tenantId,
+      recordId: record.id,
+      equipmentId,
+      qualificationType: QualificationType.PQ,
+      performedDate: '2026-03-01T00:00:00.000Z',
+      result: QualificationResult.PASS,
+    });
+  });
+  it('EQP-8: requalification falls due in calendar months — a 1-month frequency after 31 Mar 2026 is 30 Apr 2026', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    await qualificationService.recordQualification(
+      tenantId, equipmentId, actor,
+      { qualificationType: QualificationType.PQ, performedDate: '2026-03-31', result: QualificationResult.PASS, requalificationFrequencyMonths: 1 },
+      protocolFile(), null,
+    );
+    expect((await qualificationService.getSummary(tenantId, equipmentId)).nextRequalificationDueDate).toBe('2026-04-30T00:00:00.000Z');
+  });
+  it('EQP-8: a qualification dated after today at the plant is refused — it would push the requalification due date past reality; today is accepted', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    const plantDay = (offsetDays: number) => formatDateInTimezone(new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000), 'Asia/Kolkata');
+    await expect(
+      qualificationService.recordQualification(
+        tenantId, equipmentId, actor,
+        { qualificationType: QualificationType.PQ, performedDate: plantDay(1), result: QualificationResult.PASS, requalificationFrequencyMonths: 12 },
+        protocolFile(), null,
+      ),
+    ).rejects.toThrow('The qualification date cannot be in the future');
+    expect(await recordModel.countDocuments({ tenantId, equipmentId })).toBe(0);
+
+    const today = await qualificationService.recordQualification(
+      tenantId, equipmentId, actor,
+      { qualificationType: QualificationType.PQ, performedDate: plantDay(0), result: QualificationResult.PASS, requalificationFrequencyMonths: 12 },
+      protocolFile(), null,
+    );
+    expect(today.result).toBe(QualificationResult.PASS);
   });
 });
