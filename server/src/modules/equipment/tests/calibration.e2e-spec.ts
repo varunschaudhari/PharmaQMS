@@ -126,7 +126,7 @@ describe('EQP-4 EQP-5 Calibration HTTP surface', () => {
     const record = await request(server())
       .post(`/api/v1/equipment/${equipmentId}/calibration-records`)
       .set('Authorization', `Bearer ${engineerToken}`)
-      .field('performedDate', '2027-01-01')
+      .field('performedDate', '2026-08-01')
       .field('result', 'pass')
       .attach('file', Buffer.from('%PDF-'), { filename: 'cert2.pdf', contentType: 'application/pdf' });
     const recordId = record.body.data.id;
@@ -151,7 +151,7 @@ describe('EQP-4 EQP-5 Calibration HTTP surface', () => {
     const rejected = await request(server())
       .post(`/api/v1/equipment/${equipmentId}/calibration-records`)
       .set('Authorization', `Bearer ${engineerToken}`)
-      .field('performedDate', '2027-06-01')
+      .field('performedDate', '2026-09-01')
       .field('result', 'fail')
       .attach('file', Buffer.from('%PDF-'), { filename: 'oot.pdf', contentType: 'application/pdf' });
     expect(rejected.status).toBe(HttpStatus.BAD_REQUEST);
@@ -159,7 +159,7 @@ describe('EQP-4 EQP-5 Calibration HTTP surface', () => {
     const record = await request(server())
       .post(`/api/v1/equipment/${equipmentId}/calibration-records`)
       .set('Authorization', `Bearer ${engineerToken}`)
-      .field('performedDate', '2027-06-01')
+      .field('performedDate', '2026-09-01')
       .field('result', 'fail')
       .field('impactAssessmentNote', 'Reading drifted 8% beyond tolerance — assessing recent batches.')
       .attach('file', Buffer.from('%PDF-'), { filename: 'oot.pdf', contentType: 'application/pdf' });

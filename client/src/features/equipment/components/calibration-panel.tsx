@@ -19,7 +19,7 @@ import {
   verifyCalibrationRecord,
 } from '../../../lib/equipment-api';
 import { formatEnumLabel } from '../../../lib/humanize';
-import { formatDate } from '../../../lib/tenant-time';
+import { formatDate, plantToday } from '../../../lib/tenant-time';
 
 const EDIT_PERMISSION = 'equipment:edit';
 const APPROVE_PERMISSION = 'equipment:approve';
@@ -230,7 +230,8 @@ export function CalibrationPanel({
           <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Record a calibration result</h3>
           <form onSubmit={handleRecordSubmit} className="mt-4 grid gap-4 sm:grid-cols-2">
             <FormField label="Performed date" htmlFor="cal-performed" required>
-              <Input id="cal-performed" name="performedDate" type="date" required />
+              {/* EQP-4: a calibration cannot be dated after today at the plant (the server refuses it). */}
+              <Input id="cal-performed" name="performedDate" type="date" required max={plantToday()} />
             </FormField>
             <FormField label="Result" htmlFor="cal-result" required>
               <Select id="cal-result" name="result">

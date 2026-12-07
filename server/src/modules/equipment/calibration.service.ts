@@ -1,6 +1,7 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
+  DEFAULT_TENANT_TIMEZONE,
   AuditAction,
   CalibrationDispositionOutcome,
   CalibrationRecordStatus,
@@ -24,6 +25,8 @@ import { AuditService } from '../../platform/audit/audit.service';
 import { EsignService } from '../../platform/esign/esign.service';
 import { EQUIPMENT_ENTITY_TYPE } from './equipment-entity-types';
 import { EquipmentService } from './equipment.service';
+import { Tenant, TenantDocument } from '../../platform/tenant/schemas/tenant.schema';
+import { formatDateInTimezone } from '../../platform/notifications/due-date/due-date-scan.service';
 import { CalibrationAgency, CalibrationAgencyDocument } from './schemas/calibration-agency.schema';
 import { CalibrationRecord, CalibrationRecordDocument } from './schemas/calibration-record.schema';
 import { CalibrationSchedule, CalibrationScheduleDocument } from './schemas/calibration-schedule.schema';
@@ -58,6 +61,7 @@ export class CalibrationService {
     @InjectModel(CalibrationRecord.name) private readonly recordModel: Model<CalibrationRecordDocument>,
     @InjectModel(Equipment.name) private readonly equipmentModel: Model<EquipmentDocument>,
     @InjectModel(CalibrationAgency.name) private readonly agencyModel: Model<CalibrationAgencyDocument>,
+    @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
     private readonly equipmentService: EquipmentService,
     private readonly auditService: AuditService,
     private readonly esignService: EsignService,
@@ -200,6 +204,7 @@ export class CalibrationService {
       );
     }
     this.assertValidCertificate(file);
+    await this.assertNotInFuture(tenantId, performedDate);
     if (result === CalibrationResult.FAIL && !impactAssessmentNote?.trim()) {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,
@@ -422,6 +427,22 @@ export class CalibrationService {
     const record = await this.findRecordOrThrow(tenantId, equipmentId, recordId);
     const stored = await this.fileStorage.get(record.certificateFileKey);
     return { buffer: stored.buffer, contentType: stored.contentType, fileName: record.certificateFileName };
+  }
+
+  // EQP-4 (SPEC §5.4, ALCOA+ accurate): a calibration cannot have been performed after today at the
+  // plant — a future date would push the next due date past reality and hide an overdue instrument.
+  private async assertNotInFuture(tenantId: string, performedDate: string): Promise<void> {
+    const tenant = await this.tenantModel.findById(tenantId, { settings: 1 }).lean();
+    const timeZone = tenant?.settings?.timezone ?? DEFAULT_TENANT_TIMEZONE;
+    const performedDay = /^\d{4}-\d{2}-\d{2}$/.test(performedDate) ? performedDate : formatDateInTimezone(new Date(performedDate), timeZone);
+    const today = formatDateInTimezone(new Date(), timeZone);
+    if (performedDay > today) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        `The calibration date cannot be in the future (today is ${today} at the plant).`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
   }
 
   // EQP-5: a failed (out-of-tolerance) result still waiting for QA's disposition keeps the

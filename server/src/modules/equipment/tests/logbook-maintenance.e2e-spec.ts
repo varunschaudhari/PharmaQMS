@@ -234,7 +234,7 @@ describe('EQP-6 EQP-7 Logbook + Maintenance HTTP surface', () => {
     const failRecord = await request(server())
       .post(`/api/v1/equipment/${otherEquipmentId}/calibration-records`)
       .set('Authorization', `Bearer ${engineerToken}`)
-      .field('performedDate', '2027-01-01')
+      .field('performedDate', '2026-09-01')
       .field('result', 'fail')
       .field('impactAssessmentNote', 'Reading well beyond tolerance.')
       .attach('file', Buffer.from('%PDF-'), { filename: 'oot.pdf', contentType: 'application/pdf' });

@@ -30,6 +30,7 @@ import { User, UserSchema } from '../../../platform/auth/schemas/user.schema';
 import { Department, DepartmentDocument, DepartmentSchema } from '../../../platform/tenant/schemas/department.schema';
 import { Tenant, TenantDocument, TenantSchema } from '../../../platform/tenant/schemas/tenant.schema';
 import { CalibrationService } from '../calibration.service';
+import { formatDateInTimezone } from '../../../platform/notifications/due-date/due-date-scan.service';
 import { EquipmentService } from '../equipment.service';
 import { CalibrationAgency, CalibrationAgencySchema } from '../schemas/calibration-agency.schema';
 import { CalibrationRecord, CalibrationRecordDocument, CalibrationRecordSchema } from '../schemas/calibration-record.schema';
@@ -445,5 +446,20 @@ describe('EQP-4 EQP-5 CalibrationService', () => {
       const { after } = await equipmentService.transitionStatus(tenantId, equipmentId, EquipmentStatus.RETIRED);
       expect(after.status).toBe(EquipmentStatus.RETIRED);
     });
+  });
+  it('EQP-4: a calibration dated after today at the plant is refused — it would push the next due date past reality; today is accepted', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    await calibrationService.upsertSchedule(tenantId, equipmentId, actor, {
+      frequencyMonths: 12, parameters: 'pH 4/7/10', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-01',
+    });
+    const plantDay = (offsetDays: number) => formatDateInTimezone(new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000), 'Asia/Kolkata');
+
+    await expect(
+      calibrationService.recordResult(tenantId, equipmentId, actor, plantDay(1), CalibrationResult.PASS, null, null, certificate()),
+    ).rejects.toThrow('The calibration date cannot be in the future');
+    expect(await recordModel.countDocuments({ tenantId, equipmentId })).toBe(0);
+
+    const today = await calibrationService.recordResult(tenantId, equipmentId, actor, plantDay(0), CalibrationResult.PASS, null, null, certificate());
+    expect(today.result).toBe(CalibrationResult.PASS);
   });
 });
