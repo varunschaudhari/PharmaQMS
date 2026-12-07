@@ -121,7 +121,7 @@ export class DocumentsService {
       authorId: actor.userId,
     });
 
-    await this.createVersionDocument(tenantId, actor, document, 1, 0, null, file);
+    await this.createVersionDocument(tenantId, actor, document, 1, 0, null, file, dto.title);
 
     return this.toDocumentData(tenantId, document);
   }
@@ -135,13 +135,18 @@ export class DocumentsService {
     const before = { title: document.title, reviewFrequencyMonths: document.reviewFrequencyMonths };
 
     const retitled = dto.title !== undefined && dto.title !== document.title;
-    if (dto.title !== undefined) document.title = dto.title;
+    if (retitled) {
+      // DOC-1 (decision recorded 2026-12-06 with the developer): only a never-submitted first draft
+      // has its title corrected in place; afterwards the title is part of approved content.
+      const draft = await this.retitleableDraft(tenantId, document);
+      draft.title = dto.title as string;
+      await draft.save();
+      document.title = dto.title as string;
+    }
     if (dto.reviewFrequencyMonths !== undefined) document.reviewFrequencyMonths = dto.reviewFrequencyMonths;
     await document.save();
     if (retitled) {
-      for (const version of await this.versionModel.find({ tenantId, documentId: document._id })) {
-        this.emitVersionChanged(tenantId, document, version);
-      }
+      await this.emitRetitled(tenantId, document);
     }
 
     return { before, after: await this.toDocumentData(tenantId, document) };
@@ -208,7 +213,15 @@ export class DocumentsService {
     const [major, minor] =
       dto.bump === 'major' ? [latest.majorVersion + 1, 0] : [latest.majorVersion, latest.minorVersion + 1];
 
-    const version = await this.createVersionDocument(tenantId, actor, document, major, minor, dto.changeSummary, file);
+    const title = dto.title ?? document.title;
+    const version = await this.createVersionDocument(tenantId, actor, document, major, minor, dto.changeSummary, file, title);
+    // DOC-1: with nothing Effective, the document's title is its latest version's.
+    const hasEffective = await this.versionModel.exists({ tenantId, documentId: document._id, state: DocumentVersionState.EFFECTIVE });
+    if (!hasEffective && title !== document.title) {
+      document.title = title;
+      await document.save();
+      await this.emitRetitled(tenantId, document);
+    }
 
     // DOC-2: recorded against the Document — its HistoryTab is the audit hub.
     await this.auditService.record({
@@ -218,7 +231,7 @@ export class DocumentsService {
       entityId: document._id.toString(),
       action: AuditAction.VERSION_CREATED,
       before: null,
-      after: { version: formatVersionLabel(major, minor), fileName: file.originalname },
+      after: { version: formatVersionLabel(major, minor), title, fileName: file.originalname },
       reason: dto.changeSummary,
     });
 
@@ -303,9 +316,27 @@ export class DocumentsService {
     });
 
     if (toState === DocumentVersionState.EFFECTIVE) {
-      // TRN-3: a new Effective version retriggers retraining for every mapped user.
       const document = await this.documentModel.findOne({ _id: version.documentId, tenantId });
       if (document) {
+        // DOC-1/DOC-2: the document's title is its Effective version's — a version that carries a
+        // new title brings it into force (audited on the document).
+        if (version.title && version.title !== document.title) {
+          const previousTitle = document.title;
+          document.title = version.title;
+          await document.save();
+          await this.auditService.record({
+            tenantId,
+            actor,
+            entityType: DOCUMENT_ENTITY_TYPE,
+            entityId: document._id.toString(),
+            action: AuditAction.UPDATE,
+            before: { title: previousTitle },
+            after: { title: version.title },
+            reason: `Version ${formatVersionLabel(version.majorVersion, version.minorVersion)} is now Effective with this title.`,
+          });
+          await this.emitRetitled(tenantId, document);
+        }
+        // TRN-3: a new Effective version retriggers retraining for every mapped user.
         await this.emitTrainingTargetChanged(tenantId, document);
       }
     }
@@ -474,6 +505,7 @@ export class DocumentsService {
       minorVersion: newMinor,
       state: DocumentVersionState.EFFECTIVE,
       changeSummary: `Periodic review — reaffirmed with no content change. ${note}`,
+      title: effective.title ?? document.title,
       // The file is immutable and unchanged — the new version row shares the same object key.
       fileKey: effective.fileKey,
       fileName: effective.fileName,
@@ -632,6 +664,32 @@ export class DocumentsService {
     return released;
   }
 
+  // DOC-1: the draft whose title may be corrected in place — the document's only live version, a
+  // first draft never submitted for approval (no workflow instance). Anything else is refused.
+  private async retitleableDraft(tenantId: string, document: DocumentEntityDocument): Promise<DocumentVersionDocument> {
+    const versions = await this.versionModel.find({ tenantId, documentId: document._id }).sort({ majorVersion: -1, minorVersion: -1 });
+    const latest = versions[0];
+    const onlyDrafts = versions.every((v) => v.state === DocumentVersionState.DRAFT || v.state === DocumentVersionState.CANCELLED);
+    const neverSubmitted =
+      latest?.state === DocumentVersionState.DRAFT &&
+      (await this.workflowService.findInstanceForEntity(tenantId, DOCUMENT_VERSION_ENTITY_TYPE, latest._id.toString())) === null;
+    if (!latest || !onlyDrafts || !neverSubmitted) {
+      throw new AppException(
+        ErrorCode.VALIDATION_ERROR,
+        `The title of ${document.docNumber} is part of its approved content — change it in a new version.`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    return latest;
+  }
+
+  // Modules that mirror document versions (Quality) carry the document's title: republish them all.
+  private async emitRetitled(tenantId: string, document: DocumentEntityDocument): Promise<void> {
+    for (const version of await this.versionModel.find({ tenantId, documentId: document._id })) {
+      this.emitVersionChanged(tenantId, document, version);
+    }
+  }
+
   // DOC-7: once any version of a document has been obsoleted the document is out of use for good
   // (the UI says it cannot be reactivated) — no new version, submission or final approval.
   async assertDocumentNotObsolete(tenantId: string, documentId: string): Promise<void> {
@@ -724,6 +782,7 @@ export class DocumentsService {
     minorVersion: number,
     changeSummary: string | null,
     file: UploadedDocumentFile,
+    title: string,
   ): Promise<DocumentVersionDocument> {
     const version = new this.versionModel({
       tenantId,
@@ -731,6 +790,7 @@ export class DocumentsService {
       majorVersion,
       minorVersion,
       state: DocumentVersionState.DRAFT,
+      title,
       changeSummary,
       fileKey: '',
       fileName: file.originalname,
@@ -925,6 +985,7 @@ function toVersionData(version: DocumentVersionDocument): DocumentVersionData {
     minorVersion: version.minorVersion,
     versionLabel: formatVersionLabel(version.majorVersion, version.minorVersion),
     state: version.state,
+    title: version.title ?? null,
     changeSummary: version.changeSummary,
     fileName: version.fileName,
     fileContentType: version.fileContentType,
@@ -951,7 +1012,7 @@ function versionSignatureSnapshot(
   return {
     documentId: document._id.toString(),
     docNumber: document.docNumber,
-    title: document.title,
+    title: version.title ?? document.title,
     docType: document.docType,
     versionId: version._id.toString(),
     version: formatVersionLabel(version.majorVersion, version.minorVersion),

@@ -24,6 +24,11 @@ export class DocumentVersion {
   @Prop({ type: String, enum: Object.values(DocumentVersionState), required: true })
   state!: DocumentVersionState;
 
+  // DOC-1/DOC-2: the title this version carries (part of its signed content). Null only on
+  // versions created before titles were kept per version — they carry the document's title.
+  @Prop({ type: String, default: null })
+  title!: string | null;
+
   // DOC-8: mandatory on every version after the first; null only on 1.0.
   @Prop({ type: String, default: null })
   changeSummary!: string | null;

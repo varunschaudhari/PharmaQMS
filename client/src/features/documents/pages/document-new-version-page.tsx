@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '../../../components/ui/button';
-import { Textarea } from '../../../components/ui/form-controls';
+import { Input, Textarea } from '../../../components/ui/form-controls';
 import { FormField } from '../../../components/ui/form-field';
 import { PageHeader } from '../../../components/ui/page-header';
 import { extractErrorMessage } from '../../../lib/api-error';
@@ -21,11 +21,16 @@ export function DocumentNewVersionPage() {
 
   const [bump, setBump] = useState<'major' | 'minor'>('major');
   const [changeSummary, setChangeSummary] = useState('');
+  // DOC-1/DOC-2: the title is part of a version's approved content — a new title comes with a new
+  // version. Null = unchanged (the document's current title).
+  const [title, setTitle] = useState<string | null>(null);
+  const shownTitle = title ?? document?.title ?? '';
+  const newTitle = title !== null && title.trim() && title.trim() !== document?.title ? title.trim() : undefined;
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const createMutation = useMutation({
-    mutationFn: () => createDocumentVersion(id as string, { bump, changeSummary, file: file as File }),
+    mutationFn: () => createDocumentVersion(id as string, { bump, changeSummary, file: file as File, title: newTitle }),
     onSuccess: () => navigate(`/documents/${id}`),
     onError: (err) => setError(extractErrorMessage(err) ?? 'Failed to create version.'),
   });
@@ -58,6 +63,13 @@ export function DocumentNewVersionPage() {
           </label>
         </fieldset>
 
+        <FormField label="Title" htmlFor="version-title">
+          <Input id="version-title" value={shownTitle} onChange={(event) => setTitle(event.target.value)} />
+        </FormField>
+        {newTitle && (
+          <p className="-mt-2 text-xs text-neutral-500">The document takes this title when this version becomes Effective.</p>
+        )}
+
         <FormField label="Change summary — what changed and why (required)" htmlFor="version-change-summary" required>
           <Textarea id="version-change-summary" required rows={3} value={changeSummary} onChange={(event) => setChangeSummary(event.target.value)} />
         </FormField>
@@ -73,7 +85,7 @@ export function DocumentNewVersionPage() {
         </FormField>
 
         {error && <p className="text-sm text-danger-600">{error}</p>}
-        <Button type="submit" variant="primary" disabled={!changeSummary.trim()} isLoading={createMutation.isPending}>
+        <Button type="submit" variant="primary" disabled={!changeSummary.trim() || !shownTitle.trim()} isLoading={createMutation.isPending}>
           Create draft version
         </Button>
       </form>

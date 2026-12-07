@@ -108,6 +108,8 @@ export class DocumentsController {
         entityId: after.id,
         before,
         after: { title: after.title, reviewFrequencyMonths: after.reviewFrequencyMonths },
+        // SPEC.md §5.1: why the review frequency changed.
+        reason: dto.reason ?? null,
       },
     };
   }

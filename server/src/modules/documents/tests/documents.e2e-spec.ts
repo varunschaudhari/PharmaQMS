@@ -99,6 +99,28 @@ describe('DOC-1 DOC-2 DOC-8 Documents HTTP surface', () => {
     expect((history.body.data as Array<{ action: string }>).some((e) => e.action === 'create')).toBe(true);
   });
 
+  it('DOC-1 / SPEC §5.1: changing the review frequency needs a reason, and the reason lands in the audit trail', async () => {
+    const withoutReason = await request(app.getHttpServer())
+      .patch(`/api/v1/documents/${documentId}`)
+      .set('Authorization', `Bearer ${authorToken}`)
+      .send({ reviewFrequencyMonths: 24 });
+    expect(withoutReason.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(JSON.stringify(withoutReason.body.error)).toContain('A reason is required to change the review frequency.');
+
+    const withReason = await request(app.getHttpServer())
+      .patch(`/api/v1/documents/${documentId}`)
+      .set('Authorization', `Bearer ${authorToken}`)
+      .send({ reviewFrequencyMonths: 24, reason: 'Stable procedure — QA agreed a two-year review.' });
+    expect(withReason.status).toBe(HttpStatus.OK);
+    expect(withReason.body.data.reviewFrequencyMonths).toBe(24);
+
+    const history = await request(app.getHttpServer())
+      .get(`/api/v1/audit/Document/${documentId}/history?limit=50`)
+      .set('Authorization', `Bearer ${authorToken}`);
+    const update = (history.body.data as Array<{ action: string; reason: string | null }>).find((event) => event.action === 'update');
+    expect(update?.reason).toBe('Stable procedure — QA agreed a two-year review.');
+  });
+
   it('DOC-1: the uploaded file streams back intact', async () => {
     const response = await request(app.getHttpServer())
       .get(`/api/v1/documents/${documentId}/versions/${versionId}/file`)

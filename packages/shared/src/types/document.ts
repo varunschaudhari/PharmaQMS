@@ -10,6 +10,10 @@ export interface DocumentVersionData {
   // e.g. "3.0" — always derived, never stored separately.
   versionLabel: string;
   state: DocumentVersionState;
+  // DOC-1/DOC-2: the title this version carries — part of its approved content, so a new title
+  // comes with a new version. Null only on versions created before titles were kept per version
+  // (they carry the document's title).
+  title: string | null;
   // DOC-8: mandatory on every version after the first ("what changed and why").
   changeSummary: string | null;
   fileName: string;

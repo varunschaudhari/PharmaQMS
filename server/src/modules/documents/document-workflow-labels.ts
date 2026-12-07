@@ -19,7 +19,7 @@ export class DocumentWorkflowLabels {
     const ids = versionIds.filter((id) => Types.ObjectId.isValid(id));
     if (ids.length === 0) return new Map();
     const versions = await this.versionModel
-      .find({ tenantId, _id: { $in: ids } }, { documentId: 1, majorVersion: 1, minorVersion: 1 })
+      .find({ tenantId, _id: { $in: ids } }, { documentId: 1, majorVersion: 1, minorVersion: 1, title: 1 })
       .lean();
     const documentIds = [...new Set(versions.map((version) => version.documentId.toString()))];
     const documents = await this.documentModel.find({ tenantId, _id: { $in: documentIds } }, { docNumber: 1, title: 1 }).lean();
@@ -31,7 +31,8 @@ export class DocumentWorkflowLabels {
       if (!document) continue;
       labels.set(
         version._id.toString(),
-        `${document.docNumber} v${formatVersionLabel(version.majorVersion, version.minorVersion)} — ${document.title}`,
+        // The title the version carries (a revision may bring a new one).
+        `${document.docNumber} v${formatVersionLabel(version.majorVersion, version.minorVersion)} — ${version.title ?? document.title}`,
       );
     }
     return labels;

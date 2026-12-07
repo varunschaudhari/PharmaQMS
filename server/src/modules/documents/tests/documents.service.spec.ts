@@ -550,4 +550,51 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
       expect((await versionModel.findById(document.latestVersion.id))!.state).toBe(DocumentVersionState.UNDER_APPROVAL);
     });
   });
+  describe('DOC-1 / DOC-2 the title is part of the approved content', () => {
+    function workflowInstances(instance: unknown): void {
+      (moduleRef.get(WorkflowService) as unknown as { findInstanceForEntity: jest.Mock }).findInstanceForEntity = jest.fn().mockResolvedValue(instance);
+    }
+
+    it('DOC-1: a never-submitted first draft has its title corrected in place; after approval only a new version brings a new title, which the document takes when that version becomes Effective (audited)', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      workflowInstances(null);
+      const document = await createSop(tenantId, departmentId, 'Gowning');
+
+      const corrected = await documentsService.updateDocument(tenantId, document.id, { title: 'Gowning procedure' });
+      expect(corrected.after.title).toBe('Gowning procedure');
+      expect((await versionModel.findById(document.latestVersion.id))!.title).toBe('Gowning procedure');
+
+      await makeEffective(tenantId, document.latestVersion.id);
+      await expect(documentsService.updateDocument(tenantId, document.id, { title: 'Gowning and degowning' })).rejects.toThrow(
+        `The title of ${document.docNumber} is part of its approved content — change it in a new version.`,
+      );
+
+      const v2 = await documentsService.createVersion(tenantId, actor, document.id, { bump: 'major', changeSummary: 'Adds degowning.', title: 'Gowning and degowning' }, pdfFile());
+      expect(v2.title).toBe('Gowning and degowning');
+      // Still the Effective title until 2.0 is in force; 2.0 is signed under its own title.
+      expect((await documentsService.getDocument(tenantId, document.id)).title).toBe('Gowning procedure');
+      expect((await documentsService.buildVersionSignatureSnapshot(tenantId, v2.id)).title).toBe('Gowning and degowning');
+
+      await makeEffective(tenantId, v2.id);
+      expect((await documentsService.getDocument(tenantId, document.id)).title).toBe('Gowning and degowning');
+      const retitle = await auditEventModel.findOne({ tenantId, entityId: document.id, reason: 'Version 2.0 is now Effective with this title.' }).lean();
+      expect(retitle).toMatchObject({ action: AuditAction.UPDATE, changes: [{ field: 'title', oldValue: 'Gowning procedure', newValue: 'Gowning and degowning' }] });
+    });
+
+    it('DOC-1: a draft that was submitted for approval (it has a workflow instance) keeps its title', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      const document = await createSop(tenantId, departmentId, 'Line clearance');
+      workflowInstances({ id: 'instance-1', status: 'draft' });
+      await expect(documentsService.updateDocument(tenantId, document.id, { title: 'Line clearance (packing)' })).rejects.toThrow('change it in a new version');
+      expect((await documentsService.getDocument(tenantId, document.id)).title).toBe('Line clearance');
+    });
+
+    it('DOC-1: with nothing Effective, a new version brings its title straight to the document (e.g. a rejected 1.0 replaced by 1.1)', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      const document = await createSop(tenantId, departmentId, 'Sampling');
+      await documentsService.cancelDraft(tenantId, document.latestVersion.id, actor, 'Rejected: title too vague.');
+      await documentsService.createVersion(tenantId, actor, document.id, { bump: 'minor', changeSummary: 'Clearer title.', title: 'Sampling of raw materials' }, pdfFile());
+      expect((await documentsService.getDocument(tenantId, document.id)).title).toBe('Sampling of raw materials');
+    });
+  });
 });

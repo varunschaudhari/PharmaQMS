@@ -265,4 +265,13 @@ describe('DOC-3 DocumentDetailPage', () => {
     expect(screen.getByText(/Version 2\.0 is approved and becomes Effective on 2026-12-20/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /obsolete with e-signature/i })).not.toBeInTheDocument();
   });
+  it('DOC-1 / DOC-2: version history shows the title a version carries when it differs from the document title', async () => {
+    const effectiveVersion = { ...draftVersion, id: 'ver-1', state: 'effective', title: 'Gowning procedure', effectiveDate: '2026-07-12T00:00:00.000Z' };
+    const revision = { ...draftVersion, id: 'ver-2', majorVersion: 2, versionLabel: '2.0', state: 'draft', title: 'Gowning and degowning', changeSummary: 'Adds degowning.' };
+    mockPageData(draftDocument({ title: 'Gowning procedure', status: 'under_revision', effectiveVersion, latestVersion: revision }), [revision, effectiveVersion]);
+    renderPage();
+
+    expect(await screen.findByText('Title: Gowning and degowning')).toBeInTheDocument();
+    expect(screen.queryByText('Title: Gowning procedure')).not.toBeInTheDocument();
+  });
 });

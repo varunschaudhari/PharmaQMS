@@ -278,6 +278,9 @@ export function DocumentDetailPage() {
                   <Td className="font-medium">{version.versionLabel}</Td>
                   <Td>{formatEnumLabel(version.state)}</Td>
                   <Td>
+                    {version.title && version.title !== document.title && (
+                      <span className="block text-xs text-neutral-500">Title: {version.title}</span>
+                    )}
                     {version.changeSummary ?? 'Initial issue'}
                     {version.changeRequestId && (
                       <Link to={`/quality/change-control/${version.changeRequestId}`} className="ml-2 text-xs text-brand-700 hover:underline">

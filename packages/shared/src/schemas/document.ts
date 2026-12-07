@@ -11,16 +11,29 @@ export const createDocumentRequestSchema = z.object({
 });
 export type CreateDocumentRequest = z.infer<typeof createDocumentRequestSchema>;
 
-export const updateDocumentRequestSchema = z.object({
-  title: z.string().min(1).optional(),
-  reviewFrequencyMonths: z.coerce.number().int().min(1).max(120).optional(),
-});
+// DOC-1: the title can be corrected here only on a never-submitted first draft (afterwards it is part
+// of the approved content: a new version carries a new title). Changing the review frequency needs a
+// reason (SPEC.md §5.1), recorded in the audit trail. Decision recorded 2026-12-06 with the developer.
+export const updateDocumentRequestSchema = z
+  .object({
+    title: z.string().trim().min(1).optional(),
+    reviewFrequencyMonths: z.coerce.number().int().min(1).max(120).optional(),
+    reason: z.string().trim().max(1000).optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.reviewFrequencyMonths !== undefined && !value.reason) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'A reason is required to change the review frequency.' });
+    }
+  });
 export type UpdateDocumentRequest = z.infer<typeof updateDocumentRequestSchema>;
 
 // DOC-2 major/minor versioning; DOC-8 mandatory change summary on every new version.
 export const createDocumentVersionRequestSchema = z.object({
   bump: z.enum(['major', 'minor']),
   changeSummary: z.string().min(1, 'A change summary (what changed and why) is required on every new version.'),
+  // DOC-1/DOC-2: a new title for this version (absent = the document's current title). The
+  // document takes it when this version becomes Effective.
+  title: z.string().trim().min(1, 'The title cannot be empty.').optional(),
 });
 export type CreateDocumentVersionRequest = z.infer<typeof createDocumentVersionRequestSchema>;
 
