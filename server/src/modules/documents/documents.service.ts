@@ -7,6 +7,8 @@ import {
   type DocumentVersionChangedEvent,
   AuditAction,
   DOCUMENT_TRAINING_TARGET_CHANGED_EVENT,
+  DOCUMENT_VERSION_FILE_OPENED_EVENT,
+  type DocumentVersionFileOpenedEvent,
   DEFAULT_TENANT_TIMEZONE,
   DocumentStatus,
   DocumentVersionState,
@@ -762,9 +764,26 @@ export class DocumentsService {
     return versionSignatureSnapshot(document, version, await this.verifiedFileSha256(version));
   }
 
-  async getVersionFile(tenantId: string, versionId: string): Promise<StoredFile & { fileName: string }> {
+  async getVersionFile(
+    tenantId: string,
+    versionId: string,
+    viewer?: { userId: string; fullName: string },
+  ): Promise<StoredFile & { fileName: string }> {
     const version = await this.findVersionOrThrow(tenantId, versionId);
     const stored = await this.fileStorage.get(version.fileKey);
+    if (viewer) {
+      // TRN-2: tell Training the file was served to this user (awaited, so their opening is
+      // recorded before the download completes). Training only reads its own data from this.
+      const event: DocumentVersionFileOpenedEvent = {
+        tenantId,
+        documentId: version.documentId.toString(),
+        versionId: version._id.toString(),
+        userId: viewer.userId,
+        userFullName: viewer.fullName,
+        openedAt: new Date().toISOString(),
+      };
+      await this.eventEmitter.emitAsync(DOCUMENT_VERSION_FILE_OPENED_EVENT, event);
+    }
     return { ...stored, fileName: version.fileName };
   }
 

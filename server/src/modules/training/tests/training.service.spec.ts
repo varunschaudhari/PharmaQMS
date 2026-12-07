@@ -115,6 +115,20 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
     });
   }
 
+  // TRN-2: what Documents reports when it serves this assignment's version file to the user.
+  async function openAs(tenantId: string, actor: { userId: string; fullName?: string }, assignmentId: string) {
+    const assignment = await assignmentModel.findById(assignmentId);
+    await trainingService.recordDocumentOpened({
+      tenantId,
+      documentId: assignment!.documentId,
+      versionId: assignment!.versionId,
+      userId: actor.userId,
+      userFullName: actor.fullName ?? 'Employee',
+      openedAt: new Date().toISOString(),
+    });
+    return (await trainingService.listForUser(tenantId, assignment!.userId)).find((a) => a.id === assignmentId)!;
+  }
+
   function trainingTargetEvent(
     tenantId: string,
     documentId: string,
@@ -190,7 +204,7 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
     expect(assignments[0].status).toBe(TrainingAssignmentStatus.PENDING);
   });
 
-  it('TRN-2: completing an assignment requires the document opened first (audited once), then e-signs "Trained — read and understood"', async () => {
+  it('TRN-2: completing an assignment requires the server to have served the trainee that version (audited once), then e-signs "Trained — read and understood"', async () => {
     const tenantId = id();
     const roleId = id();
     const documentId = id();
@@ -206,9 +220,17 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
     await expect(trainingService.completeAssignment(tenantId, trainee, assignment.id)).rejects.toThrow(
       'Open the document before signing that you have read and understood it.',
     );
-    const opened = await trainingService.recordDocumentOpened(tenantId, trainee, assignment.id);
+    // A download by someone else, or of another version, is not the trainee opening it.
+    const other = await seedUser(tenantId, roleId, null, 'Someone Else');
+    await openAs(tenantId, { userId: other._id.toString() }, assignment.id);
+    await trainingService.recordDocumentOpened({
+      tenantId, documentId, versionId: id(), userId: trainee.userId, userFullName: trainee.fullName, openedAt: new Date().toISOString(),
+    });
+    await expect(trainingService.completeAssignment(tenantId, trainee, assignment.id)).rejects.toThrow(/Open the document/);
+
+    const opened = await openAs(tenantId, trainee, assignment.id);
     expect(opened.openedAt).not.toBeNull();
-    await trainingService.recordDocumentOpened(tenantId, trainee, assignment.id);
+    await openAs(tenantId, trainee, assignment.id);
     const openedEvents = await auditEventModel.find({ tenantId, entityId: assignment.id, action: 'training_document_opened' });
     expect(openedEvents).toHaveLength(1); // the first opening of this version only
 
@@ -253,7 +275,7 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
     );
     const [assignment] = await trainingService.listForUser(tenantId, user._id.toString());
     const signer = { userId: user._id.toString(), tenantId, fullName: user.fullName };
-    await trainingService.recordDocumentOpened(tenantId, signer, assignment.id);
+    await openAs(tenantId, signer, assignment.id);
     await trainingService.completeAssignment(tenantId, signer, assignment.id);
 
     await expect(trainingService.completeAssignment(tenantId, signer, assignment.id)).rejects.toThrow(
@@ -292,7 +314,7 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
       trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId], effectiveVersionId: id(), effectiveVersionLabel: '1.0' }),
     );
     const [onV1] = await trainingService.listForUser(tenantId, trainee.userId);
-    await trainingService.recordDocumentOpened(tenantId, trainee, onV1.id);
+    await openAs(tenantId, trainee, onV1.id);
 
     await trainingService.upsertTrainingTarget(
       trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId], effectiveVersionId: id(), effectiveVersionLabel: '2.0' }),
@@ -302,13 +324,14 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
     expect(onV2.openedAt).toBeNull();
     await expect(trainingService.completeAssignment(tenantId, trainee, onV2.id)).rejects.toThrow(/Open the document/);
 
-    await trainingService.recordDocumentOpened(tenantId, trainee, onV2.id);
+    await openAs(tenantId, trainee, onV2.id);
     const completed = await trainingService.completeAssignment(tenantId, trainee, onV2.id);
     expect(completed.status).toBe(TrainingAssignmentStatus.COMPLETED);
     const opens = await auditEventModel.find({ tenantId, entityId: onV1.id, action: 'training_document_opened' });
     expect(opens).toHaveLength(2); // once per version
-    // A completed assignment cannot be "opened" again.
-    await expect(trainingService.recordDocumentOpened(tenantId, trainee, onV2.id)).rejects.toThrow('This training assignment is no longer pending.');
+    // Opening it again after completion records nothing.
+    await openAs(tenantId, trainee, onV2.id);
+    expect(await auditEventModel.countDocuments({ tenantId, entityId: onV1.id, action: 'training_document_opened' })).toBe(2);
   });
 
   it('TRN-3: "status flips to training due" — a user already COMPLETED on the old version gets a fresh PENDING row for the new version', async () => {
@@ -321,7 +344,7 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
       trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId], effectiveVersionId: v1Id, effectiveVersionLabel: '1.0' }),
     );
     const [v1Assignment] = await trainingService.listForUser(tenantId, user._id.toString());
-    await trainingService.recordDocumentOpened(tenantId, { userId: user._id.toString(), fullName: user.fullName }, v1Assignment.id);
+    await openAs(tenantId, { userId: user._id.toString(), fullName: user.fullName }, v1Assignment.id);
     await trainingService.completeAssignment(tenantId, { userId: user._id.toString(), tenantId, fullName: user.fullName }, v1Assignment.id);
 
     const v2Id = id();
@@ -384,7 +407,7 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
       trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId] }),
     );
     const [a1] = await trainingService.listForUser(tenantId, user1._id.toString());
-    await trainingService.recordDocumentOpened(tenantId, { userId: user1._id.toString(), fullName: user1.fullName }, a1.id);
+    await openAs(tenantId, { userId: user1._id.toString(), fullName: user1.fullName }, a1.id);
     await trainingService.completeAssignment(tenantId, { userId: user1._id.toString(), tenantId, fullName: user1.fullName }, a1.id);
     void user2;
 
@@ -422,7 +445,7 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
       const waiting = await seedUser(tenantId, roleId, null, 'Still Waiting');
       await trainingService.upsertTrainingTarget(trainingTargetEvent(tenantId, documentId, { distributionRoleIds: [roleId] }));
       const [doneAssignment] = await trainingService.listForUser(tenantId, done._id.toString());
-      await trainingService.recordDocumentOpened(tenantId, { userId: done._id.toString(), fullName: done.fullName }, doneAssignment.id);
+      await openAs(tenantId, { userId: done._id.toString(), fullName: done.fullName }, doneAssignment.id);
       await trainingService.completeAssignment(tenantId, { userId: done._id.toString(), tenantId, fullName: done.fullName }, doneAssignment.id);
 
       // DOC-7: obsolete — nothing Effective any more.
@@ -631,7 +654,7 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
     );
     const [assignment] = await trainingService.listForUser(tenantId, user._id.toString());
 
-    await trainingService.recordDocumentOpened(tenantId, { userId: user._id.toString(), fullName: user.fullName }, assignment.id);
+    await openAs(tenantId, { userId: user._id.toString(), fullName: user.fullName }, assignment.id);
 
     await trainingService.completeAssignment(tenantId, { userId: user._id.toString(), tenantId, fullName: user.fullName }, assignment.id);
 

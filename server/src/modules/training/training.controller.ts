@@ -36,13 +36,6 @@ export class TrainingController {
     return { data };
   }
 
-  // TRN-2: the trainee opened the assigned document (own assignments only — checked in the service).
-  @Post('assignments/:id/opened')
-  async opened(@CurrentTenant() tenantId: string, @CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    const data = await this.trainingService.recordDocumentOpened(tenantId, { userId: user.userId, fullName: user.fullName }, id);
-    return { data };
-  }
-
   // TRN-2: read-and-understood — SignatureGuard enforces a fresh credential (Iron Rule 4); the
   // service itself writes the audit event (same pattern as DOC-7 obsolescence), so no @Audited().
   @UseGuards(SignatureGuard)

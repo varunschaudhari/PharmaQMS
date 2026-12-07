@@ -23,11 +23,11 @@ export async function completeTrainingAssignment(id: string, signingToken: strin
 }
 
 // TRN-2: "employee opens assigned document" — the version's file comes from Documents (needs
-// documents:view) and is saved for the trainee to read; once it has arrived, Training records
-// that it was opened (signing read-and-understood requires that).
+// documents:view) and is saved for the trainee to read. The server records the opening as it
+// serves the file (signing read-and-understood requires it); the browser does not report it.
 export async function openAssignedDocument(
-  assignment: Pick<TrainingAssignmentData, 'id' | 'documentId' | 'versionId' | 'docNumber' | 'versionLabel'>,
-): Promise<TrainingAssignmentData> {
+  assignment: Pick<TrainingAssignmentData, 'documentId' | 'versionId' | 'docNumber' | 'versionLabel'>,
+): Promise<void> {
   const file = await apiClient.get(`/documents/${assignment.documentId}/versions/${assignment.versionId}/file`, { responseType: 'blob' });
   const url = URL.createObjectURL(file.data as Blob);
   const anchor = document.createElement('a');
@@ -35,8 +35,6 @@ export async function openAssignedDocument(
   anchor.download = fileNameFromDisposition(file.headers['content-disposition']) ?? `${assignment.docNumber} v${assignment.versionLabel}`;
   anchor.click();
   URL.revokeObjectURL(url);
-  const response = await apiClient.post(`/training/assignments/${assignment.id}/opened`);
-  return response.data.data;
 }
 
 // RFC 6266: prefer filename*=UTF-8''… (the exact name), else the plain filename="…".

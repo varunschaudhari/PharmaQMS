@@ -136,6 +136,19 @@ describe('TRN-6 TrainingAssessmentService', () => {
     return { assignmentId: assignment._id.toString(), userId, departmentId };
   }
 
+  // TRN-2: what Documents reports when it serves this assignment's version file to the trainee.
+  async function openAs(tenantId: string, actor: { userId: string; fullName: string }, assignmentId: string) {
+    const assignment = await assignmentModel.findById(assignmentId);
+    await trainingService.recordDocumentOpened({
+      tenantId,
+      documentId: assignment!.documentId,
+      versionId: assignment!.versionId,
+      userId: actor.userId,
+      userFullName: actor.fullName,
+      openedAt: new Date().toISOString(),
+    });
+  }
+
   const QUESTIONS = [
     { questionText: 'What is the required cleaning frequency?', options: ['Daily', 'Weekly', 'Monthly'], correctOptionIndex: 0 },
     { questionText: 'Who signs the cleaning log?', options: ['Operator', 'QA Head', 'Nobody'], correctOptionIndex: 0 },
@@ -186,7 +199,7 @@ describe('TRN-6 TrainingAssessmentService', () => {
     const [q1, q2] = authoring!.questions;
 
     // Blocked before any passing attempt exists (the document itself has been opened).
-    await trainingService.recordDocumentOpened(tenantId, { userId, fullName: 'Olive Operator' }, assignmentId);
+    await openAs(tenantId, { userId, fullName: 'Olive Operator' }, assignmentId);
     await expect(
       trainingService.completeAssignment(tenantId, { userId, tenantId, fullName: 'Olive Operator' }, assignmentId),
     ).rejects.toThrow(/Complete and pass the assessment/);
@@ -201,7 +214,7 @@ describe('TRN-6 TrainingAssessmentService', () => {
     expect(result.attempt.passed).toBe(true);
     expect(result.attempt.attemptNumber).toBe(1);
 
-    await trainingService.recordDocumentOpened(tenantId, { userId, fullName: 'Olive Operator' }, assignmentId);
+    await openAs(tenantId, { userId, fullName: 'Olive Operator' }, assignmentId);
 
     const completed = await trainingService.completeAssignment(tenantId, { userId, tenantId, fullName: 'Olive Operator' }, assignmentId);
     expect(completed.status).toBe('completed');
@@ -344,14 +357,14 @@ describe('TRN-6 TrainingAssessmentService', () => {
 
     await retarget(assignmentId, 'ver-2', '2.0');
     expect(await assessmentService.hasPassingAttempt(tenantId, assignmentId, 'ver-2')).toBe(false);
-    await trainingService.recordDocumentOpened(tenantId, trainee, assignmentId);
+    await openAs(tenantId, trainee, assignmentId);
     await expect(
       trainingService.completeAssignment(tenantId, { userId, tenantId, fullName: 'Olive Operator' }, assignmentId),
     ).rejects.toThrow(/Complete and pass the assessment/);
 
     const passedV2 = await assessmentService.submitAttempt(tenantId, assignmentId, trainee, await answers(tenantId, 'ver-2', true));
     expect(passedV2.attempt.attemptNumber).toBe(1);
-    await trainingService.recordDocumentOpened(tenantId, { userId, fullName: 'Olive Operator' }, assignmentId);
+    await openAs(tenantId, { userId, fullName: 'Olive Operator' }, assignmentId);
     const completed = await trainingService.completeAssignment(tenantId, { userId, tenantId, fullName: 'Olive Operator' }, assignmentId);
     expect(completed.status).toBe('completed');
   });

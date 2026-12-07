@@ -343,10 +343,12 @@ export class DocumentsController {
   @Get(':id/versions/:versionId/file')
   async getFile(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Param('versionId') versionId: string,
     @Res() res: Response,
   ): Promise<void> {
-    const file = await this.documentsService.getVersionFile(tenantId, versionId);
+    // TRN-2: serving the file is what counts as the user opening this version.
+    const file = await this.documentsService.getVersionFile(tenantId, versionId, { userId: user.userId, fullName: user.fullName });
     res.setHeader('Content-Type', file.contentType);
     res.setHeader('Content-Disposition', contentDisposition('attachment', file.fileName));
     res.send(file.buffer);

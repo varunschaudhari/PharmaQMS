@@ -15,6 +15,7 @@ import { NumberingScheme, NumberingSchemeDocument } from '../../../platform/numb
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
 import { DocumentDirectoryService } from '../mirrors/document-directory.service';
 import { RecordDirectoryService } from '../mirrors/record-directory.service';
+import { TrainingService } from '../../training/training.service';
 import { CapaService } from '../capa.service';
 
 const PASSWORD = 'Correct1!';
@@ -226,9 +227,12 @@ describe('CAPA-6 CAPA-7 retraining and document-revision actions', () => {
     expect(early.body.error.message).toContain('2 of 2');
 
     for (const token of [traineeToken, operatorToken]) {
-      const mine = (await request(server()).get('/api/v1/training/my-assignments').set(auth(token))).body.data as Array<{ id: string; versionId: string }>;
+      const mine = (await request(server()).get('/api/v1/training/my-assignments').set(auth(token))).body.data as Array<{ id: string; versionId: string; userId: string }>;
       const assignment = mine.find((entry) => entry.versionId === effectiveVersionId)!;
-      await request(server()).post(`/api/v1/training/assignments/${assignment.id}/opened`).set(auth(token)).expect(HttpStatus.CREATED);
+      // TRN-2: what Documents reports when it serves the file (this test's document exists only in Quality's copy).
+      await app.get(TrainingService).recordDocumentOpened({
+        tenantId, documentId, versionId: effectiveVersionId, userId: assignment.userId, userFullName: 'Trainee', openedAt: new Date().toISOString(),
+      });
       await request(server())
         .post(`/api/v1/training/assignments/${assignment.id}/complete`)
         .set(auth(token))

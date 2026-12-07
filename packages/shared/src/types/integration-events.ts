@@ -50,6 +50,21 @@ export interface TrainingAssignmentChangedEvent {
   completedAt: string | null;
 }
 
+// TRN-2: Documents served a version's file to a user. Training records it as that user opening
+// the version they are training on, so "opened before signing" rests on the server having served
+// the file, not on the browser's word. Sent with emitAsync and awaited before the file is
+// returned, so the opening is recorded by the time the download finishes.
+export const DOCUMENT_VERSION_FILE_OPENED_EVENT = 'document.version-file-opened';
+
+export interface DocumentVersionFileOpenedEvent {
+  tenantId: string;
+  documentId: string;
+  versionId: string;
+  userId: string;
+  userFullName: string;
+  openedAt: string;
+}
+
 // CAPA-6: a retraining action asks Training to (re)assign a document version to these users.
 export const RETRAINING_REQUESTED_EVENT = 'quality.retraining-requested';
 

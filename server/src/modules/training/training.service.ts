@@ -13,6 +13,7 @@ import {
   TrainingAssignmentStatus,
   assertTrainingAssignmentStatusTransition,
   type DocumentTrainingTargetChangedEvent,
+  type DocumentVersionFileOpenedEvent,
   type EmployeeTrainingRecordEntry,
   type TrainingAssignmentData,
   type TrainingMatrixEntryData,
@@ -336,48 +337,38 @@ export class TrainingService {
     return data;
   }
 
-  // TRN-2: the trainee opened the assigned version's document. Recorded (and audited) the first
-  // time per version; opening it again changes nothing. The file itself is served by Documents.
-  async recordDocumentOpened(
-    tenantId: string,
-    actor: { userId: string; fullName: string },
-    assignmentId: string,
-  ): Promise<TrainingAssignmentData> {
-    const assignment = await this.assignmentModel.findOne({ _id: assignmentId, tenantId });
-    if (!assignment) {
-      throw new AppException(ErrorCode.NOT_FOUND, 'Training assignment not found.', HttpStatus.NOT_FOUND);
+  // TRN-2: the server served this version's file to the user (Documents' event, awaited before
+  // the download completes). If it is the version they are training on, that counts as opening
+  // it: recorded and audited the first time per version; opening it again changes nothing. A
+  // download by anyone else, or of another version, records nothing.
+  async recordDocumentOpened(event: DocumentVersionFileOpenedEvent): Promise<void> {
+    const assignment = await this.assignmentModel.findOne({
+      tenantId: event.tenantId,
+      userId: event.userId,
+      documentId: event.documentId,
+      status: TrainingAssignmentStatus.PENDING,
+    });
+    if (!assignment || assignment.versionId !== event.versionId || assignment.openedVersionId === assignment.versionId) {
+      return;
     }
-    if (assignment.userId !== actor.userId) {
-      throw new AppException(ErrorCode.PERMISSION_DENIED, 'You can only open your own training assignments.', HttpStatus.FORBIDDEN);
-    }
-    if (assignment.status !== TrainingAssignmentStatus.PENDING) {
-      throw new AppException(ErrorCode.VALIDATION_ERROR, 'This training assignment is no longer pending.', HttpStatus.BAD_REQUEST);
-    }
-    if (assignment.openedVersionId !== assignment.versionId) {
-      const before = { openedAt: assignment.openedAt ?? null, openedVersionId: assignment.openedVersionId ?? null };
-      assignment.openedAt = new Date();
-      assignment.openedVersionId = assignment.versionId;
-      await assignment.save();
-      await this.auditService.record({
-        tenantId,
-        actor,
-        entityType: TRAINING_ASSIGNMENT_ENTITY_TYPE,
-        entityId: assignment._id.toString(),
-        action: AuditAction.TRAINING_DOCUMENT_OPENED,
-        before,
-        after: {
-          openedAt: assignment.openedAt,
-          openedVersionId: assignment.openedVersionId,
-          docNumber: assignment.docNumber,
-          versionLabel: assignment.versionLabel,
-        },
-      });
-    }
-    const tenant = await this.tenantModel.findById(tenantId);
-    const [data] = await this.attachAssessmentSummaries(tenantId, [
-      this.toAssignmentData(assignment, resolveTrainingGracePeriodDays(tenant), actor.fullName),
-    ]);
-    return data;
+    const before = { openedAt: assignment.openedAt ?? null, openedVersionId: assignment.openedVersionId ?? null };
+    assignment.openedAt = new Date(event.openedAt);
+    assignment.openedVersionId = assignment.versionId;
+    await assignment.save();
+    await this.auditService.record({
+      tenantId: event.tenantId,
+      actor: { userId: event.userId, fullName: event.userFullName },
+      entityType: TRAINING_ASSIGNMENT_ENTITY_TYPE,
+      entityId: assignment._id.toString(),
+      action: AuditAction.TRAINING_DOCUMENT_OPENED,
+      before,
+      after: {
+        openedAt: assignment.openedAt,
+        openedVersionId: assignment.openedVersionId,
+        docNumber: assignment.docNumber,
+        versionLabel: assignment.versionLabel,
+      },
+    });
   }
 
   async listForUser(tenantId: string, userId: string): Promise<TrainingAssignmentData[]> {

@@ -131,7 +131,8 @@ describe('TRN-1 TRN-2 TRN-3 TRN-4 TRN-5 Training HTTP surface', () => {
     const qaHeadRole = await roleModel.create({ tenantId, name: 'QA Head', permissions: [] });
     await userModel.create({ tenantId, email: 'qh@example.com', fullName: 'Quinn Qahead', passwordHash, roleId: qaHeadRole._id });
 
-    const operatorRole = await roleModel.create({ tenantId, name: 'Operator', permissions: [] });
+    // TRN-2: a trainee opens the documents they train on, so the role needs Documents view.
+    const operatorRole = await roleModel.create({ tenantId, name: 'Operator', permissions: ['documents:view'] });
     operatorRoleId = operatorRole._id.toString();
     const operatorUser = await userModel.create({ tenantId, email: 'operator@example.com', fullName: 'Olive Operator', passwordHash, roleId: operatorRole._id });
     operatorUserId = operatorUser._id.toString();
@@ -213,12 +214,20 @@ describe('TRN-1 TRN-2 TRN-3 TRN-4 TRN-5 Training HTTP surface', () => {
     expect(unopened.status).toBe(HttpStatus.BAD_REQUEST);
     expect(unopened.body.error.message).toBe('Open the document before signing that you have read and understood it.');
 
-    // Nobody else can mark it opened for the trainee.
-    const byAdmin = await request(server()).post(`/api/v1/training/assignments/${assignment!.id}/opened`).set('Authorization', `Bearer ${adminToken}`);
-    expect(byAdmin.status).toBe(HttpStatus.FORBIDDEN);
-    const opened = await request(server()).post(`/api/v1/training/assignments/${assignment!.id}/opened`).set('Authorization', `Bearer ${operatorToken}`);
-    expect(opened.status).toBe(HttpStatus.CREATED);
-    expect(opened.body.data.openedAt).not.toBeNull();
+    // Opening is recorded when the server serves the file to the trainee — not when anyone else
+    // downloads it, and there is no endpoint to mark it opened.
+    const { documentId, versionId } = assignment as unknown as { documentId: string; versionId: string };
+    const fileUrl = `/api/v1/documents/${documentId}/versions/${versionId}/file`;
+    expect((await request(server()).get(fileUrl).set('Authorization', `Bearer ${adminToken}`)).status).toBe(HttpStatus.OK);
+    const removed = await request(server()).post(`/api/v1/training/assignments/${assignment!.id}/opened`).set('Authorization', `Bearer ${operatorToken}`);
+    expect(removed.status).toBe(HttpStatus.NOT_FOUND);
+    const stillUnopened = await waitForAssignment(operatorToken, 'SOP-QA-001');
+    expect((stillUnopened as unknown as { openedAt: string | null }).openedAt).toBeNull();
+
+    const file = await request(server()).get(fileUrl).set('Authorization', `Bearer ${operatorToken}`);
+    expect(file.status).toBe(HttpStatus.OK);
+    const opened = await waitForAssignment(operatorToken, 'SOP-QA-001');
+    expect((opened as unknown as { openedAt: string | null }).openedAt).not.toBeNull();
     const history = await request(server())
       .get(`/api/v1/audit/TrainingAssignment/${assignment!.id}/history?limit=50`)
       .set('Authorization', `Bearer ${adminToken}`);
