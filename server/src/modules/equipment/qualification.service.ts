@@ -58,6 +58,18 @@ export class QualificationService {
     @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
 
+  // PLT-6 repair (daily scheduled task): Quality keeps a local copy of qualification records
+  // (CHG-8 requalification check), fed by events that are not retried when a handler fails.
+  // Re-sends every record, one at a time; Quality only upserts.
+  async republishQualifications(tenantId: string): Promise<number> {
+    let sent = 0;
+    for await (const record of this.recordModel.find({ tenantId }).cursor()) {
+      await this.eventEmitter?.emitAsync(QUALIFICATION_RECORDED_EVENT, toQualificationRecordedEvent(record));
+      sent += 1;
+    }
+    return sent;
+  }
+
   async recordQualification(
     tenantId: string,
     equipmentId: string,
@@ -113,15 +125,7 @@ export class QualificationService {
       after: { qualificationType: record.qualificationType, result: record.result, performedDate: record.performedDate },
     });
 
-    const event: QualificationRecordedEvent = {
-      tenantId,
-      recordId: record._id.toString(),
-      equipmentId,
-      qualificationType: record.qualificationType,
-      performedDate: record.performedDate.toISOString(),
-      result: record.result,
-    };
-    this.eventEmitter?.emit(QUALIFICATION_RECORDED_EVENT, event);
+    this.eventEmitter?.emit(QUALIFICATION_RECORDED_EVENT, toQualificationRecordedEvent(record));
 
     return toQualificationRecordData(record);
   }
@@ -243,5 +247,16 @@ function toQualificationRecordData(doc: QualificationRecordDocument): Qualificat
     requalificationFrequencyMonths: doc.requalificationFrequencyMonths,
     recordedByUserId: doc.recordedByUserId,
     createdAt: (doc as unknown as { createdAt: Date }).createdAt.toISOString(),
+  };
+}
+
+function toQualificationRecordedEvent(record: QualificationRecordDocument): QualificationRecordedEvent {
+  return {
+    tenantId: record.tenantId.toString(),
+    recordId: record._id.toString(),
+    equipmentId: record.equipmentId.toString(),
+    qualificationType: record.qualificationType,
+    performedDate: record.performedDate.toISOString(),
+    result: record.result,
   };
 }

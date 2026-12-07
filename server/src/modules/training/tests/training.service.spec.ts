@@ -366,4 +366,74 @@ describe('TRN-1 TRN-2 TRN-3 TRN-5 TrainingService', () => {
     await expect(trainingService.listForUser(tenantB, user._id.toString())).rejects.toThrow('Employee not found.');
     expect(await trainingService.getMatrix(tenantB)).toHaveLength(0);
   });
+  describe('PLT-6 repair: training events are safe to deliver again', () => {
+    async function seedAssignment(tenantId: string, userId: string, documentId: string, versionId: string, status: TrainingAssignmentStatus, at: Date) {
+      return assignmentModel.create({
+        tenantId,
+        userId,
+        documentId,
+        docNumber: 'SOP-QA-001',
+        documentTitle: 'Cleaning of pH meters',
+        versionId,
+        versionLabel: versionId === 'v2' ? '2.0' : '1.0',
+        status,
+        assignedAt: at,
+        completedAt: status === TrainingAssignmentStatus.COMPLETED ? at : null,
+      });
+    }
+
+    it('CAPA-6: a first retraining request retrains everyone asked; delivered again it asks nobody twice — people (re)assigned or trained on the version since the request are left alone', async () => {
+      const tenantId = id();
+      const roleId = id();
+      const documentId = id();
+      const trainedBefore = await seedUser(tenantId, roleId, null, 'Trained Before');
+      const untrained = await seedUser(tenantId, roleId, null, 'Never Trained');
+      const onOldVersion = await seedUser(tenantId, roleId, null, 'Pending Old Version');
+      const longAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      await seedAssignment(tenantId, trainedBefore._id.toString(), documentId, 'v2', TrainingAssignmentStatus.COMPLETED, longAgo);
+      await seedAssignment(tenantId, onOldVersion._id.toString(), documentId, 'v1', TrainingAssignmentStatus.PENDING, longAgo);
+      const event = {
+        tenantId,
+        documentId,
+        docNumber: 'SOP-QA-001',
+        title: 'Cleaning of pH meters',
+        versionId: 'v2',
+        versionLabel: '2.0',
+        userIds: [trainedBefore, untrained, onOldVersion].map((user) => user._id.toString()),
+        reason: 'Retraining required by CAPA-2026-0001.',
+        requestedAt: new Date(Date.now() - 1000).toISOString(),
+      };
+
+      await trainingService.handleRetrainingRequested(event);
+      const pendingAfterFirst = await assignmentModel.find({ tenantId, documentId, status: TrainingAssignmentStatus.PENDING }).lean();
+      // Everyone asked now has a pending v2 task — including the person trained on v2 before the request.
+      expect(pendingAfterFirst.map((a) => a.versionId).sort()).toEqual(['v2', 'v2', 'v2']);
+
+      // The one trained before the request retrains now.
+      await assignmentModel.updateOne(
+        { tenantId, userId: trainedBefore._id.toString(), status: TrainingAssignmentStatus.PENDING },
+        { $set: { status: TrainingAssignmentStatus.COMPLETED, completedAt: new Date() } },
+      );
+      const before = await assignmentModel.countDocuments({ tenantId, documentId });
+
+      await trainingService.handleRetrainingRequested(event);
+      expect(await assignmentModel.countDocuments({ tenantId, documentId })).toBe(before);
+      expect(await assignmentModel.countDocuments({ tenantId, documentId, status: TrainingAssignmentStatus.PENDING })).toBe(2);
+    });
+
+    it('TRN-1 / TRN-3: the same training target delivered again creates nothing new', async () => {
+      const tenantId = id();
+      const roleId = id();
+      await seedUser(tenantId, roleId, null, 'Mapped One');
+      await seedUser(tenantId, roleId, null, 'Mapped Two');
+      const event = trainingTargetEvent(tenantId, id(), { distributionRoleIds: [roleId] });
+
+      await trainingService.upsertTrainingTarget(event);
+      const first = await assignmentModel.countDocuments({ tenantId });
+      expect(first).toBe(2);
+      await trainingService.upsertTrainingTarget(event);
+      await trainingService.upsertTrainingTarget(event);
+      expect(await assignmentModel.countDocuments({ tenantId })).toBe(first);
+    });
+  });
 });

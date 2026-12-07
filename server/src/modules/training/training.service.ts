@@ -60,11 +60,13 @@ export class TrainingService {
   ) {}
 
   // CAPA-6: a CAPA retraining action asks for these people to (re)train on this version. A user
-  // with an open assignment for the document keeps it (it already targets the current version);
-  // everyone else gets a new pending assignment — even if they trained on this version before,
-  // which is the point of retraining.
+  // with an open assignment for the document has it pointed at this version; everyone else gets a
+  // new pending assignment — even if they trained on this version before, which is the point of
+  // retraining. Safe to deliver again (PLT-6 daily re-send): anyone whose open assignment was
+  // (re)assigned since the request, or who has trained on this version since it, is left alone.
   @OnEvent(RETRAINING_REQUESTED_EVENT)
   async handleRetrainingRequested(event: RetrainingRequestedEvent): Promise<void> {
+    const requestedAt = new Date(event.requestedAt);
     for (const userId of event.userIds) {
       const user = await this.userModel.findOne({ _id: userId, tenantId: event.tenantId, isActive: true });
       if (!user) continue;
@@ -75,6 +77,8 @@ export class TrainingService {
         status: TrainingAssignmentStatus.PENDING,
       });
       if (pending) {
+        // Assigned at or after the request: this request (or a newer version) already set it.
+        if (pending.assignedAt >= requestedAt) continue;
         if (pending.versionId !== event.versionId) {
           const before = { versionId: pending.versionId, versionLabel: pending.versionLabel };
           pending.versionId = event.versionId;
@@ -95,6 +99,15 @@ export class TrainingService {
         }
         continue;
       }
+      const trainedSinceRequest = await this.assignmentModel.exists({
+        tenantId: event.tenantId,
+        userId,
+        documentId: event.documentId,
+        versionId: event.versionId,
+        status: TrainingAssignmentStatus.COMPLETED,
+        completedAt: { $gte: requestedAt },
+      });
+      if (trainedSinceRequest) continue;
       let created: TrainingAssignmentDocument;
       try {
         created = await this.assignmentModel.create({
@@ -127,17 +140,19 @@ export class TrainingService {
   }
 
   private emitAssignmentChanged(assignment: TrainingAssignmentDocument): void {
-    const event: TrainingAssignmentChangedEvent = {
-      tenantId: assignment.tenantId.toString(),
-      assignmentId: assignment._id.toString(),
-      userId: assignment.userId,
-      documentId: assignment.documentId,
-      versionId: assignment.versionId,
-      status: assignment.status,
-      assignedAt: assignment.assignedAt.toISOString(),
-      completedAt: assignment.completedAt ? assignment.completedAt.toISOString() : null,
-    };
-    this.eventEmitter?.emit(TRAINING_ASSIGNMENT_CHANGED_EVENT, event);
+    this.eventEmitter?.emit(TRAINING_ASSIGNMENT_CHANGED_EVENT, toAssignmentChangedEvent(assignment));
+  }
+
+  // PLT-6 repair (daily scheduled task): Quality keeps a local copy of training assignments
+  // (CAPA-6 progress, CHG-7 status), fed by events that are not retried when a handler fails.
+  // Re-sends every assignment's current state, one at a time; Quality only upserts.
+  async republishAssignments(tenantId: string): Promise<number> {
+    let sent = 0;
+    for await (const assignment of this.assignmentModel.find({ tenantId }).cursor()) {
+      await this.eventEmitter?.emitAsync(TRAINING_ASSIGNMENT_CHANGED_EVENT, toAssignmentChangedEvent(assignment));
+      sent += 1;
+    }
+    return sent;
   }
 
   // DOC-9/TRN-3: mirror the latest snapshot, then (re)assign for every currently-mapped user.
@@ -557,4 +572,17 @@ function isDuplicateKeyError(error: unknown): boolean {
     'code' in error &&
     (error as { code: unknown }).code === MONGO_DUPLICATE_KEY
   );
+}
+
+function toAssignmentChangedEvent(assignment: TrainingAssignmentDocument): TrainingAssignmentChangedEvent {
+  return {
+    tenantId: assignment.tenantId.toString(),
+    assignmentId: assignment._id.toString(),
+    userId: assignment.userId,
+    documentId: assignment.documentId,
+    versionId: assignment.versionId,
+    status: assignment.status,
+    assignedAt: assignment.assignedAt.toISOString(),
+    completedAt: assignment.completedAt ? assignment.completedAt.toISOString() : null,
+  };
 }

@@ -208,6 +208,23 @@ export class CapaService {
     if (outcome === 'approved') await this.requestRetraining(tenantId, actor, capa);
   }
 
+  // PLT-6 repair (daily scheduled task): retraining requests travel to Training as events that are
+  // not retried when a handler fails. Re-sends the request of every open retraining action of an
+  // in-progress CAPA, one at a time; Training ignores people already (re)assigned or trained on
+  // the version since the request, so nobody is asked to retrain twice.
+  async republishRetrainingRequests(tenantId: string): Promise<number> {
+    let sent = 0;
+    for await (const capa of this.capaModel.find({ tenantId, status: CapaStatus.IN_PROGRESS }).cursor()) {
+      for (const action of capa.actions) {
+        if (action.kind !== CapaActionKind.RETRAINING || action.status === CapaActionStatus.COMPLETED) continue;
+        if (!action.retrainingRequestedAt || !action.retrainingVersionId || !action.documentId) continue;
+        await this.eventEmitter.emitAsync(RETRAINING_REQUESTED_EVENT, toRetrainingRequestedEvent(tenantId, capa, action));
+        sent += 1;
+      }
+    }
+    return sent;
+  }
+
   // CAPA-6: once the plan is approved, each retraining action asks Training to assign its version
   // to the chosen users plus everyone currently holding the chosen roles.
   private async requestRetraining(tenantId: string, actor: QualityActor, capa: CapaDocument): Promise<void> {
@@ -220,17 +237,7 @@ export class CapaService {
       action.retrainingTargetUserIds = targets;
       action.retrainingRequestedAt = new Date();
       await capa.save();
-      const event: RetrainingRequestedEvent = {
-        tenantId,
-        documentId: action.documentId,
-        docNumber: action.docNumber ?? '',
-        title: action.documentTitle ?? '',
-        versionId: action.retrainingVersionId,
-        versionLabel: action.retrainingVersionLabel ?? '',
-        userIds: targets,
-        reason: `Retraining required by ${capa.capaNumber}.`,
-      };
-      this.eventEmitter.emit(RETRAINING_REQUESTED_EVENT, event);
+      this.eventEmitter.emit(RETRAINING_REQUESTED_EVENT, toRetrainingRequestedEvent(tenantId, capa, action));
       await this.audit(tenantId, actor, capa, AuditAction.CAPA_RETRAINING_REQUESTED, null, {
         actionId: action._id.toString(),
         docNumber: action.docNumber,
@@ -887,5 +894,20 @@ function toCapaData(doc: CapaDocument, deviationNumberById: Map<string, string>,
     closedAt: doc.closedAt ? doc.closedAt.toISOString() : null,
     isOverdue: isCapaOverdue(doc, now),
     createdAt: (doc as unknown as { createdAt: Date }).createdAt.toISOString(),
+  };
+}
+
+// CAPA-6: what Training needs to (re)assign one retraining action's version.
+function toRetrainingRequestedEvent(tenantId: string, capa: CapaDocument, action: CapaDocument['actions'][number]): RetrainingRequestedEvent {
+  return {
+    tenantId,
+    documentId: action.documentId ?? '',
+    docNumber: action.docNumber ?? '',
+    title: action.documentTitle ?? '',
+    versionId: action.retrainingVersionId ?? '',
+    versionLabel: action.retrainingVersionLabel ?? '',
+    userIds: [...action.retrainingTargetUserIds],
+    reason: `Retraining required by ${capa.capaNumber}.`,
+    requestedAt: (action.retrainingRequestedAt ?? new Date()).toISOString(),
   };
 }

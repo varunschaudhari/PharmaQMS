@@ -4,6 +4,7 @@ import { getModelToken, MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   AuditAction,
+  DOCUMENT_TRAINING_TARGET_CHANGED_EVENT,
   DOCUMENT_VERSION_CHANGED_EVENT,
   DocumentStatus,
   DocumentType,
@@ -82,7 +83,7 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
         // DOC-3/DOC-7/DOC-9 collaborators — not exercised by this core-lifecycle spec.
         { provide: WorkflowService, useValue: {} },
         { provide: EsignService, useValue: {} },
-        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: EventEmitter2, useValue: { emit: jest.fn(), emitAsync: jest.fn().mockResolvedValue([]) } },
       ],
     }).compile();
 
@@ -624,6 +625,41 @@ describe('DOC-1 DOC-2 DOC-8 DocumentsService', () => {
       const events = await auditEventModel.find({ tenantId, $or: [{ entityId: document.latestVersion.id }, { entityId: document.id }] }).lean();
       expect(events.find((event) => event.action === AuditAction.WORKFLOW_WITHDRAWN)).toMatchObject({ entityType: 'DocumentVersion', reason: 'Wrong attachment.', actorName: 'Sam Submitter' });
       expect(events.find((event) => event.reason === 'Withdrawn: Wrong attachment.')).toMatchObject({ entityType: 'Document', action: AuditAction.STATUS_CHANGE });
+    });
+  });
+  describe('PLT-6 repair: re-sending documents data to the modules that copy it', () => {
+    it('TRN-3 / CHG-5 / PLT-6: the daily re-send emits every document\'s training target and every version\'s data for that tenant only, waiting for each', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      const other = await seedTenant();
+      const first = await createSop(tenantId, departmentId, 'First procedure');
+      await makeEffective(tenantId, first.latestVersion.id);
+      await createSop(tenantId, departmentId, 'Second procedure');
+      await createSop(other.tenantId, other.departmentId, 'Another tenant');
+      const emitter = moduleRef.get(EventEmitter2) as unknown as { emitAsync: jest.Mock };
+      emitter.emitAsync.mockClear();
+
+      expect(await documentsService.republishForMirrors(tenantId)).toEqual({ documents: 2, versions: 2 });
+      const sent = emitter.emitAsync.mock.calls as Array<[string, { tenantId: string; effectiveVersionId?: string | null; title: string }]>;
+      expect(sent.every(([, event]) => event.tenantId === tenantId)).toBe(true);
+      const targets = sent.filter(([name]) => name === DOCUMENT_TRAINING_TARGET_CHANGED_EVENT).map(([, event]) => event);
+      expect(targets.map((event) => [event.title, event.effectiveVersionId]).sort()).toEqual([
+        ['First procedure', first.latestVersion.id],
+        ['Second procedure', null],
+      ]);
+      expect(sent.filter(([name]) => name === DOCUMENT_VERSION_CHANGED_EVENT)).toHaveLength(2);
+    });
+
+    it('DOC-7 / TRN-1: obsoleting a document tells Training nothing is Effective any more, so new role holders are not assigned it', async () => {
+      const { tenantId, departmentId } = await seedTenant();
+      (moduleRef.get(EsignService) as unknown as { createSignature: jest.Mock }).createSignature = jest.fn().mockResolvedValue({});
+      const document = await createSop(tenantId, departmentId, 'Retiring procedure');
+      await makeEffective(tenantId, document.latestVersion.id);
+      const emitter = moduleRef.get(EventEmitter2) as unknown as { emit: jest.Mock };
+      emitter.emit.mockClear();
+
+      await documentsService.obsoleteDocument(tenantId, { userId: id(), tenantId, fullName: 'Quinn QA Head' }, document.id, 'Process discontinued.');
+      const targets = (emitter.emit.mock.calls as Array<[string, { documentId: string; effectiveVersionId: string | null }]>).filter(([name]) => name === DOCUMENT_TRAINING_TARGET_CHANGED_EVENT);
+      expect(targets.map(([, event]) => event)).toEqual([expect.objectContaining({ documentId: document.id, effectiveVersionId: null })]);
     });
   });
 });

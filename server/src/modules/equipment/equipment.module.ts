@@ -4,6 +4,7 @@ import { AuditModule } from '../../platform/audit/audit.module';
 import { User, UserSchema } from '../../platform/auth/schemas/user.schema';
 import { EsignModule } from '../../platform/esign/esign.module';
 import { DueDateScannerRegistry } from '../../platform/notifications/due-date/due-date-scanner.registry';
+import { ONCE_A_DAY_MINUTES, ScheduledTaskRegistry } from '../../platform/notifications/scheduled/scheduled-task.registry';
 import { NumberingModule } from '../../platform/numbering/numbering.module';
 import { QrModule } from '../../platform/qr/qr.module';
 import { PdfModule } from '../../common/pdf/pdf.module';
@@ -122,6 +123,8 @@ export class EquipmentModule implements OnModuleInit {
     private readonly qualificationScanner: EquipmentQualificationScanner,
     private readonly pmScanner: EquipmentPmScanner,
     private readonly calibrationAgencyExpiryScanner: CalibrationAgencyExpiryScanner,
+    private readonly scheduledTasks: ScheduledTaskRegistry,
+    private readonly qualificationService: QualificationService,
   ) {}
 
   // EQP-4/EQP-8/EQP-9/EQP-11: register the calibration/requalification/PM/agency-accreditation
@@ -131,5 +134,13 @@ export class EquipmentModule implements OnModuleInit {
     this.scannerRegistry.register(this.qualificationScanner);
     this.scannerRegistry.register(this.pmScanner);
     this.scannerRegistry.register(this.calibrationAgencyExpiryScanner);
+    // PLT-6 repair: re-send qualification records to Quality's local copy (CHG-8).
+    this.scheduledTasks.register({
+      key: 'equipment.republish-qualifications',
+      intervalMinutes: ONCE_A_DAY_MINUTES,
+      runForTenant: async (tenantId) => {
+        await this.qualificationService.republishQualifications(tenantId);
+      },
+    });
   }
 }

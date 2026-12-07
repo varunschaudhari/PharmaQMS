@@ -7,7 +7,7 @@ import { StorageModule } from '../../common/storage/storage.module';
 import { AuditModule } from '../../platform/audit/audit.module';
 import { EsignModule } from '../../platform/esign/esign.module';
 import { DueDateScannerRegistry } from '../../platform/notifications/due-date/due-date-scanner.registry';
-import { ScheduledTaskRegistry } from '../../platform/notifications/scheduled/scheduled-task.registry';
+import { ONCE_A_DAY_MINUTES, ScheduledTaskRegistry } from '../../platform/notifications/scheduled/scheduled-task.registry';
 import { NumberingModule } from '../../platform/numbering/numbering.module';
 import { QrModule } from '../../platform/qr/qr.module';
 import { Department, DepartmentSchema } from '../../platform/tenant/schemas/department.schema';
@@ -86,6 +86,15 @@ export class DocumentsModule implements OnModuleInit {
       key: 'documents.effective-date-release',
       run: async (now) => {
         await this.documentsService.releaseDueVersions(now);
+      },
+    });
+    // PLT-6 repair: re-send documents' data to the modules that keep local copies (TRN-1/TRN-3
+    // training targets, Quality's document-version mirror), in case an update was lost.
+    this.scheduledTasks.register({
+      key: 'documents.republish-for-mirrors',
+      intervalMinutes: ONCE_A_DAY_MINUTES,
+      runForTenant: async (tenantId) => {
+        await this.documentsService.republishForMirrors(tenantId);
       },
     });
   }

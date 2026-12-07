@@ -28,6 +28,9 @@ import { hashEntitySnapshot } from '../../../platform/esign/snapshot-hash.util';
 import { DocumentsService } from '../documents.service';
 import { DocumentVersion, DocumentVersionDocument } from '../schemas/document-version.schema';
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
+import { DocumentTrainingTarget, DocumentTrainingTargetDocument } from '../../training/schemas/document-training-target.schema';
+import { TrainingAssignment, TrainingAssignmentDocument } from '../../training/schemas/training-assignment.schema';
+import { DocumentVersionMirror, DocumentVersionMirrorDocument } from '../../quality/mirrors/document-version-mirror.schema';
 import { formatDateInTimezone } from '../../../platform/notifications/due-date/due-date-scan.service';
 import { createHash } from 'node:crypto';
 
@@ -596,5 +599,38 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
     expect((await reaffirm(signingToken)).status).toBe(HttpStatus.UNAUTHORIZED);
     const after = await request(server()).get(`/api/v1/documents/${documentId}`).set('Authorization', `Bearer ${authorToken}`);
     expect(after.body.data.effectiveVersion.versionLabel).toBe('1.1');
+  });
+  it("TRN-3 / CHG-5 / PLT-6: an update that never arrived is put right by the daily re-send — Training's target and assignment and Quality's copy of the version come back", async () => {
+    const { documentId, versionId } = await createDocument('Hand hygiene');
+    const deptHeadRole = await app.get<Model<RoleDocument>>(getModelToken(Role.name)).findOne({ tenantId, name: 'Dept Head' });
+    await request(server())
+      .patch(`/api/v1/documents/${documentId}/distribution`)
+      .set('Authorization', `Bearer ${authorToken}`)
+      .send({ roleIds: [deptHeadRole!._id.toString()], departmentIds: [] })
+      .expect(HttpStatus.OK);
+    const instanceId = await submit(documentId, versionId);
+    await act(deptHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(deptHeadToken), entitySnapshot: {} });
+    await act(qaHeadToken, instanceId, { action: WorkflowAction.APPROVE, signingToken: await challenge(qaHeadToken), entitySnapshot: {} });
+    expect(await versionState(documentId, versionId)).toBe(DocumentVersionState.EFFECTIVE);
+
+    const targets = app.get<Model<DocumentTrainingTargetDocument>>(getModelToken(DocumentTrainingTarget.name));
+    const assignments = app.get<Model<TrainingAssignmentDocument>>(getModelToken(TrainingAssignment.name));
+    const versionCopies = app.get<Model<DocumentVersionMirrorDocument>>(getModelToken(DocumentVersionMirror.name));
+    // Simulate the events that were lost: Training never heard of the document, Quality never
+    // heard of the version.
+    await targets.deleteMany({ tenantId, documentId });
+    await assignments.deleteMany({ tenantId, documentId });
+    await versionCopies.deleteMany({ tenantId, documentId });
+
+    await app.get(DocumentsService).republishForMirrors(tenantId);
+
+    expect(await targets.findOne({ tenantId, documentId }).lean()).toMatchObject({ effectiveVersionId: versionId });
+    const repaired = await assignments.find({ tenantId, documentId }).lean();
+    expect(repaired.map((assignment) => [assignment.versionId, assignment.status])).toEqual([[versionId, 'pending']]);
+    expect(await versionCopies.findOne({ tenantId, versionId }).lean()).toMatchObject({ state: DocumentVersionState.EFFECTIVE, documentId });
+
+    // Sending it all again changes nothing.
+    await app.get(DocumentsService).republishForMirrors(tenantId);
+    expect(await assignments.countDocuments({ tenantId, documentId })).toBe(1);
   });
 });

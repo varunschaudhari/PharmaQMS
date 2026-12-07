@@ -63,6 +63,9 @@ export interface RetrainingRequestedEvent {
   userIds: string[];
   // Shown on the TRN assignment's audit event, e.g. "Retraining required by CAPA-2026-0003".
   reason: string;
+  // When the CAPA asked for it (CAPA-6). Makes the request safe to deliver again: anyone already
+  // (re)assigned or trained on this version since then is left alone.
+  requestedAt: string;
 }
 
 // CHG-8: Equipment publishes each qualification record (EQP-8) so a change's closure can require a

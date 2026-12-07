@@ -481,6 +481,8 @@ export class DocumentsService {
       { userId: signer.userId, fullName: signer.fullName },
       reason,
     );
+    // TRN-1/TRN-3: nothing is Effective any more — Training stops assigning it to new role holders.
+    await this.emitTrainingTargetChanged(tenantId, document);
 
     return this.toDocumentData(tenantId, document);
   }
@@ -950,14 +952,35 @@ export class DocumentsService {
   }
 
   // DOC-9/TRN-3: the one place that builds and emits the training-target snapshot, called
-  // whenever the distribution list changes OR a version becomes Effective.
+  // whenever the distribution list changes, a version becomes Effective, or the document is
+  // obsoleted (nothing Effective any more, so nobody new is assigned).
   private async emitTrainingTargetChanged(tenantId: string, document: DocumentEntityDocument): Promise<void> {
+    this.eventEmitter.emit(DOCUMENT_TRAINING_TARGET_CHANGED_EVENT, await this.buildTrainingTargetEvent(tenantId, document));
+  }
+
+  // PLT-6 repair (daily scheduled task): Training and Quality keep local copies of documents' data,
+  // fed by events that are not retried when a handler fails. Re-sending the current state of every
+  // document and version — one at a time, waiting for each — puts any lost update right: Quality
+  // only upserts, and Training re-checks every mapped user without duplicating assignments.
+  async republishForMirrors(tenantId: string): Promise<{ documents: number; versions: number }> {
+    const documents = await this.documentModel.find({ tenantId });
+    for (const document of documents) {
+      await this.eventEmitter.emitAsync(DOCUMENT_TRAINING_TARGET_CHANGED_EVENT, await this.buildTrainingTargetEvent(tenantId, document));
+    }
+    const versionEvents = await this.buildVersionEvents(tenantId);
+    for (const event of versionEvents) {
+      await this.eventEmitter.emitAsync(DOCUMENT_VERSION_CHANGED_EVENT, event);
+    }
+    return { documents: documents.length, versions: versionEvents.length };
+  }
+
+  private async buildTrainingTargetEvent(tenantId: string, document: DocumentEntityDocument): Promise<DocumentTrainingTargetChangedEvent> {
     const effective = await this.versionModel.findOne({
       tenantId,
       documentId: document._id,
       state: DocumentVersionState.EFFECTIVE,
     });
-    const event: DocumentTrainingTargetChangedEvent = {
+    return {
       tenantId,
       documentId: document._id.toString(),
       docNumber: document.docNumber,
@@ -967,7 +990,6 @@ export class DocumentsService {
       distributionRoleIds: document.distributionRoleIds,
       distributionDepartmentIds: document.distributionDepartmentIds,
     };
-    this.eventEmitter.emit(DOCUMENT_TRAINING_TARGET_CHANGED_EVENT, event);
   }
 
   // PLT-3 / Iron Rule 4: the SHA-256 of the version's file as stored now. Refuses (nothing gets

@@ -6,6 +6,7 @@ import { AuditModule } from '../../platform/audit/audit.module';
 import { User, UserSchema } from '../../platform/auth/schemas/user.schema';
 import { EsignModule } from '../../platform/esign/esign.module';
 import { DueDateScannerRegistry } from '../../platform/notifications/due-date/due-date-scanner.registry';
+import { ONCE_A_DAY_MINUTES, ScheduledTaskRegistry } from '../../platform/notifications/scheduled/scheduled-task.registry';
 import { NumberingModule } from '../../platform/numbering/numbering.module';
 import { QrModule } from '../../platform/qr/qr.module';
 import { Department, DepartmentSchema } from '../../platform/tenant/schemas/department.schema';
@@ -84,6 +85,9 @@ export class QualityModule implements OnModuleInit {
     private readonly deviationBinding: DeviationWorkflowBinding,
     private readonly capaBinding: CapaWorkflowBinding,
     private readonly changeRequestBinding: ChangeRequestWorkflowBinding,
+    private readonly scheduledTasks: ScheduledTaskRegistry,
+    private readonly changeService: ChangeRequestService,
+    private readonly capaService: CapaService,
   ) {}
 
   // DEV-7 / CAPA-5: register the overdue scanners into the PLT-6 daily-scan framework.
@@ -104,5 +108,21 @@ export class QualityModule implements OnModuleInit {
     this.recordBindings.register(DEVIATION_ENTITY_TYPE, this.deviationBinding);
     this.recordBindings.register(CAPA_ENTITY_TYPE, this.capaBinding);
     this.recordBindings.register(CHANGE_REQUEST_ENTITY_TYPE, this.changeRequestBinding);
+    // PLT-6 repair: re-send change requests to Documents' local copy (CHG-6) and open CAPA
+    // retraining requests to Training (CAPA-6), in case an update was lost.
+    this.scheduledTasks.register({
+      key: 'quality.republish-change-requests',
+      intervalMinutes: ONCE_A_DAY_MINUTES,
+      runForTenant: async (tenantId) => {
+        await this.changeService.republishChangeRequests(tenantId);
+      },
+    });
+    this.scheduledTasks.register({
+      key: 'quality.republish-retraining-requests',
+      intervalMinutes: ONCE_A_DAY_MINUTES,
+      runForTenant: async (tenantId) => {
+        await this.capaService.republishRetrainingRequests(tenantId);
+      },
+    });
   }
 }

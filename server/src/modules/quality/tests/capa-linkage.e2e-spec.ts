@@ -15,6 +15,7 @@ import { NumberingScheme, NumberingSchemeDocument } from '../../../platform/numb
 import { Tenant, TenantDocument } from '../../../platform/tenant/schemas/tenant.schema';
 import { DocumentDirectoryService } from '../mirrors/document-directory.service';
 import { RecordDirectoryService } from '../mirrors/record-directory.service';
+import { CapaService } from '../capa.service';
 
 const PASSWORD = 'Correct1!';
 
@@ -240,6 +241,13 @@ describe('CAPA-6 CAPA-7 retraining and document-revision actions', () => {
       'retraining progress to reach 2 of 2',
     );
     expect(progressed.actions[0].retraining).toMatchObject({ total: 2, trained: 2, docNumber: 'SOP-PROD-007', versionLabel: '2.0' });
+
+    // PLT-6 repair: the daily re-send of open retraining requests asks nobody to retrain twice.
+    expect(await app.get(CapaService).republishRetrainingRequests(tenantId)).toBe(1);
+    for (const token of [traineeToken, operatorToken]) {
+      const mine = (await request(server()).get('/api/v1/training/my-assignments').set(auth(token))).body.data as Array<{ versionId: string; status: string }>;
+      expect(mine.filter((entry) => entry.versionId === effectiveVersionId && entry.status === 'pending')).toHaveLength(0);
+    }
 
     const signed = await request(server())
       .post(`/api/v1/quality/capas/${capa.id}/actions/${actionId}/complete`)

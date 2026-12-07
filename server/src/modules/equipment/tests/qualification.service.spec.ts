@@ -1,7 +1,8 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConfigModule } from '@nestjs/config';
 import { getModelToken, MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
-import { QualificationResult, QualificationType } from '@pharmaqms/shared';
+import { QualificationResult, QualificationType, QUALIFICATION_RECORDED_EVENT } from '@pharmaqms/shared';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
 import { AppException } from '../../../common/exceptions/app.exception';
@@ -36,6 +37,8 @@ class MemoryFileStorage implements FileStorage {
     return file;
   }
 }
+
+const emitter = { emit: jest.fn(), emitAsync: jest.fn().mockResolvedValue([]) };
 
 describe('EQP-8 QualificationService', () => {
   let mongod: MongoMemoryServer;
@@ -75,6 +78,8 @@ describe('EQP-8 QualificationService', () => {
         PdfRenderService,
         AuditService,
         { provide: FILE_STORAGE, useValue: new MemoryFileStorage() },
+        // CHG-8: qualification records are published for Quality's local copy.
+        { provide: EventEmitter2, useValue: emitter },
       ],
     }).compile();
 
@@ -206,5 +211,30 @@ describe('EQP-8 QualificationService', () => {
     await expect(qualificationService.listForEquipment(otherTenant, equipmentId)).rejects.toThrow(AppException);
     const records = await recordModel.find({ tenantId: otherTenant });
     expect(records).toHaveLength(0);
+  });
+  it('CHG-8 / PLT-6: the daily re-send emits every qualification record of the tenant — and only that tenant — as recorded', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    const other = await seedEquipment();
+    const record = await qualificationService.recordQualification(
+      tenantId, equipmentId, actor,
+      { qualificationType: QualificationType.PQ, performedDate: '2026-03-01', result: QualificationResult.PASS },
+      protocolFile(), null,
+    );
+    await qualificationService.recordQualification(
+      other.tenantId, other.equipmentId, actor,
+      { qualificationType: QualificationType.IQ, performedDate: '2026-03-02', result: QualificationResult.PASS },
+      protocolFile(), null,
+    );
+    emitter.emitAsync.mockClear();
+
+    expect(await qualificationService.republishQualifications(tenantId)).toBe(1);
+    expect(emitter.emitAsync).toHaveBeenCalledWith(QUALIFICATION_RECORDED_EVENT, {
+      tenantId,
+      recordId: record.id,
+      equipmentId,
+      qualificationType: QualificationType.PQ,
+      performedDate: '2026-03-01T00:00:00.000Z',
+      result: QualificationResult.PASS,
+    });
   });
 });

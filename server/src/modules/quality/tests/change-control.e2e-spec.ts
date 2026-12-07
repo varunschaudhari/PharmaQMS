@@ -22,6 +22,8 @@ import { WorkflowEntityLabelRegistry } from '../../../platform/workflow/workflow
 import { WorkflowExcludedApproversRegistry } from '../../../platform/workflow/workflow-excluded-approvers.registry';
 import { hashEntitySnapshot } from '../../../platform/esign/snapshot-hash.util';
 import { ChangeRequestWorkflowBinding } from '../quality-workflow.bindings';
+import { ChangeRequestService } from '../change-request.service';
+import { ChangeRequestMirror, ChangeRequestMirrorDocument } from '../../documents/schemas/change-request-mirror.schema';
 import { QualificationMirror, QualificationMirrorDocument } from '../mirrors/qualification-mirror.schema';
 import { RecordDirectoryService } from '../mirrors/record-directory.service';
 
@@ -674,5 +676,13 @@ describe('CHG-1 to CHG-9 Change Control HTTP surface', () => {
     const attempt = await request(server()).post('/api/v1/workflow/instances/submit').set(auth(initiatorToken)).send({ entityType: 'ChangeRequest', entityId: changeId });
     expect(attempt.status).toBe(HttpStatus.BAD_REQUEST);
     expect(attempt.body.error.message).toContain('submitted for approval from their own page');
+  });
+  it("CHG-6 / PLT-6: Documents' copy of a change request that never arrived is put right by the daily re-send, with its current status", async () => {
+    const copies = app.get<Model<ChangeRequestMirrorDocument>>(getModelToken(ChangeRequestMirror.name));
+    await copies.deleteMany({ tenantId });
+    const current = await getChange(changeId);
+
+    expect(await app.get(ChangeRequestService).republishChangeRequests(tenantId)).toBeGreaterThanOrEqual(1);
+    expect(await copies.findOne({ tenantId, changeRequestId: changeId }).lean()).toMatchObject({ changeNumber: current.changeNumber, status: current.status });
   });
 });
