@@ -160,4 +160,18 @@ describe('EQP-1 EquipmentDetailPage', () => {
     expect(screen.getByText('PM Completed by')).toBeInTheDocument();
     expect(fetchSignatures).toHaveBeenCalledWith('Equipment', 'eq-1');
   });
+  it('EQP-1 / EQP-5: quarantined (Do Not Use) equipment can only be retired by hand — release is QA’s calibration decision', async () => {
+    fetchEquipment.mockResolvedValue({
+      id: 'eq-1', tenantId: 't1', equipmentCode: 'EQP-0001', name: 'pH Meter', make: null, modelName: null, serialNumber: null,
+      location: 'QC Lab', departmentId: 'dept-1', isGmpCritical: true, status: 'do_not_use', installDate: null, qr: null,
+      createdAt: '2026-07-11T00:00:00.000Z',
+    });
+    fetchAuditHistory.mockResolvedValue({ data: [], meta: { page: 1, limit: 20, total: 0 } });
+
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: 'Retired' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Active' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Under Maintenance' })).not.toBeInTheDocument();
+  });
 });

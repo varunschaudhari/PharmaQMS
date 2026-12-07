@@ -1,3 +1,4 @@
+import { EquipmentStatus } from '@pharmaqms/shared';
 import type { PermissionKey } from '@pharmaqms/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -38,7 +39,7 @@ vi.mock('../../../lib/esign-api', async (importOriginal) => ({
   challengeSignature,
 }));
 
-function renderPanel(permissions: PermissionKey[]) {
+function renderPanel(permissions: PermissionKey[], equipmentStatus?: EquipmentStatus) {
   localStorage.clear();
   localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ permissions }));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -47,7 +48,7 @@ function renderPanel(permissions: PermissionKey[]) {
       <QueryClientProvider client={queryClient}>
         {/* The panel links out (DEV-8 "Raise deviation"), so it needs the router it always has in the app. */}
         <MemoryRouter>
-          <CalibrationPanel equipmentId="eq-1" equipmentLabel="EQP-0001 — pH meter" />
+          <CalibrationPanel equipmentId="eq-1" equipmentLabel="EQP-0001 — pH meter" equipmentStatus={equipmentStatus} />
         </MemoryRouter>
       </QueryClientProvider>
     </AuthProvider>,
@@ -150,5 +151,21 @@ describe('EQP-4 EQP-5 CalibrationPanel', () => {
     expect(link.getAttribute('href')).toBe(
       `/quality/deviations/new?equipmentId=eq-1&calibrationRecordId=rec-9&linkLabel=${encodeURIComponent('EQP-0001 — pH meter')}`,
     );
+  });
+  describe('EQP-5 quarantined equipment', () => {
+    const passPending = { id: 'rec-2', tenantId: 't1', equipmentId: 'eq-1', scheduleId: 'sch-1', performedDate: '2026-01-10T00:00:00.000Z', result: 'pass', certificateFileName: 'c.pdf', certificateContentType: 'application/pdf', toleranceNotes: null, impactAssessmentNote: null, status: 'pending_qa_verification', deviationRef: null, recordedByUserId: 'u9', createdAt: '2026-01-10T00:00:00.000Z' };
+    const failDispositioned = { ...passPending, id: 'rec-1', result: 'fail', status: 'dispositioned', impactAssessmentNote: 'Drift.' };
+
+    it('EQP-5: QA is told that verifying a passing calibration also releases quarantined equipment', async () => {
+      fetchCalibrationRecords.mockResolvedValue([passPending, failDispositioned]);
+      renderPanel(['equipment:approve'], EquipmentStatus.DO_NOT_USE);
+      expect(await screen.findByText('Verifying this passing calibration also releases the equipment from Do Not Use.')).toBeInTheDocument();
+    });
+
+    it('EQP-5: while a failed result still waits for disposition, QA is told the equipment stays Do Not Use', async () => {
+      fetchCalibrationRecords.mockResolvedValue([passPending, { ...failDispositioned, status: 'pending_qa_verification' }]);
+      renderPanel(['equipment:approve'], EquipmentStatus.DO_NOT_USE);
+      expect(await screen.findByText('The equipment stays Do Not Use until the failed result below is dispositioned.')).toBeInTheDocument();
+    });
   });
 });

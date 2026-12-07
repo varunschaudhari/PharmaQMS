@@ -6,6 +6,7 @@ import {
   EquipmentStatus,
   ErrorCode,
   assertEquipmentStatusTransition,
+  manualEquipmentStatusTransitions,
   deriveCalibrationStatus,
   derivePmStatus,
   deriveQualificationStatus,
@@ -133,10 +134,12 @@ export class EquipmentService {
     const equipment = await this.findOrThrow(tenantId, equipmentId);
     const fromStatus = equipment.status;
 
-    if (fromStatus === EquipmentStatus.DO_NOT_USE || toStatus === EquipmentStatus.DO_NOT_USE) {
+    // EQP-5: Do Not Use is entered only by a failed calibration and cleared only by QA (release
+    // disposition, or verifying a later passing calibration); quarantined equipment may be retired.
+    if ((fromStatus === EquipmentStatus.DO_NOT_USE || toStatus === EquipmentStatus.DO_NOT_USE) && !manualEquipmentStatusTransitions(fromStatus).includes(toStatus)) {
       throw new AppException(
         ErrorCode.VALIDATION_ERROR,
-        'DO_NOT_USE can only be entered or cleared via the calibration disposition flow.',
+        'Do Not Use is set only by a failed calibration and cleared only by QA (a release disposition or a verified passing calibration); quarantined equipment can only be retired here.',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -157,15 +160,16 @@ export class EquipmentService {
     return { before: { status: fromStatus }, after: await this.toData(tenantId, equipment) };
   }
 
-  // EQP-5: the ONLY entry point that may move equipment into/out of DO_NOT_USE — called
-  // exclusively by CalibrationService's OOT-quarantine (record-creation time) and disposition
-  // ('release') flows. Writes its own audit event since it is never reached through a
-  // controller's @Audited() decorator.
+  // EQP-5: the ONLY entry point that may move equipment into/out of DO_NOT_USE (apart from
+  // retiring it by hand) — called exclusively by CalibrationService: the OOT quarantine (record
+  // creation), a 'release' disposition, and QA verifying a later passing calibration. Writes its own
+  // audit event since it is never reached through a controller's @Audited() decorator.
   async setCalibrationLockStatus(
     tenantId: string,
     equipmentId: string,
     toStatus: EquipmentStatus.DO_NOT_USE | EquipmentStatus.ACTIVE,
     actor: { userId: string; fullName: string },
+    reason?: string,
   ): Promise<EquipmentData> {
     const equipment = await this.findOrThrow(tenantId, equipmentId);
     const fromStatus = equipment.status;
@@ -183,9 +187,10 @@ export class EquipmentService {
       before: { status: fromStatus },
       after: { status: toStatus },
       reason:
-        toStatus === EquipmentStatus.DO_NOT_USE
+        reason ??
+        (toStatus === EquipmentStatus.DO_NOT_USE
           ? 'Out-of-tolerance calibration result — equipment quarantined pending QA disposition.'
-          : 'QA disposition released the equipment back to Active.',
+          : 'QA disposition released the equipment back to Active.'),
     });
 
     return this.toData(tenantId, equipment);

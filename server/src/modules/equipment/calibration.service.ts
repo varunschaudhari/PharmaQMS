@@ -311,6 +311,11 @@ export class CalibrationService {
       await schedule.save();
     }
 
+    // EQP-5: a verified passing calibration is the way back for equipment QA kept in Do Not Use —
+    // unless another failed result is still waiting for its disposition.
+    const equipment = await this.equipmentService.findOrThrow(tenantId, equipmentId);
+    const releases = equipment.status === EquipmentStatus.DO_NOT_USE && !(await this.hasPendingFailure(tenantId, equipmentId));
+
     await this.auditService.record({
       tenantId,
       actor: { userId: signer.userId, fullName: signer.fullName },
@@ -318,8 +323,18 @@ export class CalibrationService {
       entityId: equipmentId,
       action: AuditAction.CALIBRATION_VERIFIED,
       before: { status: CalibrationRecordStatus.PENDING_QA_VERIFICATION },
-      after: { status: record.status, nextDueDate: schedule?.nextDueDate ?? null },
+      after: { status: record.status, nextDueDate: schedule?.nextDueDate ?? null, ...(releases ? { equipmentReleased: true } : {}) },
     });
+
+    if (releases) {
+      await this.equipmentService.setCalibrationLockStatus(
+        tenantId,
+        equipmentId,
+        EquipmentStatus.ACTIVE,
+        { userId: signer.userId, fullName: signer.fullName },
+        'A passing calibration was verified by QA — released from Do Not Use.',
+      );
+    }
 
     return toRecordData(record);
   }
@@ -370,14 +385,13 @@ export class CalibrationService {
     record.deviationRef = dto.deviationRef ?? null;
     await record.save();
 
-    if (dto.outcome === CalibrationDispositionOutcome.RELEASE) {
-      await this.equipmentService.setCalibrationLockStatus(
-        tenantId,
-        equipmentId,
-        EquipmentStatus.ACTIVE,
-        { userId: signer.userId, fullName: signer.fullName },
-      );
-    }
+    // EQP-5: a release clears the quarantine only when no other failed result is still waiting
+    // for its own disposition.
+    const equipment = await this.equipmentService.findOrThrow(tenantId, equipmentId);
+    const releases =
+      dto.outcome === CalibrationDispositionOutcome.RELEASE &&
+      equipment.status === EquipmentStatus.DO_NOT_USE &&
+      !(await this.hasPendingFailure(tenantId, equipmentId));
 
     await this.auditService.record({
       tenantId,
@@ -386,9 +400,18 @@ export class CalibrationService {
       entityId: equipmentId,
       action: AuditAction.CALIBRATION_DISPOSITIONED,
       before: { status: CalibrationRecordStatus.PENDING_QA_VERIFICATION },
-      after: { status: record.status, outcome: dto.outcome, deviationRef: record.deviationRef },
+      after: { status: record.status, outcome: dto.outcome, deviationRef: record.deviationRef, equipmentReleased: releases },
       reason: dto.note,
     });
+
+    if (releases) {
+      await this.equipmentService.setCalibrationLockStatus(
+        tenantId,
+        equipmentId,
+        EquipmentStatus.ACTIVE,
+        { userId: signer.userId, fullName: signer.fullName },
+      );
+    }
 
     return toRecordData(record);
   }
@@ -399,6 +422,18 @@ export class CalibrationService {
     const record = await this.findRecordOrThrow(tenantId, equipmentId, recordId);
     const stored = await this.fileStorage.get(record.certificateFileKey);
     return { buffer: stored.buffer, contentType: stored.contentType, fileName: record.certificateFileName };
+  }
+
+  // EQP-5: a failed (out-of-tolerance) result still waiting for QA's disposition keeps the
+  // equipment quarantined.
+  private async hasPendingFailure(tenantId: string, equipmentId: string): Promise<boolean> {
+    const pending = await this.recordModel.exists({
+      tenantId,
+      equipmentId,
+      result: CalibrationResult.FAIL,
+      status: CalibrationRecordStatus.PENDING_QA_VERIFICATION,
+    });
+    return pending !== null;
   }
 
   private async findRecordOrThrow(

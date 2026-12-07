@@ -3,6 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { getModelToken, MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
+  AuditAction,
   CalibrationDispositionOutcome,
   CalibrationRecordStatus,
   CalibrationResult,
@@ -237,10 +238,11 @@ describe('EQP-4 EQP-5 CalibrationService', () => {
     const equipment = await equipmentService.get(tenantId, equipmentId);
     expect(equipment.status).toBe(EquipmentStatus.DO_NOT_USE);
 
-    // EQP-1: the generic status endpoint may not touch DO_NOT_USE either way.
+    // EQP-1: the generic status endpoint may not release Do Not Use (only retire it).
     await expect(
       equipmentService.transitionStatus(tenantId, equipmentId, EquipmentStatus.UNDER_MAINTENANCE),
     ).rejects.toThrow(AppException);
+    await expect(equipmentService.transitionStatus(tenantId, equipmentId, EquipmentStatus.ACTIVE)).rejects.toThrow('cleared only by QA');
 
     // Verifying a FAIL result is rejected — only disposition applies to it.
     await expect(
@@ -386,5 +388,62 @@ describe('EQP-4 EQP-5 CalibrationService', () => {
     await expect(calibrationService.getSchedule(otherTenant, equipmentId)).rejects.toThrow(AppException);
     const due = await calibrationService.listDue(otherTenant);
     expect(due).toHaveLength(0);
+  });
+  describe('EQP-5 leaving quarantine', () => {
+    async function scheduled() {
+      const seeded = await seedEquipment();
+      await calibrationService.upsertSchedule(seeded.tenantId, seeded.equipmentId, actor, {
+        frequencyMonths: 12, parameters: 'pH 4/7/10', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-01',
+      });
+      return seeded;
+    }
+    const fail = (tenantId: string, equipmentId: string, date: string) =>
+      calibrationService.recordResult(tenantId, equipmentId, actor, date, CalibrationResult.FAIL, null, 'Drift beyond tolerance.', certificate());
+    const pass = (tenantId: string, equipmentId: string, date: string) =>
+      calibrationService.recordResult(tenantId, equipmentId, actor, date, CalibrationResult.PASS, null, null, certificate());
+    const dispose = (tenantId: string, equipmentId: string, recordId: string, outcome: CalibrationDispositionOutcome) =>
+      calibrationService.disposition(tenantId, equipmentId, recordId, { userId: qa.userId, tenantId, fullName: qa.fullName }, {
+        signingToken: 'unused-in-unit-test', outcome, note: 'QA decision.',
+      });
+    const status = async (tenantId: string, equipmentId: string) => (await equipmentService.get(tenantId, equipmentId)).status;
+
+    it('EQP-5: equipment QA kept in Do Not Use returns to service when QA verifies a later passing calibration (audited)', async () => {
+      const { tenantId, equipmentId } = await scheduled();
+      const failed = await fail(tenantId, equipmentId, '2026-01-01');
+      await dispose(tenantId, equipmentId, failed.id, CalibrationDispositionOutcome.RETAIN_DO_NOT_USE);
+      expect(await status(tenantId, equipmentId)).toBe(EquipmentStatus.DO_NOT_USE);
+
+      // Repaired and recalibrated.
+      const passed = await pass(tenantId, equipmentId, '2026-01-10');
+      await calibrationService.verify(tenantId, equipmentId, passed.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
+
+      expect(await status(tenantId, equipmentId)).toBe(EquipmentStatus.ACTIVE);
+      const release = await auditEventModel.findOne({ tenantId, entityId: equipmentId, reason: 'A passing calibration was verified by QA — released from Do Not Use.' }).lean();
+      expect(release).toMatchObject({ action: AuditAction.STATUS_CHANGE, actorName: qa.fullName });
+    });
+
+    it('EQP-5: one release does not clear two failures — the equipment stays Do Not Use while another failed result waits, even after a verified pass', async () => {
+      const { tenantId, equipmentId } = await scheduled();
+      const first = await fail(tenantId, equipmentId, '2026-01-01');
+      const second = await fail(tenantId, equipmentId, '2026-01-02');
+
+      await dispose(tenantId, equipmentId, first.id, CalibrationDispositionOutcome.RELEASE);
+      expect(await status(tenantId, equipmentId)).toBe(EquipmentStatus.DO_NOT_USE);
+
+      const passed = await pass(tenantId, equipmentId, '2026-01-10');
+      await calibrationService.verify(tenantId, equipmentId, passed.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
+      expect(await status(tenantId, equipmentId)).toBe(EquipmentStatus.DO_NOT_USE);
+
+      await dispose(tenantId, equipmentId, second.id, CalibrationDispositionOutcome.RELEASE);
+      expect(await status(tenantId, equipmentId)).toBe(EquipmentStatus.ACTIVE);
+    });
+
+    it('EQP-1 / EQP-5: quarantined equipment can be retired by hand (it never returns to use) but not released by hand', async () => {
+      const { tenantId, equipmentId } = await scheduled();
+      await fail(tenantId, equipmentId, '2026-01-01');
+      await expect(equipmentService.transitionStatus(tenantId, equipmentId, EquipmentStatus.ACTIVE)).rejects.toThrow(AppException);
+      const { after } = await equipmentService.transitionStatus(tenantId, equipmentId, EquipmentStatus.RETIRED);
+      expect(after.status).toBe(EquipmentStatus.RETIRED);
+    });
   });
 });

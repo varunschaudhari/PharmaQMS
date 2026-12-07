@@ -1,4 +1,4 @@
-import { EquipmentStatus, EQUIPMENT_STATUS_TRANSITIONS } from '@pharmaqms/shared';
+import { EquipmentStatus, manualEquipmentStatusTransitions } from '@pharmaqms/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -52,7 +52,9 @@ export function EquipmentDetailPage() {
     return <p className="text-sm text-neutral-500">Loading…</p>;
   }
 
-  const allowedTransitions = EQUIPMENT_STATUS_TRANSITIONS[equipment.status] ?? [];
+  // EQP-1 / EQP-5: only the moves a user may make by hand (Do Not Use is set and cleared by QA's
+  // calibration decisions; quarantined equipment can only be retired here).
+  const allowedTransitions = manualEquipmentStatusTransitions(equipment.status);
 
   return (
     <div className="space-y-6">
@@ -136,7 +138,7 @@ export function EquipmentDetailPage() {
         </Card>
       )}
 
-      <CalibrationPanel equipmentId={equipment.id} equipmentLabel={`${equipment.equipmentCode} — ${equipment.name}`} />
+      <CalibrationPanel equipmentId={equipment.id} equipmentLabel={`${equipment.equipmentCode} — ${equipment.name}`} equipmentStatus={equipment.status} />
 
       <QualificationPanel equipmentId={equipment.id} />
 

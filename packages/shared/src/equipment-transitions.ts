@@ -18,6 +18,15 @@ export const EQUIPMENT_STATUS_TRANSITIONS: Record<EquipmentStatus, readonly Equi
   [EquipmentStatus.RETIRED]: [],
 };
 
+// EQP-1 / EQP-5: the moves a user may make by hand (the equipment status-change endpoint and its
+// buttons). Do Not Use is entered only by a failed calibration and left only by QA's decision — a
+// release disposition, or verifying a later passing calibration — except that quarantined
+// equipment may be retired (it then never returns to use).
+export function manualEquipmentStatusTransitions(from: EquipmentStatus): EquipmentStatus[] {
+  if (from === EquipmentStatus.DO_NOT_USE) return [EquipmentStatus.RETIRED];
+  return EQUIPMENT_STATUS_TRANSITIONS[from].filter((to) => to !== EquipmentStatus.DO_NOT_USE);
+}
+
 export function isEquipmentStatusTransitionAllowed(from: EquipmentStatus, to: EquipmentStatus): boolean {
   return EQUIPMENT_STATUS_TRANSITIONS[from].includes(to);
 }
