@@ -1,6 +1,7 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
+  addCalendarMonths,
   DEFAULT_TENANT_TIMEZONE,
   AuditAction,
   CalibrationDispositionOutcome,
@@ -46,7 +47,6 @@ export interface CalibrationActor {
 
 const ALLOWED_CERTIFICATE_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_CERTIFICATE_SIZE_BYTES = 20 * 1024 * 1024;
-const MILLIS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // EQP-4/EQP-5 (SPEC.md §7.3): calibration is a sub-concern of the Equipment module, not a
 // separate top-level business module — EquipmentService is depended on directly here (its
@@ -313,7 +313,8 @@ export class CalibrationService {
 
     const schedule = await this.scheduleModel.findOne({ tenantId, equipmentId, _id: record.scheduleId });
     if (schedule) {
-      schedule.nextDueDate = new Date(record.performedDate.getTime() + schedule.frequencyMonths * 30 * MILLIS_PER_DAY);
+      // EQP-4: calendar months from the calibration date (not 30-day blocks).
+      schedule.nextDueDate = addCalendarMonths(record.performedDate, schedule.frequencyMonths);
       await schedule.save();
     }
 

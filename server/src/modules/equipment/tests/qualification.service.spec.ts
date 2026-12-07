@@ -240,4 +240,13 @@ describe('EQP-8 QualificationService', () => {
       result: QualificationResult.PASS,
     });
   });
+  it('EQP-8: requalification falls due in calendar months — a 1-month frequency after 31 Mar 2026 is 30 Apr 2026', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    await qualificationService.recordQualification(
+      tenantId, equipmentId, actor,
+      { qualificationType: QualificationType.PQ, performedDate: '2026-03-31', result: QualificationResult.PASS, requalificationFrequencyMonths: 1 },
+      protocolFile(), null,
+    );
+    expect((await qualificationService.getSummary(tenantId, equipmentId)).nextRequalificationDueDate).toBe('2026-04-30T00:00:00.000Z');
+  });
 });

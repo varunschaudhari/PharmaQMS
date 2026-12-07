@@ -499,4 +499,13 @@ describe('EQP-4 EQP-5 CalibrationService', () => {
     const verified = await calibrationService.verify(tenantId, equipmentId, passed.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
     expect(verified.status).toBe(CalibrationRecordStatus.VERIFIED);
   });
+  it('EQP-4: a verified calibration is next due the same calendar day a frequency later (12 months after 15 Jan 2026 is 15 Jan 2027)', async () => {
+    const { tenantId, equipmentId } = await seedEquipment();
+    await calibrationService.upsertSchedule(tenantId, equipmentId, actor, {
+      frequencyMonths: 12, parameters: 'pH 4/7/10', toleranceClass: 'Class A', agencyType: 'internal', nextDueDate: '2026-01-15',
+    });
+    const passed = await calibrationService.recordResult(tenantId, equipmentId, actor, '2026-01-15', CalibrationResult.PASS, null, null, certificate());
+    await calibrationService.verify(tenantId, equipmentId, passed.id, { userId: qa.userId, tenantId, fullName: qa.fullName });
+    expect((await scheduleModel.findOne({ tenantId, equipmentId }))!.nextDueDate.toISOString()).toBe('2027-01-15T00:00:00.000Z');
+  });
 });

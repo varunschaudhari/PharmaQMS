@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
+  addCalendarMonths,
   AuditAction,
   ErrorCode,
   PmTaskStatus,
@@ -25,7 +26,6 @@ export interface PmActor {
 }
 
 const MONGO_DUPLICATE_KEY = 11000;
-const MILLIS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // EQP-9 (SPEC.md §7.3): preventive-maintenance plans + tasks — a sub-concern of the Equipment
 // module (same precedent as EQP-4/5/7 — see calibration.service.ts's header comment).
@@ -171,7 +171,8 @@ export class PmService implements OnModuleInit {
     // Iron Rule 5: tenant-scoped even though planId came from this tenant's own task.
     const plan = await this.planModel.findOne({ _id: task.planId, tenantId });
     if (plan) {
-      plan.nextDueDate = new Date(task.completedAt.getTime() + plan.frequencyMonths * 30 * MILLIS_PER_DAY);
+      // EQP-9: calendar months from completion (not 30-day blocks).
+      plan.nextDueDate = addCalendarMonths(task.completedAt, plan.frequencyMonths);
       await plan.save();
     }
 

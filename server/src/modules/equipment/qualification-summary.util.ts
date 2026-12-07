@@ -1,4 +1,4 @@
-import { QualificationResult, QualificationType } from '@pharmaqms/shared';
+import { addCalendarMonths, QualificationResult, QualificationType } from '@pharmaqms/shared';
 import { Model } from 'mongoose';
 import type { QualificationRecordDocument } from './schemas/qualification-record.schema';
 
@@ -8,7 +8,6 @@ export interface QualificationSummary {
 }
 
 const REQUALIFICATION_TYPES = [QualificationType.PQ, QualificationType.REQUALIFICATION];
-const MILLIS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // EQP-3/EQP-8: shared by EquipmentService.getStatusCard() (which injects only the
 // QualificationRecord MODEL, not QualificationService, to avoid a circular DI dependency — the
@@ -33,8 +32,7 @@ export async function computeQualificationSummary(
   if (!latestPass.requalificationFrequencyMonths) {
     return { hasPassedQualification: true, nextRequalificationDueDate: null };
   }
-  const dueDate = new Date(
-    latestPass.performedDate.getTime() + latestPass.requalificationFrequencyMonths * 30 * MILLIS_PER_DAY,
-  );
+  // EQP-8: calendar months from the qualification date (not 30-day blocks).
+  const dueDate = addCalendarMonths(latestPass.performedDate, latestPass.requalificationFrequencyMonths);
   return { hasPassedQualification: true, nextRequalificationDueDate: dueDate.toISOString() };
 }
