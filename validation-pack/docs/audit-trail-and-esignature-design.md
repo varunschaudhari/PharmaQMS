@@ -218,10 +218,17 @@ change requests, the record's own module binds it to the engine (a record bindin
 
 **The record moves with each step, in the same request.**
 - Each approve or reject step changes the record's state inside the same request, before anyone is
-  notified. If that change fails, the error reaches the user and nothing is lost silently.
+  notified.
 - Before anything is signed or saved, the module confirms the record can follow the step: it must
   be awaiting that approval. Otherwise the step is refused with a clear error, the signing token is
-  not used and nothing is signed.
+  not used and nothing is signed. The check and the change use the same server time, read once
+  per step, so they cannot disagree (for example about the day, either side of plant midnight).
+- If the record still cannot follow a step that has been signed and saved, the step is undone and
+  this is audited (`workflow_step_rolled_back`, with the cause). The error reaches the approver,
+  who can act again. The signature already given stays on record, because signatures are never
+  deleted; the audit event explains it.
+- People barred from approving a record (its author, submitter or originator) are left out of that
+  record's pending tasks and its "task assigned" notifications, and are refused if they try.
 
 **Submission only through the record's module.** These record types are submitted only through
 their own module, which checks the record first: for example, a document version must be a Draft

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T11:05:26.479Z",
+  "generatedAt": "2026-12-07T13:51:00.436Z",
   "requirements": [
     {
       "id": "CAPA-1",
@@ -61,7 +61,7 @@
       "id": "CAPA-3",
       "priority": "P0",
       "description": "Plan approval: the action plan is approved through PLT-4 before work starts.",
-      "testCount": 11,
+      "testCount": 12,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/quality-transitions.spec.ts",
@@ -87,6 +87,11 @@
           "file": "server/src/modules/quality/tests/quality-workflow.bindings.spec.ts",
           "kind": "it",
           "name": "DEV-6 / CAPA-3 / CHG-3: only the final approval and a rejection back to the author change the record; moving between steps does not"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-workflow.bindings.spec.ts",
+          "kind": "it",
+          "name": "PLT-4 / DEV-6 / CAPA-3 / CHG-3: an effective date sent with a quality record approval is refused before anything is signed, not ignored"
         },
         {
           "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
@@ -341,7 +346,7 @@
       "id": "CHG-3",
       "priority": "P0",
       "description": "Approval through PLT-4, with steps that can depend on risk. E-signed (\"Approved by\"). Rejection returns the request to the initiator with a mandatory comment.",
-      "testCount": 13,
+      "testCount": 14,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
@@ -387,6 +392,11 @@
           "file": "server/src/modules/quality/tests/quality-workflow.bindings.spec.ts",
           "kind": "it",
           "name": "DEV-6 / CAPA-3 / CHG-3: only the final approval and a rejection back to the author change the record; moving between steps does not"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-workflow.bindings.spec.ts",
+          "kind": "it",
+          "name": "PLT-4 / DEV-6 / CAPA-3 / CHG-3: an effective date sent with a quality record approval is refused before anything is signed, not ignored"
         },
         {
           "file": "server/src/platform/workflow/tests/workflow.service.spec.ts",
@@ -873,7 +883,7 @@
       "id": "DEV-6",
       "priority": "P0",
       "description": "Closure: QA closure e-signature through a PLT-4 workflow (configurable steps). Closed deviations are read-only; corrections need a new linked deviation or an addendum entry.",
-      "testCount": 15,
+      "testCount": 16,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/quality-record-pdf.spec.ts",
@@ -904,6 +914,11 @@
           "file": "server/src/modules/quality/tests/quality-workflow.bindings.spec.ts",
           "kind": "it",
           "name": "DEV-6 / CAPA-3 / CHG-3: only the final approval and a rejection back to the author change the record; moving between steps does not"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-workflow.bindings.spec.ts",
+          "kind": "it",
+          "name": "PLT-4 / DEV-6 / CAPA-3 / CHG-3: an effective date sent with a quality record approval is refused before anything is signed, not ignored"
         },
         {
           "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
@@ -1064,7 +1079,7 @@
         {
           "file": "server/src/modules/documents/tests/documents.service.spec.ts",
           "kind": "it",
-          "name": "DOC-1: with nothing Effective, a new version brings its title straight to the document (e.g. a rejected 1.0 replaced by 1.1)"
+          "name": "DOC-1: with nothing Effective, a new version brings its title straight to the document (e.g. a rejected 1.0 replaced by 1.1), audited old -> new"
         },
         {
           "file": "client/src/features/documents/pages/document-detail-page.test.tsx",
@@ -1097,7 +1112,7 @@
       "id": "DOC-2",
       "priority": "P0",
       "description": "Version control: major/minor versioning; only one Effective version per document; prior versions auto-marked Superseded and retained read-only.",
-      "testCount": 31,
+      "testCount": 32,
       "tests": [
         {
           "file": "server/src/modules/documents/tests/document-transitions.spec.ts",
@@ -1128,6 +1143,11 @@
           "file": "server/src/modules/documents/tests/document-transitions.spec.ts",
           "kind": "it",
           "name": "DOC-2: a final approval may leave a version Approved (future effective date), and an Approved version can only become Effective"
+        },
+        {
+          "file": "server/src/modules/documents/tests/document-workflow.binding.spec.ts",
+          "kind": "it",
+          "name": "DOC-2 / PLT-4: the effective-date check and the move use the step's decision time, so they agree either side of plant midnight"
         },
         {
           "file": "server/src/modules/documents/tests/document-workflow.binding.spec.ts",
@@ -2303,12 +2323,27 @@
       "id": "EQP-7",
       "priority": "P0",
       "description": "Breakdown entry auto-creates a maintenance task assigned to maintenance role; closure requires engineer completion note + (configurable) QA/user verification.",
-      "testCount": 22,
+      "testCount": 25,
       "tests": [
         {
           "file": "server/src/modules/equipment/tests/calibration.service.spec.ts",
           "kind": "it",
           "name": "EQP-5 / EQP-7: QA\\'s release keeps the equipment Under Maintenance while a breakdown\\'s maintenance task is still open"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment.service.spec.ts",
+          "kind": "describe",
+          "name": "EQP-7: equipment out of use for maintenance"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-7: while a maintenance task is open the equipment cannot be set back to Active by hand; once it is closed, it returns by itself"
+        },
+        {
+          "file": "server/src/modules/equipment/tests/equipment.service.spec.ts",
+          "kind": "it",
+          "name": "EQP-7: equipment put Under Maintenance by hand stays there when a breakdown task raised meanwhile is closed"
         },
         {
           "file": "server/src/modules/equipment/tests/logbook-maintenance.e2e-spec.ts",
@@ -4061,7 +4096,7 @@
       "id": "PLT-4",
       "priority": "P0",
       "description": "Configurable multi-step approval flows (sequential steps, role-based assignees, reject-back-to-step, comments). Reuse Patent CRM design patterns.",
-      "testCount": 80,
+      "testCount": 84,
       "tests": [
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
@@ -4087,6 +4122,11 @@
           "file": "server/src/modules/documents/tests/document-workflow.binding.spec.ts",
           "kind": "it",
           "name": "PLT-4 / DOC-3 segregation of duties: the version author and whoever submitted it may never approve or reject it"
+        },
+        {
+          "file": "server/src/modules/documents/tests/document-workflow.binding.spec.ts",
+          "kind": "it",
+          "name": "DOC-2 / PLT-4: the effective-date check and the move use the step's decision time, so they agree either side of plant midnight"
         },
         {
           "file": "server/src/modules/documents/tests/documents-lifecycle.e2e-spec.ts",
@@ -4119,6 +4159,11 @@
           "name": "PLT-4: the reviewer\\'s pending task names the document version by number, version and title; the label resolves only inside the caller\\'s tenant"
         },
         {
+          "file": "server/src/modules/documents/tests/documents-lifecycle.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-4: an old approval whose record is not a real document version does not break anyone's pending-task list"
+        },
+        {
           "file": "server/src/modules/quality/tests/change-control.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-4: the approver\\'s pending task names the change request by number and title; the label resolves only inside the caller\\'s tenant"
@@ -4137,6 +4182,11 @@
           "file": "server/src/modules/quality/tests/quality-workflow.bindings.spec.ts",
           "kind": "describe",
           "name": "DEV-6 CAPA-3 CHG-3 quality record ↔ PLT-4 workflow binding"
+        },
+        {
+          "file": "server/src/modules/quality/tests/quality-workflow.bindings.spec.ts",
+          "kind": "it",
+          "name": "PLT-4 / DEV-6 / CAPA-3 / CHG-3: an effective date sent with a quality record approval is refused before anything is signed, not ignored"
         },
         {
           "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
@@ -4167,6 +4217,11 @@
           "file": "server/src/platform/esign/tests/esign.service.spec.ts",
           "kind": "describe",
           "name": "verifyAndConsumeSigningToken (also reused in-process by PLT-4 WorkflowService)"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/workflow-notification.listener.spec.ts",
+          "kind": "it",
+          "name": "PLT-4 / PLT-6: a role holder barred from approving the record (its author or submitter) is not told about the task"
         },
         {
           "file": "server/src/platform/workflow/tests/workflow-entity-label.registry.spec.ts",
@@ -4346,7 +4401,7 @@
         {
           "file": "server/src/platform/workflow/tests/workflow.service.spec.ts",
           "kind": "it",
-          "name": "PLT-4: when the record cannot follow a saved step, the error reaches the caller instead of being logged and lost"
+          "name": "PLT-4: when the record cannot follow a saved step, the step is undone (audited) and the error reaches the caller; the approver can act again"
         },
         {
           "file": "server/src/platform/workflow/tests/workflow.service.spec.ts",
@@ -4552,7 +4607,7 @@
       "id": "PLT-6",
       "priority": "P0",
       "description": "Template-based email; events: assigned, due-soon, overdue, approved, rejected",
-      "testCount": 80,
+      "testCount": 81,
       "tests": [
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
@@ -4888,6 +4943,11 @@
           "file": "server/src/platform/notifications/tests/workflow-notification.listener.spec.ts",
           "kind": "it",
           "name": "PLT-6: submit maps to task_assigned for every ACTIVE user holding the first step\\'s role"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/workflow-notification.listener.spec.ts",
+          "kind": "it",
+          "name": "PLT-4 / PLT-6: a role holder barred from approving the record (its author or submitter) is not told about the task"
         },
         {
           "file": "server/src/platform/notifications/tests/workflow-notification.listener.spec.ts",
@@ -5471,7 +5531,7 @@
       "id": "TRN-1",
       "priority": "P0",
       "description": "Training matrix: role/department × document mapping (from DOC-9 or manual). Adding a user to a role auto-generates their pending training items.",
-      "testCount": 17,
+      "testCount": 18,
       "tests": [
         {
           "file": "server/src/modules/documents/tests/documents.service.spec.ts",
@@ -5551,6 +5611,11 @@
         {
           "file": "server/src/modules/training/tests/training.service.spec.ts",
           "kind": "it",
+          "name": "CAPA-6 / TRN-1: someone already training on the version from the distribution list is marked CAPA-required, so a role change does not close it"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
           "name": "TRN-1 / TRN-3: the same training target delivered again creates nothing new"
         },
         {
@@ -5604,7 +5669,7 @@
         {
           "file": "server/src/modules/training/tests/training.service.spec.ts",
           "kind": "it",
-          "name": "TRN-2: completing an assignment requires the document opened first (audited once), then e-signs \"Trained — read and understood\""
+          "name": "TRN-2: completing an assignment requires the server to have served the trainee that version (audited once), then e-signs \"Trained — read and understood\""
         },
         {
           "file": "server/src/modules/training/tests/training.service.spec.ts",
@@ -5851,7 +5916,7 @@
       "id": "CAPA-6",
       "priority": "P1",
       "description": "Training linkage: a \"retraining\" action creates TRN assignments for the chosen document version and users or roles, and completes when they're all trained.",
-      "testCount": 9,
+      "testCount": 11,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/capa-linkage.e2e-spec.ts",
@@ -5887,6 +5952,16 @@
           "file": "server/src/modules/training/tests/training.service.spec.ts",
           "kind": "it",
           "name": "CAPA-6: a first retraining request retrains everyone asked; delivered again it asks nobody twice — people (re)assigned or trained on the version since the request are left alone"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
+          "name": "CAPA-6: a re-sent request for a version that is no longer Effective (superseded or obsolete) assigns nothing"
+        },
+        {
+          "file": "server/src/modules/training/tests/training.service.spec.ts",
+          "kind": "it",
+          "name": "CAPA-6 / TRN-1: someone already training on the version from the distribution list is marked CAPA-required, so a role change does not close it"
         },
         {
           "file": "client/src/features/capa/pages/capa-detail-page.test.tsx",
