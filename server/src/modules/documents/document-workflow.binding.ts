@@ -87,9 +87,12 @@ export class DocumentVersionWorkflowBinding implements WorkflowRecordBinding {
   // PLT-4 segregation of duties (decision recorded 2026-12-06 with the developer): neither the
   // version's author nor whoever submitted it may approve or reject it. Registered into
   // WorkflowExcludedApproversRegistry by DocumentsModule.
+  // Registry contract: never throws. It runs for every in-progress instance when anyone lists their
+  // pending tasks, so an instance whose version is missing (or whose id is not a version id) must
+  // not break the list; it still excludes whoever submitted it.
   async excludedApprovers(tenantId: string, versionId: string, submittedByUserId: string | null): Promise<string[]> {
-    const version = await this.documentsService.findVersionOrThrow(tenantId, versionId);
-    return [...new Set([version.createdByUserId, submittedByUserId].filter((userId): userId is string => Boolean(userId)))];
+    const version = await this.documentsService.findVersion(tenantId, versionId);
+    return [...new Set([version?.createdByUserId, submittedByUserId].filter((userId): userId is string => Boolean(userId)))];
   }
 
   // PLT-3 / Iron Rule 4: approvers sign the version's stored content, file hash included.

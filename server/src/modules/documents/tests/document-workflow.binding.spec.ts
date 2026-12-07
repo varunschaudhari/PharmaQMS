@@ -40,7 +40,7 @@ describe('DOC-3 document version ↔ PLT-4 workflow binding', () => {
   });
   it('PLT-4 / DOC-3 segregation of duties: the version author and whoever submitted it may never approve or reject it', async () => {
     const documentsService = {
-      findVersionOrThrow: jest.fn().mockResolvedValue({ state: S.UNDER_REVIEW, createdByUserId: 'author-1', majorVersion: 1, minorVersion: 0, documentId: 'doc-1' }),
+      findVersion: jest.fn().mockResolvedValue({ state: S.UNDER_REVIEW, createdByUserId: 'author-1', majorVersion: 1, minorVersion: 0, documentId: 'doc-1' }),
     } as unknown as DocumentsService;
     const binding = new DocumentVersionWorkflowBinding(documentsService);
 
@@ -49,7 +49,13 @@ describe('DOC-3 document version ↔ PLT-4 workflow binding', () => {
     expect(await binding.excludedApprovers('t1', 'ver-1', 'author-1')).toEqual(['author-1']);
     // An instance submitted before submitters were recorded still excludes the author.
     expect(await binding.excludedApprovers('t1', 'ver-1', null)).toEqual(['author-1']);
-    expect(documentsService.findVersionOrThrow).toHaveBeenCalledWith('t1', 'ver-1');
+    expect(documentsService.findVersion).toHaveBeenCalledWith('t1', 'ver-1');
+
+    // Registry contract: a missing version never throws (it would break everyone's pending-task
+    // list); whoever submitted the instance is still excluded.
+    (documentsService.findVersion as jest.Mock).mockResolvedValue(null);
+    expect(await binding.excludedApprovers('t1', 'doc-42', 'submitter-1')).toEqual(['submitter-1']);
+    expect(await binding.excludedApprovers('t1', 'doc-42', null)).toEqual([]);
   });
   it("DOC-2 / PLT-4: the effective-date check and the move use the step's decision time, so they agree either side of plant midnight", async () => {
     const documentsService = {

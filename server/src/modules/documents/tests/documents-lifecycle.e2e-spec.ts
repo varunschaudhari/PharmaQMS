@@ -1,5 +1,6 @@
 import { HttpStatus, INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
+import { WorkflowInstance, WorkflowInstanceDocument } from '../../../platform/workflow/schemas/workflow-instance.schema';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   ALL_PERMISSION_KEYS,
@@ -556,6 +557,20 @@ describe('DOC-3 DOC-6 DOC-7 document lifecycle over HTTP', () => {
     expect((await registry.resolve(tenantId, refs)).get(`DocumentVersion:${versionId}`)).toBe(`${docNumber} v1.0 — Calibration of balances`);
     // Iron Rule 5: another tenant asking for the same id gets nothing back.
     expect((await registry.resolve(new mongoose.Types.ObjectId().toString(), refs)).size).toBe(0);
+  });
+
+  it("PLT-4: an old approval whose record is not a real document version does not break anyone's pending-task list", async () => {
+    const { documentId, versionId } = await createDocument('Line clearance');
+    await submit(documentId, versionId);
+    const instanceModel = app.get<Model<WorkflowInstanceDocument>>(getModelToken(WorkflowInstance.name));
+    const real = await instanceModel.findOne({ tenantId, entityType: 'DocumentVersion', entityId: versionId }).lean();
+    const { _id: _ignored, ...copy } = real!;
+    // Such instances could be created through the generic submit endpoint before it refused bound types.
+    await instanceModel.create({ ...copy, entityId: 'doc-42' });
+
+    const tasks = await request(server()).get('/api/v1/workflow/my-pending-tasks').set('Authorization', `Bearer ${deptHeadToken}`);
+    expect(tasks.status).toBe(HttpStatus.OK);
+    expect((tasks.body.data as Array<{ entityId: string }>).some((t) => t.entityId === versionId)).toBe(true);
   });
 
   it('PLT-6: the reviewer\'s task notification names the document version by type, number, version and title', async () => {

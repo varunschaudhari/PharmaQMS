@@ -26,7 +26,7 @@ import {
   type UpdateDocumentDistributionRequest,
   type UpdateDocumentRequest,
 } from '@pharmaqms/shared';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { AppException } from '../../common/exceptions/app.exception';
 import type { SigningContext } from '../../common/decorators/current-signing-context.decorator';
 import { FILE_STORAGE, type FileStorage, type StoredFile } from '../../common/storage/file-storage.interface';
@@ -785,6 +785,12 @@ export class DocumentsService {
       await this.eventEmitter.emitAsync(DOCUMENT_VERSION_FILE_OPENED_EVENT, event);
     }
     return { ...stored, fileName: version.fileName };
+  }
+
+  // A version by id within the tenant, or null (also for an id that is not a valid ObjectId).
+  async findVersion(tenantId: string, versionId: string): Promise<DocumentVersionDocument | null> {
+    if (!Types.ObjectId.isValid(versionId)) return null;
+    return this.versionModel.findOne({ _id: versionId, tenantId });
   }
 
   async findVersionOrThrow(tenantId: string, versionId: string): Promise<DocumentVersionDocument> {
