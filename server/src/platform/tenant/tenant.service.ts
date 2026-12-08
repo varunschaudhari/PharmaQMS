@@ -64,6 +64,8 @@ export class TenantService {
       fullName: dto.initialAdmin.fullName,
       passwordHash,
       roleId: adminRole._id,
+      // PLT-1 (SPEC.md §5.3): platform support chose it, so the site's administrator replaces it first.
+      mustChangePassword: true,
     });
 
     return toTenantData(tenant);

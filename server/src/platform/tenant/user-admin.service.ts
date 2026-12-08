@@ -28,6 +28,9 @@ export interface CreateUserInput {
   departmentId?: string;
   whatsappPhoneNumber?: string | null;
   whatsappOptIn?: boolean;
+  // PLT-1 (SPEC.md §5.3): the administrator chose this password, so by default the user must replace
+  // it at their first sign-in. Only the development seed's fixed demo accounts pass false.
+  temporaryPassword?: boolean;
 }
 
 export interface UpdateUserInput {
@@ -79,12 +82,51 @@ export class UserAdminService {
       departmentId: input.departmentId ?? null,
       whatsappPhoneNumber: input.whatsappPhoneNumber ?? null,
       whatsappOptIn: input.whatsappOptIn ?? false,
+      mustChangePassword: input.temporaryPassword ?? true,
     });
 
     // TRN-1: "adding a user to a role auto-generates their pending training items."
     this.emitRoleAssigned(input.tenantId, doc);
 
     return toUserAdminData(doc);
+  }
+
+  // PLT-1 (SPEC.md §5.3): an administrator sets a temporary password (forgotten, or possibly known to
+  // someone else). The user must replace it at their next sign-in; their current sessions end (the
+  // password changed after they began) and any lockout is cleared. Never for one's own account —
+  // that is what Change password is for. The hash is never read back or audited.
+  async resetPassword(
+    tenantId: string,
+    actorUserId: string,
+    userId: string,
+    temporaryPassword: string,
+  ): Promise<{ before: Record<string, unknown>; after: Record<string, unknown>; user: UserAdminData }> {
+    if (userId === actorUserId) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, 'Use Change password for your own account.', HttpStatus.BAD_REQUEST);
+    }
+    const user = await this.userModel.findOne({ _id: userId, tenantId });
+    if (!user) {
+      throw new AppException(ErrorCode.NOT_FOUND, 'User not found.', HttpStatus.NOT_FOUND);
+    }
+    const complexity = buildPasswordComplexitySchema(this.config.passwordPolicy).safeParse(temporaryPassword);
+    if (!complexity.success) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, complexity.error.issues.map((issue) => issue.message).join('; '), HttpStatus.BAD_REQUEST);
+    }
+    const before = {
+      passwordChangedAt: user.passwordChangedAt.toISOString(),
+      mustChangePassword: user.mustChangePassword,
+      failedLoginAttempts: user.failedLoginAttempts,
+      lockedUntil: user.lockedUntil ? user.lockedUntil.toISOString() : null,
+    };
+    user.passwordHash = await AuthService.hashPassword(temporaryPassword);
+    user.passwordChangedAt = new Date();
+    user.mustChangePassword = true;
+    user.failedLoginAttempts = 0;
+    user.lockedUntil = null;
+    user.tokenVersion += 1;
+    await user.save();
+    const after = { passwordChangedAt: user.passwordChangedAt.toISOString(), mustChangePassword: true, failedLoginAttempts: 0, lockedUntil: null };
+    return { before, after, user: toUserAdminData(user) };
   }
 
   // PLT-3 (SPEC.md §5.2): an admin clears a user's signing PIN (forgotten, or suspected known to

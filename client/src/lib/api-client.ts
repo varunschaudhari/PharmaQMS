@@ -13,6 +13,8 @@ const CREDENTIAL_ERROR_CODES = new Set(['AUTH_INVALID_CREDENTIALS', 'AUTH_ACCOUN
 // react immediately — show the lock screen, or sign out — whichever request first hears about it.
 export const SESSION_LOCKED_EVENT = 'pharmaqms:session-locked';
 export const SESSION_ENDED_EVENT = 'pharmaqms:session-ended';
+// PLT-1 (SPEC.md §5.3): the server refuses everything until the password is changed.
+export const PASSWORD_CHANGE_REQUIRED_EVENT = 'pharmaqms:password-change-required';
 
 function errorCodeOf(error: unknown): string | undefined {
   const code = (error as { response?: { data?: { error?: { code?: unknown } } } }).response?.data?.error?.code;
@@ -49,9 +51,13 @@ apiClient.interceptors.response.use(
       window.dispatchEvent(new Event(SESSION_LOCKED_EVENT));
       return Promise.reject(error);
     }
-    if (code === 'SESSION_EXPIRED') {
-      // An ended session can't be refreshed back to life — sign out instead of retrying.
+    if (code === 'SESSION_EXPIRED' || code === 'AUTH_ACCOUNT_INACTIVE') {
+      // An ended session (or a deactivated account) can't be refreshed back to life — sign out.
       window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+      return Promise.reject(error);
+    }
+    if (code === 'PASSWORD_CHANGE_REQUIRED') {
+      window.dispatchEvent(new Event(PASSWORD_CHANGE_REQUIRED_EVENT));
       return Promise.reject(error);
     }
     const isCredentialError = CREDENTIAL_ERROR_CODES.has(code ?? '');

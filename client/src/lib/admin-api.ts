@@ -132,6 +132,12 @@ export async function updateRole(id: string, payload: UpdateRoleRequest): Promis
 }
 
 // PLT-3 (SPEC.md §5.2): clear a user's signing PIN — carries the mandatory SPEC §5.1 reason.
+// PLT-1 (SPEC.md §5.3): set a temporary password the user must change at their next sign-in.
+export async function resetUserPassword(userId: string, temporaryPassword: string, reason: string): Promise<UserAdminData> {
+  const response = await apiClient.post(`/admin/users/${userId}/reset-password`, { temporaryPassword, reason });
+  return response.data.data;
+}
+
 export async function resetSigningPin(userId: string, reason: string): Promise<UserAdminData> {
   const response = await apiClient.post(`/admin/users/${userId}/reset-signing-pin`, { reason });
   return response.data.data;

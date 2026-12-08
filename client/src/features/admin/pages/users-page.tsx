@@ -9,7 +9,8 @@ import { PageHeader } from '../../../components/ui/page-header';
 import { SkeletonRow } from '../../../components/ui/skeleton';
 import { Table, Td, Th, Tr } from '../../../components/ui/table';
 import { extractErrorMessage } from '../../../lib/api-error';
-import { createUser, fetchDepartments, fetchRoles, fetchUsers, resetSigningPin, updateUser } from '../../../lib/admin-api';
+import { createUser, fetchDepartments, fetchRoles, fetchUsers, resetSigningPin, resetUserPassword, updateUser } from '../../../lib/admin-api';
+import { useAuth } from '../../auth/context/auth-context';
 
 export function UsersPage() {
   const queryClient = useQueryClient();
@@ -43,6 +44,8 @@ export function UsersPage() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['users'] }),
   });
   const [pendingChange, setPendingChange] = useState<PendingUserChange | null>(null);
+  const [temporaryPassword, setTemporaryPassword] = useState('');
+  const { user: currentUser } = useAuth();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -64,7 +67,7 @@ export function UsersPage() {
         <FormField label="Full name" htmlFor="user-name">
           <Input id="user-name" required value={fullName} onChange={(event) => setFullName(event.target.value)} />
         </FormField>
-        <FormField label="Temporary password" htmlFor="user-password">
+        <FormField label="Temporary password" htmlFor="user-password" hint="The user must change it at their first sign-in.">
           <Input id="user-password" type="password" required value={password} onChange={(event) => setPassword(event.target.value)} />
         </FormField>
         <FormField label="Role" htmlFor="user-role">
@@ -169,6 +172,19 @@ export function UsersPage() {
                       Reset PIN
                     </button>
                   )}
+                  {/* PLT-1 (SPEC §5.3): a temporary password the user must change; never one's own. */}
+                  {user.id !== currentUser?.userId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTemporaryPassword('');
+                        setPendingChange({ id: user.id, title: `Reset password — ${user.fullName}`, kind: 'reset-password' });
+                      }}
+                      className="ml-3 text-neutral-600 hover:underline"
+                    >
+                      Reset password
+                    </button>
+                  )}
                 </Td>
               </Tr>
             ))}
@@ -179,16 +195,38 @@ export function UsersPage() {
         <ChangeReasonDialog
           title={pendingChange.title}
           onCancel={() => setPendingChange(null)}
+          description={
+            pendingChange.kind === 'reset-password'
+              ? 'They will be signed out, and must change this temporary password at their next sign-in.'
+              : undefined
+          }
+          confirmDisabled={pendingChange.kind === 'reset-password' && !temporaryPassword}
           onConfirm={async (reason) => {
             if (pendingChange.kind === 'reset-pin') {
               await resetSigningPin(pendingChange.id, reason);
+              void queryClient.invalidateQueries({ queryKey: ['users'] });
+            } else if (pendingChange.kind === 'reset-password') {
+              await resetUserPassword(pendingChange.id, temporaryPassword, reason);
               void queryClient.invalidateQueries({ queryKey: ['users'] });
             } else {
               await updateUserMutation.mutateAsync({ id: pendingChange.id, payload: { ...pendingChange.payload, reason } });
             }
             setPendingChange(null);
           }}
-        />
+        >
+          {pendingChange.kind === 'reset-password' && (
+            <FormField label="Temporary password" htmlFor="reset-temporary-password">
+              <Input
+                id="reset-temporary-password"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={temporaryPassword}
+                onChange={(event) => setTemporaryPassword(event.target.value)}
+              />
+            </FormField>
+          )}
+        </ChangeReasonDialog>
       )}
     </div>
   );
@@ -196,4 +234,5 @@ export function UsersPage() {
 
 type PendingUserChange =
   | { id: string; title: string; kind?: 'update'; payload: Omit<UpdateUserRequest, 'reason'> }
-  | { id: string; title: string; kind: 'reset-pin' };
+  | { id: string; title: string; kind: 'reset-pin' }
+  | { id: string; title: string; kind: 'reset-password' };

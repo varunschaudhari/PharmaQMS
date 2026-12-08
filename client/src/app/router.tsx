@@ -17,6 +17,7 @@ import { ProtectedRoute } from './protected-route';
 const DepartmentsPage = lazy(() => import('../features/admin/pages/departments-page').then((m) => ({ default: m.DepartmentsPage })));
 const SettingsPage = lazy(() => import('../features/admin/pages/settings-page').then((m) => ({ default: m.SettingsPage })));
 const RolesPage = lazy(() => import('../features/admin/pages/roles-page').then((m) => ({ default: m.RolesPage })));
+const ChangePasswordPage = lazy(() => import('../features/auth/pages/change-password-page').then((m) => ({ default: m.ChangePasswordPage })));
 const SigningPinPage = lazy(() => import('../features/auth/pages/signing-pin-page').then((m) => ({ default: m.SigningPinPage })));
 const NumberingSchemesPage = lazy(() => import('../features/admin/pages/numbering-schemes-page').then((m) => ({ default: m.NumberingSchemesPage })));
 const TenantsPage = lazy(() => import('../features/admin/pages/tenants-page').then((m) => ({ default: m.TenantsPage })));
@@ -96,6 +97,15 @@ export function AppRouter() {
               <DesktopShell>
                 <QaHomePage />
               </DesktopShell>
+            </ProtectedRoute>
+          }
+        />
+        {/* PLT-1 (SPEC §5.3): change one's own password — standalone, no shell (see the page). */}
+        <Route
+          path="/account/password"
+          element={
+            <ProtectedRoute>
+              <ChangePasswordPage />
             </ProtectedRoute>
           }
         />

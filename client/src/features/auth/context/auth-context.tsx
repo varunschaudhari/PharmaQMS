@@ -1,5 +1,6 @@
 import type { AccessTokenPayload, AuthenticatedUser } from '@pharmaqms/shared';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { PASSWORD_CHANGE_REQUIRED_EVENT } from '../../../lib/api-client';
 import { decodeJwt } from '../../../lib/jwt';
 import { clearSessionActivity, recordActivity } from '../../../lib/session-activity';
 import { clearTokens, getAccessToken, setTokens } from '../../../lib/token-storage';
@@ -24,6 +25,8 @@ function payloadToUser(payload: AccessTokenPayload): AuthenticatedUser {
     fullName: payload.fullName,
     permissions: payload.permissions,
     isPlatformAdmin: payload.isPlatformAdmin,
+    // PLT-1 (SPEC.md §5.3): expired or temporary password — ProtectedRoute sends them to change it.
+    passwordChangeRequired: payload.pcr ?? false,
   };
 }
 
@@ -48,6 +51,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(false);
   }, []);
 
+  // PLT-1: the server said the password must be changed (e.g. it expired mid-session).
+  useEffect(() => {
+    const onRequired = () => setUser((current) => (current ? { ...current, passwordChangeRequired: true } : current));
+    window.addEventListener(PASSWORD_CHANGE_REQUIRED_EVENT, onRequired);
+    return () => window.removeEventListener(PASSWORD_CHANGE_REQUIRED_EVENT, onRequired);
+  }, []);
+
   async function login(email: string, password: string, rememberDevice = false): Promise<void> {
     // PLT-1: v1 runs single-tenant (SPEC.md §2 goal 5); tenant identification for login is
     // sourced from a build-time env var until PLT-8 adds subdomain/slug-based tenant resolution.
@@ -58,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // user of this (possibly shared) device.
     clearSessionActivity();
     recordActivity();
-    setUser(result.user);
+    setUser({ ...result.user, passwordChangeRequired: result.mustChangePassword });
   }
 
   function logout(): void {

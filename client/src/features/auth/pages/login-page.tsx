@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/form-controls';
 import { FormField } from '../../../components/ui/form-field';
 import { BRAND_NAME, Logo } from '../../../components/ui/logo';
+import { extractErrorCode, extractErrorMessage } from '../../../lib/api-error';
 import { useAuth } from '../context/auth-context';
 
 export function LoginPage() {
@@ -22,7 +23,9 @@ export function LoginPage() {
       ? 'You were signed out after a period of inactivity. Sign in again to continue.'
       : reason === 'locked'
         ? 'This account is locked after too many failed password attempts. Try again later or contact your administrator.'
-        : null;
+        : reason === 'password-changed'
+          ? 'Your password was changed. Sign in with your new password.'
+          : null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -35,8 +38,10 @@ export function LoginPage() {
       const redirect = searchParams.get('redirect');
       const target = redirect && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/';
       navigate(target, { replace: true });
-    } catch {
-      setError('Invalid email or password.');
+    } catch (err) {
+      // A deactivated or locked account is named (only after the password checked out, for the former).
+      const code = extractErrorCode(err);
+      setError(code === 'AUTH_ACCOUNT_INACTIVE' || code === 'AUTH_ACCOUNT_LOCKED' ? (extractErrorMessage(err) ?? 'Invalid email or password.') : 'Invalid email or password.');
     } finally {
       setIsSubmitting(false);
     }

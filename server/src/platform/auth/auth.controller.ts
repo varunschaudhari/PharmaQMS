@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { AuditAction, type AuthenticatedUser } from '@pharmaqms/shared';
 import { AllowLockedSession } from '../../common/decorators/allow-locked-session.decorator';
+import { AllowPasswordChangeRequired } from '../../common/decorators/allow-password-change-required.decorator';
 import { Audited } from '../../common/decorators/audited.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -49,6 +50,7 @@ export class AuthController {
 
   // PLT-1 (added for PLT-2's requirement to audit password changes) — requires a fresh
   // current-password check, not just a valid session.
+  @AllowPasswordChangeRequired()
   @Audited({ entityType: 'User', action: AuditAction.PASSWORD_CHANGED })
   @HttpCode(HttpStatus.OK)
   @Post('change-password')
@@ -87,6 +89,7 @@ export class AuthController {
   // PLT-1 (SPEC.md §5.3): the client reports real user activity (typing, scrolling) that produces
   // no API call, so reading a long SOP doesn't time the session out. Counts as activity in
   // SessionActivityGuard; refused like any other request once the session is locked or ended.
+  @AllowPasswordChangeRequired()
   @HttpCode(HttpStatus.OK)
   @Post('heartbeat')
   heartbeat() {
@@ -95,6 +98,7 @@ export class AuthController {
 
   // PLT-1: sign-out ends the server-side session, so its tokens stop working immediately.
   @AllowLockedSession()
+  @AllowPasswordChangeRequired()
   @HttpCode(HttpStatus.OK)
   @Post('logout')
   async logout(@CurrentUser() user: AuthenticatedUser) {

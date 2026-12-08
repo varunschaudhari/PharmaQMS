@@ -80,10 +80,6 @@ export class AuthService {
       );
     }
 
-    if (!user.isActive) {
-      throw new AppException(ErrorCode.AUTH_ACCOUNT_INACTIVE, 'Account is inactive.', HttpStatus.UNAUTHORIZED);
-    }
-
     const passwordMatches = await bcrypt.compare(dto.password, user.passwordHash);
     if (!passwordMatches) {
       const before = lockoutSnapshot(user);
@@ -104,6 +100,13 @@ export class AuthService {
       throw new AppException(ErrorCode.AUTH_INVALID_CREDENTIALS, 'Invalid email or password.', HttpStatus.UNAUTHORIZED);
     }
 
+    // PLT-1 (SPEC.md §5.3): only after the password checks out is a deactivated account named, so
+    // a guess never learns whether an account exists. The refused sign-in is audited.
+    if (!user.isActive) {
+      await this.auditLoginOutcome(user, AuditAction.LOGIN_FAILURE, 'Login rejected: account is inactive.');
+      throw new AppException(ErrorCode.AUTH_ACCOUNT_INACTIVE, 'Account is inactive.', HttpStatus.UNAUTHORIZED);
+    }
+
     const before = lockoutSnapshot(user);
     user.failedLoginAttempts = 0;
     user.lockedUntil = null;
@@ -112,8 +115,8 @@ export class AuthService {
     await this.auditLoginOutcome(user, AuditAction.LOGIN_SUCCESS, null, before, after);
 
     const role = await this.findRoleOrThrow(user);
-    const tokens = await this.issueTokens(user, role, dto.rememberDevice ?? false);
-    const mustChangePassword = isPasswordExpired(user.passwordChangedAt, this.config.passwordPolicy.expiryDays);
+    const mustChangePassword = this.passwordChangeRequired(user);
+    const tokens = await this.issueTokens(user, role, dto.rememberDevice ?? false, undefined, mustChangePassword);
 
     return { tokens, user: this.toAuthenticatedUser(user, role), mustChangePassword };
   }
@@ -161,8 +164,8 @@ export class AuthService {
     user.tokenVersion += 1;
     await user.save();
 
-    const tokens = await this.issueTokens(user, role, payload.remembered, payload.sid);
-    const mustChangePassword = isPasswordExpired(user.passwordChangedAt, this.config.passwordPolicy.expiryDays);
+    const mustChangePassword = this.passwordChangeRequired(user);
+    const tokens = await this.issueTokens(user, role, payload.remembered, payload.sid, mustChangePassword);
 
     return { tokens, user: this.toAuthenticatedUser(user, role), mustChangePassword };
   }
@@ -197,19 +200,30 @@ export class AuthService {
       );
     }
 
+    // PLT-1 (SPEC.md §5.3): an expired or temporary password must actually be replaced.
+    if (await bcrypt.compare(newPassword, user.passwordHash)) {
+      throw new AppException(ErrorCode.VALIDATION_ERROR, 'Choose a password different from your current one.', HttpStatus.BAD_REQUEST);
+    }
+
     // Deliberately minimal, hand-built snapshots — never diff a raw User document here, so a
     // passwordHash value can never end up in the audit trail (see audit-diff.util's own
     // defense-in-depth ignore-list too).
-    const before = { passwordChangedAt: user.passwordChangedAt.toISOString() };
+    const before = { passwordChangedAt: user.passwordChangedAt.toISOString(), mustChangePassword: user.mustChangePassword };
     user.passwordHash = await AuthService.hashPassword(newPassword);
     user.passwordChangedAt = new Date();
+    user.mustChangePassword = false;
     user.tokenVersion += 1;
     await user.save();
-    const after = { passwordChangedAt: user.passwordChangedAt.toISOString() };
+    const after = { passwordChangedAt: user.passwordChangedAt.toISOString(), mustChangePassword: false };
 
     return {
       audit: { entityId: user._id.toString(), before, after, reason: null },
     };
+  }
+
+  // PLT-1 (SPEC.md §5.3): a temporary password set by an administrator, or an expired one.
+  private passwordChangeRequired(user: UserDocument): boolean {
+    return user.mustChangePassword || isPasswordExpired(user.passwordChangedAt, this.config.passwordPolicy.expiryDays);
   }
 
   private assertNotLocked(user: UserDocument): void {
@@ -251,7 +265,13 @@ export class AuthService {
 
   // PLT-1: `sessionId` is the server-side session being refreshed; omitted at login, where a new
   // session is started with the tenant's current idle policy.
-  private async issueTokens(user: UserDocument, role: RoleDocument, remembered: boolean, sessionId?: string): Promise<AuthTokens> {
+  private async issueTokens(
+    user: UserDocument,
+    role: RoleDocument,
+    remembered: boolean,
+    sessionId?: string,
+    passwordChangeRequired = false,
+  ): Promise<AuthTokens> {
     // PLT-8: session-timeout (JWT TTL) settings are tenant-configurable; falls back to the
     // platform defaults when the tenant has no document yet (e.g. not-yet-provisioned tenants
     // used in tests that predate PLT-8).
@@ -278,6 +298,7 @@ export class AuthService {
       session: sessionPolicy,
       sid,
       signatureCredential: resolveSignatureCredentialType(tenant, defaultSignatureCredentialType()),
+      pcr: passwordChangeRequired,
     };
     const refreshPayload: RefreshTokenPayload = {
       sub: user._id.toString(),

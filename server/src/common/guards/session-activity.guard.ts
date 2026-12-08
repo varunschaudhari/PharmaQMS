@@ -1,9 +1,11 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { BACKGROUND_REQUEST_HEADER, type AuthenticatedUser } from '@pharmaqms/shared';
+import { BACKGROUND_REQUEST_HEADER, ErrorCode, type AuthenticatedUser } from '@pharmaqms/shared';
 import type { Request } from 'express';
 import { SessionService, type SessionCheckMode } from '../../platform/auth/session.service';
 import { ALLOW_LOCKED_SESSION_KEY } from '../decorators/allow-locked-session.decorator';
+import { ALLOW_PASSWORD_CHANGE_REQUIRED_KEY } from '../decorators/allow-password-change-required.decorator';
+import { AppException } from '../exceptions/app.exception';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 // PLT-1 (SPEC.md §5.3 / §7.3): runs right after JwtAuthGuard on every authenticated request and
@@ -33,7 +35,20 @@ export class SessionActivityGuard implements CanActivate {
       : request.headers[BACKGROUND_REQUEST_HEADER] === '1'
         ? 'background'
         : 'activity';
-    await this.sessionService.check(user.tenantId, user.sessionId, mode);
+    const session = await this.sessionService.check(user.tenantId, user.sessionId, mode);
+    // PLT-1 (SPEC.md §5.3): the account as it is now — deactivation, role and permission changes, and
+    // a password changed or reset elsewhere, take effect on the very next request.
+    const account = await this.sessionService.currentAccount(user.tenantId, user.userId, session);
+    user.roleId = account.roleId;
+    user.permissions = account.permissions;
+    user.passwordChangeRequired = account.passwordChangeRequired;
+    if (account.passwordChangeRequired && !this.reflector.getAllAndOverride<boolean>(ALLOW_PASSWORD_CHANGE_REQUIRED_KEY, targets)) {
+      throw new AppException(
+        ErrorCode.PASSWORD_CHANGE_REQUIRED,
+        'Your password has expired or was set by an administrator. Change it to continue.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
     return true;
   }
 }

@@ -3,7 +3,7 @@ import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
 export type AuthSessionDocument = HydratedDocument<AuthSession>;
 
-export type SessionEndReason = 'logout' | 'idle_timeout' | 'account_locked';
+export type SessionEndReason = 'logout' | 'idle_timeout' | 'account_locked' | 'account_inactive' | 'password_changed';
 
 // PLT-1 (SPEC.md §5.3 "session timeout configurable (shorter on shared devices)" + §7.3 "session
 // persists on registered devices"): one document per signed-in session, so idle logout / idle lock

@@ -9,6 +9,8 @@ export enum AuditAction {
   LOGIN_FAILURE = 'login_failure',
   ACCOUNT_LOCKED = 'account_locked',
   PASSWORD_CHANGED = 'password_changed',
+  // PLT-1: an administrator set a temporary password the user must change at their next sign-in.
+  PASSWORD_RESET = 'password_reset',
   // PLT-4: recorded against the business entity being approved (entityType/entityId), not a
   // separate 'WorkflowInstance' entity — so a document's own history shows workflow events
   // interleaved with direct edits.
