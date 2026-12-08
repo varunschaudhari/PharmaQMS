@@ -7,10 +7,13 @@
 # Passwords are read from .env and passed as environment variables, never on the command line.
 set -eu
 cd "$(dirname "$0")/../.."
-set -a
-. ./.env
-set +a
+# Only the three keys are read: .env is compose configuration, not shell code (values may have spaces).
+env_value() { sed -n "s/^$1=//p" .env | tail -n 1; }
+MONGO_ADMIN_PASSWORD="$(env_value MONGO_ADMIN_PASSWORD)"
+MONGO_APP_PASSWORD="$(env_value MONGO_APP_PASSWORD)"
+MONGO_BACKUP_PASSWORD="$(env_value MONGO_BACKUP_PASSWORD)"
 : "${MONGO_ADMIN_PASSWORD:?add MONGO_ADMIN_PASSWORD to .env (sh ops/staging/setup-env.sh adds missing ones)}"
+export MONGO_ADMIN_PASSWORD MONGO_APP_PASSWORD MONGO_BACKUP_PASSWORD
 PRIVILEGE_CHECK=0
 if [ "${1:-}" = "--check" ]; then PRIVILEGE_CHECK=1; fi
 export PRIVILEGE_CHECK
