@@ -43,6 +43,26 @@ export interface UpdateUserInput {
   whatsappOptIn?: boolean;
 }
 
+// The administrator making a change, as SessionActivityGuard re-read them for this request.
+export interface AdminActor {
+  userId: string;
+  isPlatformAdmin: boolean;
+}
+
+// PLT-8 (SPEC.md §5.3): a platform administrator's account can reach every site. A site
+// administrator (admin:edit in one tenant) must not be able to take it over — by setting its
+// password, clearing its signing PIN, or changing its role, status or details — so only another
+// platform administrator may manage it.
+function assertMayManage(actor: AdminActor, target: UserDocument): void {
+  if (target.isPlatformAdmin && !actor.isPlatformAdmin) {
+    throw new AppException(
+      ErrorCode.PERMISSION_DENIED,
+      'This is a platform support account. Only platform support can change it.',
+      HttpStatus.FORBIDDEN,
+    );
+  }
+}
+
 @Injectable()
 export class UserAdminService {
   constructor(
@@ -97,17 +117,18 @@ export class UserAdminService {
   // that is what Change password is for. The hash is never read back or audited.
   async resetPassword(
     tenantId: string,
-    actorUserId: string,
+    actor: AdminActor,
     userId: string,
     temporaryPassword: string,
   ): Promise<{ before: Record<string, unknown>; after: Record<string, unknown>; user: UserAdminData }> {
-    if (userId === actorUserId) {
+    if (userId === actor.userId) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, 'Use Change password for your own account.', HttpStatus.BAD_REQUEST);
     }
     const user = await this.userModel.findOne({ _id: userId, tenantId });
     if (!user) {
       throw new AppException(ErrorCode.NOT_FOUND, 'User not found.', HttpStatus.NOT_FOUND);
     }
+    assertMayManage(actor, user);
     const complexity = buildPasswordComplexitySchema(this.config.passwordPolicy).safeParse(temporaryPassword);
     if (!complexity.success) {
       throw new AppException(ErrorCode.VALIDATION_ERROR, complexity.error.issues.map((issue) => issue.message).join('; '), HttpStatus.BAD_REQUEST);
@@ -132,11 +153,12 @@ export class UserAdminService {
   // PLT-3 (SPEC.md §5.2): an admin clears a user's signing PIN (forgotten, or suspected known to
   // someone else). The user must set a new one — after re-entering their password — before they can
   // sign again. The PIN hash itself is never read back or audited, only that it was cleared.
-  async resetSigningPin(tenantId: string, userId: string): Promise<{ before: Record<string, unknown>; after: UserAdminData }> {
+  async resetSigningPin(tenantId: string, actor: AdminActor, userId: string): Promise<{ before: Record<string, unknown>; after: UserAdminData }> {
     const user = await this.userModel.findOne({ _id: userId, tenantId });
     if (!user) {
       throw new AppException(ErrorCode.NOT_FOUND, 'User not found.', HttpStatus.NOT_FOUND);
     }
+    assertMayManage(actor, user);
     const before = { pinSetAt: user.pinSetAt ? user.pinSetAt.toISOString() : null };
     user.pinHash = null;
     user.pinSetAt = null;
@@ -163,6 +185,7 @@ export class UserAdminService {
 
   async updateUser(
     tenantId: string,
+    actor: AdminActor,
     userId: string,
     input: UpdateUserInput,
   ): Promise<{ before: Record<string, unknown>; after: UserAdminData }> {
@@ -170,6 +193,7 @@ export class UserAdminService {
     if (!user) {
       throw new AppException(ErrorCode.NOT_FOUND, 'User not found.', HttpStatus.NOT_FOUND);
     }
+    assertMayManage(actor, user);
     const before = userSnapshot(user);
     const previousRoleId = user.roleId.toString();
     await this.assertAdminContinuity(tenantId, user, input);

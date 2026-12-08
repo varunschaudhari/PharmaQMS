@@ -19,6 +19,9 @@ describe('PLT-8 UserAdminService', () => {
   let roleModel: Model<RoleDocument>;
   let tenantId: string;
   let roleId: string;
+  // A site administrator (admin:edit in this tenant, not platform support).
+  const siteAdmin = { userId: new mongoose.Types.ObjectId().toString(), isPlatformAdmin: false };
+  const platformSupport = { userId: new mongoose.Types.ObjectId().toString(), isPlatformAdmin: true };
 
   beforeAll(async () => {
     mongod = await MongoMemoryServer.create();
@@ -122,7 +125,7 @@ describe('PLT-8 UserAdminService', () => {
     });
     const newRole = await roleModel.create({ tenantId, name: 'QA Executive', permissions: [] });
 
-    const { before, after } = await userAdminService.updateUser(tenantId, user.id, { roleId: newRole._id.toString() });
+    const { before, after } = await userAdminService.updateUser(tenantId, siteAdmin, user.id, { roleId: newRole._id.toString() });
     expect(before.roleId).toBe(roleId);
     expect(after.roleId).toBe(newRole._id.toString());
   });
@@ -136,7 +139,7 @@ describe('PLT-8 UserAdminService', () => {
       roleId,
     });
 
-    const { after } = await userAdminService.updateUser(tenantId, user.id, { isActive: false });
+    const { after } = await userAdminService.updateUser(tenantId, siteAdmin, user.id, { isActive: false });
     expect(after.isActive).toBe(false);
 
     const stored = await userModel.findById(user.id);
@@ -175,5 +178,48 @@ describe('PLT-8 UserAdminService', () => {
   it('PLT-8: listRoles() returns only the tenant\'s own roles', async () => {
     const roles = await userAdminService.listRoles(tenantId);
     expect(roles.some((role) => role.id === roleId)).toBe(true);
+  });
+
+  describe('PLT-8: a site administrator cannot take over a platform support account', () => {
+    async function platformAccount(): Promise<string> {
+      const user = await userAdminService.createUser({
+        tenantId,
+        email: 'support@example.com',
+        fullName: 'Platform Support',
+        password: 'Correct1!',
+        roleId,
+        temporaryPassword: false,
+      });
+      await userModel.updateOne({ _id: user.id }, { $set: { isPlatformAdmin: true, pinHash: 'x', pinSetAt: new Date() } });
+      return user.id;
+    }
+
+    it('PLT-8: resetting its password, clearing its signing PIN, or changing its role or status is refused and nothing changes', async () => {
+      const id = await platformAccount();
+      const otherRole = await roleModel.create({ tenantId, name: 'Viewer', permissions: [] });
+      const before = await userModel.findById(id).lean();
+
+      await expect(userAdminService.resetPassword(tenantId, siteAdmin, id, 'Takeover1!x')).rejects.toMatchObject({ status: 403 });
+      await expect(userAdminService.resetSigningPin(tenantId, siteAdmin, id)).rejects.toMatchObject({ status: 403 });
+      await expect(userAdminService.updateUser(tenantId, siteAdmin, id, { roleId: otherRole._id.toString() })).rejects.toMatchObject({ status: 403 });
+      await expect(userAdminService.updateUser(tenantId, siteAdmin, id, { isActive: false })).rejects.toMatchObject({ status: 403 });
+      await expect(userAdminService.updateUser(tenantId, siteAdmin, id, { fullName: 'Renamed' })).rejects.toMatchObject({ status: 403 });
+
+      const after = await userModel.findById(id).select('+pinHash').lean();
+      expect(after?.passwordHash).toBe(before?.passwordHash);
+      expect(after?.pinHash).toBe('x');
+      expect(after?.roleId.toString()).toBe(roleId);
+      expect(after?.isActive).toBe(true);
+      expect(after?.fullName).toBe('Platform Support');
+      expect(after?.tokenVersion).toBe(before?.tokenVersion);
+    });
+
+    it('PLT-8: another platform support account can still manage it', async () => {
+      const id = await platformAccount();
+      const { user } = await userAdminService.resetPassword(tenantId, platformSupport, id, 'Temporary1!x');
+      expect(user.id).toBe(id);
+      const { after } = await userAdminService.resetSigningPin(tenantId, platformSupport, id);
+      expect(after.hasSigningPin).toBe(false);
+    });
   });
 });

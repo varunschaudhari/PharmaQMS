@@ -8,6 +8,7 @@ import request from 'supertest';
 import { AppModule } from '../../../app.module';
 import { AllExceptionsFilter } from '../../../common/filters/all-exceptions.filter';
 import { AuditEvent, AuditEventDocument } from '../../audit/schemas/audit-event.schema';
+import { AuthSession, AuthSessionDocument } from '../schemas/auth-session.schema';
 import { Role, RoleDocument } from '../schemas/role.schema';
 import { User, UserDocument } from '../schemas/user.schema';
 
@@ -24,6 +25,7 @@ describe('PLT-1 account checks on every request (SPEC §5.3)', () => {
   let userModel: Model<UserDocument>;
   let roleModel: Model<RoleDocument>;
   let auditModel: Model<AuditEventDocument>;
+  let sessionModel: Model<AuthSessionDocument>;
   let adminToken: string;
 
   const server = () => app.getHttpServer();
@@ -52,6 +54,7 @@ describe('PLT-1 account checks on every request (SPEC §5.3)', () => {
     userModel = moduleFixture.get(getModelToken(User.name));
     roleModel = moduleFixture.get(getModelToken(Role.name));
     auditModel = moduleFixture.get(getModelToken(AuditEvent.name));
+    sessionModel = moduleFixture.get(getModelToken(AuthSession.name));
     tenantId = new mongoose.Types.ObjectId().toString();
     await seedUser('admin@example.com', ['admin:view', 'admin:create', 'admin:edit']);
     adminToken = await tokenFor('admin@example.com');
@@ -154,5 +157,56 @@ describe('PLT-1 account checks on every request (SPEC §5.3)', () => {
     expect(right.body.error.code).toBe('AUTH_ACCOUNT_INACTIVE');
     const refused = await auditModel.findOne({ tenantId, entityId: user._id.toString(), action: 'login_failure', reason: 'Login rejected: account is inactive.' });
     expect(refused).not.toBeNull();
+  });
+
+  it('PLT-1 (SPEC §7.3): a locked shop-floor device whose password has expired can be unlocked, and then the password changed', async () => {
+    await seedUser('floor@example.com', ['documents:view'], { passwordChangedAt: new Date(Date.now() - 400 * DAY) });
+    const first = await request(server()).post('/api/v1/auth/login').send({ tenantId, email: 'floor@example.com', password: PASSWORD, rememberDevice: true });
+    const token = first.body.data.tokens.accessToken as string;
+    const sid = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).sid as string;
+    await sessionModel.updateOne({ tenantId, sessionId: sid }, { $set: { lastActivityAt: new Date(Date.now() - 60 * 60_000) } });
+
+    const locked = await request(server()).post('/api/v1/auth/change-password').set(auth(token)).send({ currentPassword: PASSWORD, newPassword: 'Renewed1!' });
+    expect(locked.status).toBe(423);
+    await request(server()).post('/api/v1/auth/unlock').set(auth(token)).send({ credential: PASSWORD }).expect(HttpStatus.OK);
+    // Unlocking is all it allows: everything else still waits for the new password.
+    expect((await request(server()).get('/api/v1/documents').set(auth(token))).body.error.code).toBe('PASSWORD_CHANGE_REQUIRED');
+    await request(server()).post('/api/v1/auth/change-password').set(auth(token)).send({ currentPassword: PASSWORD, newPassword: 'Renewed1!' }).expect(HttpStatus.OK);
+  });
+
+  describe('PLT-8: platform support accounts', () => {
+    it('PLT-8: a site administrator cannot reset the password or signing PIN of, re-role, or deactivate a platform support account', async () => {
+      const { user } = await seedUser('support@example.com', ['admin:view'], { isPlatformAdmin: true });
+      const id = user._id.toString();
+      const viewer = await roleModel.create({ tenantId, name: 'Viewer only', permissions: ['documents:view'] });
+      const attempts = [
+        () => request(server()).post(`/api/v1/admin/users/${id}/reset-password`).set(auth(adminToken)).send({ temporaryPassword: 'Takeover1!x', reason: 'Forgot password.' }),
+        () => request(server()).post(`/api/v1/admin/users/${id}/reset-signing-pin`).set(auth(adminToken)).send({ reason: 'Forgot PIN.' }),
+        () => request(server()).patch(`/api/v1/admin/users/${id}`).set(auth(adminToken)).send({ roleId: viewer._id.toString(), reason: 'Moved.' }),
+        () => request(server()).patch(`/api/v1/admin/users/${id}`).set(auth(adminToken)).send({ isActive: false, reason: 'Left.' }),
+      ];
+      for (const attempt of attempts) {
+        // eslint-disable-next-line no-await-in-loop
+        const response = await attempt();
+        expect(response.status).toBe(HttpStatus.FORBIDDEN);
+        expect(response.body.error.code).toBe('PERMISSION_DENIED');
+      }
+      const stored = await userModel.findById(id).select('+passwordHash');
+      expect(stored?.passwordHash).toBe(user.passwordHash);
+      expect(stored?.isActive).toBe(true);
+      expect(stored?.roleId.toString()).toBe(user.roleId.toString());
+      expect(await auditModel.countDocuments({ tenantId, entityType: 'User', entityId: id })).toBe(0);
+      // The platform support account itself can still sign in with its own password.
+      expect((await signIn('support@example.com')).status).toBe(HttpStatus.OK);
+    });
+
+    it('PLT-8: removing platform support status takes effect on the next request, not when the token expires', async () => {
+      const { user } = await seedUser('former-support@example.com', ['admin:view'], { isPlatformAdmin: true });
+      const token = await tokenFor('former-support@example.com');
+      expect((await request(server()).get('/api/v1/tenants').set(auth(token))).status).toBe(HttpStatus.OK);
+      await userModel.updateOne({ _id: user._id }, { $set: { isPlatformAdmin: false } });
+      const after = await request(server()).get('/api/v1/tenants').set(auth(token));
+      expect(after.status).toBe(HttpStatus.FORBIDDEN);
+    });
   });
 });

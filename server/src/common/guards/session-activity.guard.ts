@@ -42,6 +42,7 @@ export class SessionActivityGuard implements CanActivate {
     user.roleId = account.roleId;
     user.permissions = account.permissions;
     user.passwordChangeRequired = account.passwordChangeRequired;
+    user.isPlatformAdmin = account.isPlatformAdmin;
     if (account.passwordChangeRequired && !this.reflector.getAllAndOverride<boolean>(ALLOW_PASSWORD_CHANGE_REQUIRED_KEY, targets)) {
       throw new AppException(
         ErrorCode.PASSWORD_CHANGE_REQUIRED,

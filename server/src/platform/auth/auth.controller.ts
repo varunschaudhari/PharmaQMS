@@ -109,7 +109,10 @@ export class AuthController {
   // PLT-1 (SPEC.md §5.3 + §7.3): unlock a remembered (shop-floor) device's idle-locked session.
   // Lockout-aware and audited by ReauthenticationService — every unlock is attributable, and
   // wrong passwords count toward the same lockout as login. Clears the SERVER-side lock too.
+  // Allowed with a password that must be changed: otherwise a locked device whose password has
+  // expired could neither unlock (password change required) nor change it (session locked).
   @AllowLockedSession()
+  @AllowPasswordChangeRequired()
   @HttpCode(HttpStatus.OK)
   @Post('unlock')
   async unlock(

@@ -22,7 +22,7 @@ import {
   type ResetSigningPinRequest,
   type UpdateUserRequest,
 } from './dto/tenant.dto';
-import { UserAdminService } from './user-admin.service';
+import { UserAdminService, type AdminActor } from './user-admin.service';
 
 @Controller('admin/users')
 export class UserAdminController {
@@ -64,10 +64,11 @@ export class UserAdminController {
   @Patch(':id')
   async update(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(updateUserRequestSchema)) dto: UpdateUserRequest,
   ) {
-    const { before, after } = await this.userAdminService.updateUser(tenantId, id, dto);
+    const { before, after } = await this.userAdminService.updateUser(tenantId, actorOf(user), id, dto);
     return {
       data: after,
       // SPEC.md §5.1: the mandatory reason travels into the audit event.
@@ -86,7 +87,7 @@ export class UserAdminController {
     @Param('id') id: string,
     @Body(new ZodValidationPipe(resetUserPasswordRequestSchema)) dto: ResetUserPasswordRequest,
   ) {
-    const { before, after, user: updated } = await this.userAdminService.resetPassword(tenantId, user.userId, id, dto.temporaryPassword);
+    const { before, after, user: updated } = await this.userAdminService.resetPassword(tenantId, actorOf(user), id, dto.temporaryPassword);
     return { data: updated, audit: { entityId: updated.id, before, after, reason: dto.reason } };
   }
 
@@ -96,10 +97,16 @@ export class UserAdminController {
   @Post(':id/reset-signing-pin')
   async resetSigningPin(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(resetSigningPinRequestSchema)) dto: ResetSigningPinRequest,
   ) {
-    const { before, after } = await this.userAdminService.resetSigningPin(tenantId, id);
+    const { before, after } = await this.userAdminService.resetSigningPin(tenantId, actorOf(user), id);
     return { data: after, audit: { entityId: after.id, before, after: { pinSetAt: null }, reason: dto.reason } };
   }
+}
+
+// isPlatformAdmin here is the live value SessionActivityGuard re-read for this request (PLT-8).
+function actorOf(user: AuthenticatedUser): AdminActor {
+  return { userId: user.userId, isPlatformAdmin: user.isPlatformAdmin };
 }

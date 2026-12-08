@@ -17,6 +17,8 @@ export interface CurrentAccount {
   roleId: string;
   permissions: PermissionKey[];
   passwordChangeRequired: boolean;
+  // PLT-8: platform-support status is also re-read, so revoking it takes effect on the next request.
+  isPlatformAdmin: boolean;
 }
 
 // Activity is written at most once a minute per session — idle limits are whole minutes, so finer
@@ -89,7 +91,7 @@ export class SessionService {
   // or a session that began before the password was changed or reset, is ended at once; the role
   // and its permissions are the current ones, not the token's.
   async currentAccount(tenantId: string, userId: string, session: AuthSessionDocument, now: Date = new Date()): Promise<CurrentAccount> {
-    const user = await this.userModel.findOne({ _id: userId, tenantId }, { isActive: 1, roleId: 1, passwordChangedAt: 1, mustChangePassword: 1 });
+    const user = await this.userModel.findOne({ _id: userId, tenantId }, { isActive: 1, roleId: 1, passwordChangedAt: 1, mustChangePassword: 1, isPlatformAdmin: 1 });
     if (!user || !user.isActive) {
       await this.endSession(session, 'account_inactive', now);
       throw new AppException(ErrorCode.AUTH_ACCOUNT_INACTIVE, 'This account has been deactivated.', HttpStatus.UNAUTHORIZED);
@@ -104,6 +106,7 @@ export class SessionService {
       roleId: user.roleId.toString(),
       permissions: role ? [...role.permissions] : [],
       passwordChangeRequired: user.mustChangePassword || isPasswordExpired(user.passwordChangedAt, this.config.passwordPolicy.expiryDays),
+      isPlatformAdmin: user.isPlatformAdmin === true,
     };
   }
 
