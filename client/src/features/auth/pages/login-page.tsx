@@ -7,6 +7,7 @@ import { FormField } from '../../../components/ui/form-field';
 import { BRAND_NAME, Logo } from '../../../components/ui/logo';
 import { extractErrorCode, extractErrorMessage } from '../../../lib/api-error';
 import { useAuth } from '../context/auth-context';
+import { safeRedirectTarget } from '../../../lib/safe-redirect';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -35,9 +36,7 @@ export function LoginPage() {
       await login(email, password, rememberDevice);
       // PLT-7: preserve a scanned /s/:code target through login. In-app relative paths only —
       // an absolute URL here would be an open-redirect hole.
-      const redirect = searchParams.get('redirect');
-      const target = redirect && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/';
-      navigate(target, { replace: true });
+      navigate(safeRedirectTarget(searchParams.get('redirect')) ?? '/', { replace: true });
     } catch (err) {
       // A deactivated or locked account is named (only after the password checked out, for the former).
       const code = extractErrorCode(err);

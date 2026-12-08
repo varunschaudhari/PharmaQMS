@@ -77,6 +77,29 @@ describe('PLT-1 change password', () => {
     expect(localStorage.getItem('pharmaqms.accessToken')).toBeNull();
   });
 
+  it('PLT-1 PLT-7: a scanned target is carried through the change to the new sign-in; an outside address is dropped', async () => {
+    const user = userEvent.setup();
+    changePasswordRequest.mockResolvedValue(undefined);
+    for (const [redirect, expected] of [
+      ['/s/ABCDE23456', `Login page ?reason=password-changed&redirect=${encodeURIComponent('/s/ABCDE23456')}`],
+      ['//evil.example', 'Login page ?reason=password-changed'],
+    ] as const) {
+      localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ pcr: true }));
+      const view = renderAt(`/account/password?redirect=${encodeURIComponent(redirect)}`);
+      // eslint-disable-next-line no-await-in-loop
+      await user.type(await screen.findByLabelText('Current password'), 'Temp0rary!');
+      // eslint-disable-next-line no-await-in-loop
+      await user.type(screen.getByLabelText('New password'), 'Renewed1!');
+      // eslint-disable-next-line no-await-in-loop
+      await user.type(screen.getByLabelText('Confirm new password'), 'Renewed1!');
+      // eslint-disable-next-line no-await-in-loop
+      await user.click(screen.getByRole('button', { name: 'Change password' }));
+      // eslint-disable-next-line no-await-in-loop
+      expect(await screen.findByText(expected)).toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
   it('PLT-1: the server explains a refusal (e.g. the new password matches the current one)', async () => {
     const user = userEvent.setup();
     localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ pcr: true }));

@@ -28,6 +28,11 @@ function LoginProbe() {
   return <div>Login Page redirect={location.search}</div>;
 }
 
+function ChangePasswordProbe() {
+  const location = useLocation();
+  return <div>Change password redirect={location.search}</div>;
+}
+
 function renderScan(initialPath: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -37,6 +42,7 @@ function renderScan(initialPath: string) {
           <MemoryRouter initialEntries={[initialPath]}>
             <Routes>
               <Route path="/login" element={<LoginProbe />} />
+              <Route path="/account/password" element={<ChangePasswordProbe />} />
               <Route path="/s/:code" element={<ScanLandingPage />} />
             </Routes>
           </MemoryRouter>
@@ -61,6 +67,16 @@ describe('PLT-7 mobile scan landing (/s/:code)', () => {
     await waitFor(() =>
       expect(screen.getByText(`Login Page redirect=?redirect=${encodeURIComponent('/s/ABCDE23456')}`)).toBeInTheDocument(),
     );
+  });
+
+  it('PLT-1 PLT-7: a signed-in user whose password must be changed is sent to change it first, keeping the scanned target', async () => {
+    localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ fullName: 'Shop Floor Op', pcr: true }));
+    renderScan('/s/ABCDE23456');
+
+    await waitFor(() =>
+      expect(screen.getByText(`Change password redirect=?redirect=${encodeURIComponent('/s/ABCDE23456')}`)).toBeInTheDocument(),
+    );
+    expect(resolveQrCode).not.toHaveBeenCalled();
   });
 
   it('PLT-7: an authenticated scan of a non-equipment entity resolves and shows the persistent "Logged in as" banner (generic stub)', async () => {
