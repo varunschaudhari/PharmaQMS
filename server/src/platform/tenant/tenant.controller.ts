@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
-import { AuditAction } from '@pharmaqms/shared';
-import { Audited } from '../../common/decorators/audited.decorator';
+import { AuditAction, type AuthenticatedUser } from '@pharmaqms/shared';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PlatformAdminGuard } from '../../common/guards/platform-admin.guard';
+import { AuditService } from '../audit/audit.service';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
   createTenantRequestSchema,
@@ -16,7 +17,10 @@ import { TenantService } from './tenant.service';
 @UseGuards(PlatformAdminGuard)
 @Controller('tenants')
 export class TenantController {
-  constructor(private readonly tenantService: TenantService) {}
+  constructor(
+    private readonly tenantService: TenantService,
+    private readonly auditService: AuditService,
+  ) {}
 
   @Get()
   async list() {
@@ -30,26 +34,42 @@ export class TenantController {
     return { data };
   }
 
-  @Audited({ entityType: 'Tenant', action: AuditAction.CREATE })
+  // PLT-2 (Iron Rule 1): these change ANOTHER tenant, so their audit events go into that tenant's
+  // own trail (where its administrators and inspectors look), not the platform administrator's.
+  // That is why they record directly instead of through @Audited(), which uses the caller's tenant.
   @Post()
-  async create(@Body(new ZodValidationPipe(createTenantRequestSchema)) dto: CreateTenantRequest) {
+  async create(@CurrentUser() user: AuthenticatedUser, @Body(new ZodValidationPipe(createTenantRequestSchema)) dto: CreateTenantRequest) {
     const tenant = await this.tenantService.provisionTenant(dto);
-    return {
-      data: tenant,
-      audit: { entityId: tenant.id, before: null, after: tenant as unknown as Record<string, unknown> },
-    };
+    await this.auditService.record({
+      tenantId: tenant.id,
+      actor: { userId: user.userId, fullName: user.fullName },
+      entityType: 'Tenant',
+      entityId: tenant.id,
+      action: AuditAction.CREATE,
+      before: null,
+      after: tenant as unknown as Record<string, unknown>,
+      reason: 'Site provisioned by platform support.',
+    });
+    return { data: tenant };
   }
 
-  @Audited({ entityType: 'Tenant', action: AuditAction.UPDATE })
   @Patch(':id/settings')
   async updateSettings(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(updateTenantSettingsRequestSchema)) dto: UpdateTenantSettingsRequest,
   ) {
     const { before, after } = await this.tenantService.updateSettings(id, dto.settings);
-    return {
-      data: after,
-      audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown> },
-    };
+    await this.auditService.record({
+      tenantId: after.id,
+      actor: { userId: user.userId, fullName: user.fullName },
+      entityType: 'Tenant',
+      entityId: after.id,
+      action: AuditAction.UPDATE,
+      before,
+      after: after.settings as unknown as Record<string, unknown>,
+      reason: `Platform support: ${dto.reason}`,
+    });
+    return { data: after };
   }
 }

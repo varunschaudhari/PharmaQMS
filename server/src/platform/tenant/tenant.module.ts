@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Role, RoleSchema } from '../auth/schemas/role.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
@@ -16,6 +17,9 @@ import { UserAdminService } from './user-admin.service';
 
 @Module({
   imports: [
+    // PLT-2: provisioning and platform-support settings changes are recorded in the affected
+    // tenant's own audit trail (TenantController), not the platform administrator's.
+    AuditModule,
     MongooseModule.forFeature([
       { name: Tenant.name, schema: TenantSchema },
       { name: Department.name, schema: DepartmentSchema },

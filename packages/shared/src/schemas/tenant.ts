@@ -74,6 +74,8 @@ export type CreateTenantRequest = z.infer<typeof createTenantRequestSchema>;
 
 export const updateTenantSettingsRequestSchema = z.object({
   settings: tenantSettingsSchema.partial(),
+  // SPEC §5.1: platform support changing a live site's settings gives the reason too.
+  reason: changeReasonSchema,
 });
 export type UpdateTenantSettingsRequest = z.infer<typeof updateTenantSettingsRequestSchema>;
 
