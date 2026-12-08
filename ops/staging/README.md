@@ -19,6 +19,7 @@ empty database.
 | mongo, redis | 127.0.0.1 only | Database (authentication required, see below) and job queue |
 | backup | none | Nightly mongodump to `.data/backups` (SPEC §5.4) |
 | seed | none, run on demand | Loads the demo tenant, users and sample records |
+| db-indexes | none, run on demand | Creates the release's collections and indexes as the database administrator (see "Database accounts") |
 
 ## First deployment
 
@@ -36,8 +37,7 @@ cd /opt/pharmaqms
 sh ops/staging/setup-env.sh pharmaeqms.tech 189-72-177-39.sslip.io   # creates server/.env and .env once
 docker compose up -d mongo                            # the database first
 sh ops/staging/sync-db-role.sh                        # its accounts (see "Database accounts")
-docker compose up -d --build                          # build and start everything
-sh ops/staging/sync-db-role.sh --check                # covers the collections the server just created
+sh ops/staging/update.sh                              # collections and indexes, role, start, check
 docker compose run --rm seed                          # load the demo data (safe to repeat)
 ```
 
@@ -48,12 +48,22 @@ the e-signature credential. The user list is printed at the end of the seed.
 
 ```sh
 git -c core.autocrlf=false archive --format=tar HEAD | ssh root@SERVER "tar -x -C /opt/pharmaqms"
-ssh root@SERVER "cd /opt/pharmaqms && sh ops/staging/sync-db-role.sh && docker compose up -d --build && sh ops/staging/sync-db-role.sh --check"
+ssh root@SERVER "cd /opt/pharmaqms && sh ops/staging/update.sh"
 ```
 
-Run the database role sync both before and after `up`. The first run covers the existing
-collections; the second covers any collection the new release created at start-up. Until the second
-run, a new collection can be read and added to, but not updated.
+`ops/staging/update.sh` runs four steps in this order:
+
+1. `docker compose run --rm --build db-indexes` creates any collection or index the release adds,
+   as the database administrator (the application's account cannot).
+2. `sh ops/staging/sync-db-role.sh` lets the application's account edit the new collections
+   that are not append-only.
+3. `docker compose up -d` builds and starts the release. The server checks the database before
+   it starts: if a collection or index is missing, or the account's rights do not match the
+   append-only list, it logs each problem and does not start.
+4. `sh ops/staging/sync-db-role.sh --check` proves the append-only collections still accept only
+   reads and inserts.
+
+If the server does not start, `docker compose logs server` names the step that was missed.
 
 `server/.env` and `.env` are not in the archive, so they are kept. Run the seed again only if
 the release adds sample data. It only adds missing items.
@@ -65,15 +75,22 @@ MongoDB runs with authentication (`--auth`). There are three accounts, with pass
 
 | Account | Used by | Rights |
 |---|---|---|
-| `pharmaqms_app` | server, seed | role `pharmaqmsApp`: read and insert in every collection; update and delete only outside the append-only collections |
+| `pharmaqms_app` | server, seed | role `pharmaqmsApp`: read and insert in every collection; update and delete only outside the append-only collections; no creating collections or indexes |
 | `pharmaqms_backup` | backup | MongoDB's built-in `backup` role (mongodump) |
-| `pharmaqms_admin` | maintenance only | `root`; never used by the application |
+| `pharmaqms_admin` | db-indexes, maintenance | `root`; never used by the application server |
 
 The append-only collections are `auditEvents`, `signatures`, `logbookEntries`,
 `roomCleaningEntries` and `trainingAssessmentAttempts`. The application's own code refuses every
 edit to them too; the database account is the second, independent control that SPEC §5.1 asks
 for ("insert-only privileges"). `sh ops/staging/sync-db-role.sh --check` proves it: it tries to
-update and delete in each of them as the application account and expects to be refused.
+update, delete and add an index in each of them as the application account and expects to be
+refused.
+
+The application's account cannot create collections or indexes either. An index with
+`expireAfterSeconds` on an append-only collection would make MongoDB delete its documents, so only
+the administrator creates indexes, in the db-indexes step. With `MONGODB_RESTRICTED_ACCOUNT=1` (set
+for the server and the seed in `docker-compose.staging.yml`) the application doesn't try to create
+them, and checks at start-up that they exist.
 
 `ops/backup/restore.sh` needs the admin account in its target URI, for example
 `mongodb://pharmaqms_admin:<password>@127.0.0.1:27017/pharmaqms?authSource=admin`.
@@ -84,16 +101,17 @@ Enabling authentication on a database that ran without it (done on staging on 20
 2. Copy the new release to the server.
 3. `sh ops/staging/setup-env.sh pharmaeqms.tech` adds the three passwords to `.env`.
 4. `sh ops/staging/sync-db-role.sh` creates the accounts while authentication is still off.
-5. `docker compose up -d --build` restarts the database with `--auth`, and the server and backup
-   with their accounts.
-6. `sh ops/staging/sync-db-role.sh --check`.
+5. `sh ops/staging/update.sh` restarts the database with `--auth`, and the server and backup
+   with their accounts, then runs the check.
 
 ## Starting again from an empty database
 
 ```sh
 docker compose down
 docker volume rm pharmaqms-staging_mongo-data
-docker compose up -d
+docker compose up -d mongo
+sh ops/staging/sync-db-role.sh       # a new database has no accounts: creates them again
+sh ops/staging/update.sh
 docker compose run --rm seed
 ```
 

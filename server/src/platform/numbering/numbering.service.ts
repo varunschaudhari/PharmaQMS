@@ -35,7 +35,9 @@ export class NumberingService implements OnModuleInit {
   // waiting for it here, concurrent requests hitting a brand-new counter immediately after
   // server startup could each insert their own document instead of sharing one. Nest awaits
   // every module's onModuleInit before the app starts accepting traffic, so this closes the
-  // window entirely.
+  // window entirely. With the restricted database account (staging, production) the indexes are
+  // created beforehand by the db-indexes step, and DatabaseReadinessService refuses to start
+  // without them; init() then has nothing to do.
   async onModuleInit(): Promise<void> {
     await this.counterModel.init();
   }

@@ -5,7 +5,18 @@ import { Schema } from 'mongoose';
 // Mongoose layer itself, not just by convention. The database enforces the same rule underneath
 // (SPEC §5.1 "insert-only privileges"): the application's database account may only find and insert
 // in these collections — see ops/mongo/app-role.js.
+//
+// The schemas it is applied to are remembered, so the start-up check (database-readiness.ts) knows
+// which collections the database account must NOT be able to edit.
+const appendOnlySchemas = new WeakSet<Schema>();
+
+export function isAppendOnlySchema(schema: Schema): boolean {
+  return appendOnlySchemas.has(schema);
+}
+
 export function applyAppendOnly(schema: Schema, errorMessage: string): void {
+  appendOnlySchemas.add(schema);
+
   function rejectMutation(next: (err?: Error) => void): void {
     next(new Error(errorMessage));
   }

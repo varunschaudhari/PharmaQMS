@@ -11,6 +11,7 @@ import { TestRecordModule } from './demo/test-record/test-record.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { ObjectIdParamsGuard } from './common/guards/object-id-params.guard';
 import { Utf8FileNamesPipe } from './common/pipes/utf8-file-names.pipe';
+import { DatabaseReadinessService, usesRestrictedDatabaseAccount } from './common/database/database-readiness.service';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { TenantGuard } from './common/guards/tenant.guard';
 import { authConfig } from './platform/auth/config/auth.config';
@@ -45,6 +46,11 @@ import { QualityModule } from './modules/quality/quality.module';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         uri: configService.get<string>('MONGODB_URI', 'mongodb://localhost:27017/pharmaqms'),
+        // SPEC §5.1: the restricted account (staging, production) cannot create collections or
+        // indexes — the db-indexes step does, as the database administrator, before the release
+        // starts; DatabaseReadinessService checks it did.
+        autoCreate: !usesRestrictedDatabaseAccount(),
+        autoIndex: !usesRestrictedDatabaseAccount(),
       }),
     }),
     AuthModule,
@@ -69,6 +75,7 @@ import { QualityModule } from './modules/quality/quality.module';
   controllers: [AppController],
   providers: [
     AppService,
+    DatabaseReadinessService,
     // Global guard order matters: authenticate -> establish tenant context -> check permission.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     // PLT-1 (SPEC §5.3/§7.3): server-side idle logout / lock, right after authentication.

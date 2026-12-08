@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
 # SPEC §5.1: keeps the application's database account in step with the collections, so the audit
 # trail and the other append-only collections stay insert-only for the app. Run on the server from
-# the repo root after every deploy (and once when enabling database authentication):
-#   sh ops/staging/sync-db-role.sh           create/update accounts and the app role
+# the repo root; ops/staging/update.sh runs it after db-indexes and again (--check) after start-up:
+#   sh ops/staging/sync-db-role.sh           create the accounts (first run) and update the app role
 #   sh ops/staging/sync-db-role.sh --check   ... and prove the app account cannot edit them
 # Passwords are read from .env and passed as environment variables, never on the command line.
 set -eu
