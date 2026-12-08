@@ -39,7 +39,8 @@ describe('PLT-2 Audit HTTP surface', () => {
     const roleModel = moduleFixture.get<Model<RoleDocument>>(getModelToken(Role.name));
 
     tenantId = new mongoose.Types.ObjectId().toString();
-    const role = await roleModel.create({ tenantId, name: 'QA Head', permissions: ['documents:approve'] });
+    // PLT-2 / SPEC §5.3: reading other users' audit trails needs admin:view.
+    const role = await roleModel.create({ tenantId, name: 'QA Head', permissions: ['documents:approve', 'admin:view'] });
     const passwordHash = await bcrypt.hash('Correct1!', 10);
     await userModel.create({
       tenantId,
@@ -169,6 +170,34 @@ describe('PLT-2 Audit HTTP surface', () => {
       .set('Authorization', `Bearer ${accessToken}`);
     expect(crossTenantHistory.body.meta.total).toBe(0);
     expect(crossTenantHistory.body.data).toEqual([]);
+  });
+
+  it('PLT-2 / SPEC §5.3: an audit trail can be read or exported only with permission to view that kind of record; your own account history is always yours', async () => {
+    const roleModel = app.get<Model<RoleDocument>>(getModelToken(Role.name));
+    const userModel = app.get<Model<UserDocument>>(getModelToken(User.name));
+    const passwordHash = await bcrypt.hash('Correct1!', 10);
+    const plainRole = await roleModel.create({ tenantId, name: 'Plain Operator', permissions: ['documents:view'] });
+    const capaRole = await roleModel.create({ tenantId, name: 'CAPA Viewer', permissions: ['capa:view'] });
+    const plain = await userModel.create({ tenantId, email: 'plain@example.com', fullName: 'Plain Operator', passwordHash, roleId: plainRole._id });
+    await userModel.create({ tenantId, email: 'capa.viewer@example.com', fullName: 'CAPA Viewer', passwordHash, roleId: capaRole._id });
+    const tokenFor = async (email: string) =>
+      (await request(app.getHttpServer()).post('/api/v1/auth/login').send({ tenantId, email, password: 'Correct1!' })).body.data.tokens.accessToken as string;
+    const plainToken = await tokenFor('plain@example.com');
+    const capaToken = await tokenFor('capa.viewer@example.com');
+    const get = (path: string, token: string) => request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${token}`);
+
+    // Other people's account history and the module-wide User export need admin:view.
+    const userId = (await login('Correct1!')).body.data.user.userId as string;
+    expect((await get(`/api/v1/audit/User/${userId}/history`, plainToken)).status).toBe(HttpStatus.FORBIDDEN);
+    expect((await get(`/api/v1/audit/User/${userId}/history/export`, plainToken)).status).toBe(HttpStatus.FORBIDDEN);
+    expect((await get('/api/v1/audit/User/export', plainToken)).status).toBe(HttpStatus.FORBIDDEN);
+    // Their own account history is theirs to read.
+    expect((await get(`/api/v1/audit/User/${plain._id.toString()}/history`, plainToken)).status).toBe(HttpStatus.OK);
+    // A module's records need that module's view permission; unknown types need admin:view.
+    expect((await get('/api/v1/audit/Capa/export', plainToken)).status).toBe(HttpStatus.FORBIDDEN);
+    expect((await get('/api/v1/audit/Capa/export', capaToken)).status).toBe(HttpStatus.OK);
+    expect((await get('/api/v1/audit/Document/export', plainToken)).status).toBe(HttpStatus.OK);
+    expect((await get('/api/v1/audit/SomethingUnregistered/export', capaToken)).status).toBe(HttpStatus.FORBIDDEN);
   });
 
   it('PLT-2: history endpoint rejects unauthenticated requests', async () => {

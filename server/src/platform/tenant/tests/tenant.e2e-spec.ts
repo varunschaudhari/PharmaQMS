@@ -78,6 +78,20 @@ describe('PLT-8 Tenant/Department/User admin HTTP surface', () => {
     await mongod.stop();
   });
 
+  // PLT-1 (SPEC.md §5.3): a provisioned site's first administrator starts with the temporary
+  // password platform support chose, and must replace it before anything else works.
+  async function firstSignIn(tid: string, email: string, temporaryPassword: string, newPassword: string): Promise<string> {
+    const temporaryToken = await login(tid, email, temporaryPassword);
+    const blocked = await request(app.getHttpServer()).get('/api/v1/departments').set('Authorization', `Bearer ${temporaryToken}`);
+    expect(blocked.status).toBe(HttpStatus.FORBIDDEN);
+    const changed = await request(app.getHttpServer())
+      .post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${temporaryToken}`)
+      .send({ currentPassword: temporaryPassword, newPassword });
+    expect(changed.status).toBe(HttpStatus.OK);
+    return login(tid, email, newPassword);
+  }
+
   it('PLT-8: POST /tenants rejects a non-platform-admin session', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/tenants')
@@ -104,7 +118,7 @@ describe('PLT-8 Tenant/Department/User admin HTTP surface', () => {
     expect(createTenantResponse.status).toBe(HttpStatus.CREATED);
     const tenantId = createTenantResponse.body.data.id as string;
 
-    const adminToken = await login(tenantId, 'admin@acme.example', 'Correct1!');
+    const adminToken = await firstSignIn(tenantId, 'admin@acme.example', 'Correct1!', 'Changed1!');
     expect(adminToken).toEqual(expect.any(String));
 
     // Department CRUD.
@@ -156,6 +170,37 @@ describe('PLT-8 Tenant/Department/User admin HTTP surface', () => {
       .get('/api/v1/admin/users')
       .set('Authorization', `Bearer ${platformAdminToken}`);
     expect(crossTenantUsers.body.data.some((u: { id: string }) => u.id === userId)).toBe(false);
+  });
+
+  it("PLT-2 / PLT-8: platform support's provisioning and settings changes are recorded in that site's own audit trail, with a reason", async () => {
+    const created = await request(app.getHttpServer())
+      .post('/api/v1/tenants')
+      .set('Authorization', `Bearer ${platformAdminToken}`)
+      .send({ name: 'Beta Labs', slug: 'beta-labs', initialAdmin: { email: 'admin@beta.example', fullName: 'Beta Admin', password: 'Correct1!' } });
+    const betaId = created.body.data.id as string;
+
+    const noReason = await request(app.getHttpServer())
+      .patch(`/api/v1/tenants/${betaId}/settings`)
+      .set('Authorization', `Bearer ${platformAdminToken}`)
+      .send({ settings: { accessTokenTtlMinutes: 10 } });
+    expect(noReason.status).toBe(HttpStatus.BAD_REQUEST);
+    const changed = await request(app.getHttpServer())
+      .patch(`/api/v1/tenants/${betaId}/settings`)
+      .set('Authorization', `Bearer ${platformAdminToken}`)
+      .send({ settings: { accessTokenTtlMinutes: 10 }, reason: 'Customer asked for shorter tokens.' });
+    expect(changed.status).toBe(HttpStatus.OK);
+
+    const betaAdminToken = await firstSignIn(betaId, 'admin@beta.example', 'Correct1!', 'Changed1!');
+    const history = await request(app.getHttpServer()).get(`/api/v1/audit/Tenant/${betaId}/history`).set('Authorization', `Bearer ${betaAdminToken}`);
+    const events = history.body.data as Array<{ action: string; reason: string | null; changes: Array<{ field: string; newValue: unknown }> }>;
+    expect(events.map((event) => event.action).sort()).toEqual(['create', 'update']);
+    const update = events.find((event) => event.action === 'update')!;
+    expect(update.reason).toBe('Platform support: Customer asked for shorter tokens.');
+    expect(update.changes).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'accessTokenTtlMinutes', newValue: 10 })]));
+
+    // Not in the platform administrator's own tenant.
+    const ownTrail = await request(app.getHttpServer()).get(`/api/v1/audit/Tenant/${betaId}/history`).set('Authorization', `Bearer ${platformAdminToken}`);
+    expect(ownTrail.body.data ?? []).toHaveLength(0);
   });
 
   it('PLT-8: GET /tenants/:id rejects a non-platform-admin session', async () => {

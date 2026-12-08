@@ -18,6 +18,11 @@ function LoginProbe() {
   return <div>Login redirect={location.search}</div>;
 }
 
+function ChangePasswordProbe() {
+  const location = useLocation();
+  return <div>Change password redirect={location.search}</div>;
+}
+
 function renderAt(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -26,6 +31,7 @@ function renderAt(path: string) {
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/login" element={<LoginProbe />} />
+            <Route path="/account/password" element={<ChangePasswordProbe />} />
             <Route path="/s/:code/report-deviation" element={<ReportDeviationPage />} />
           </Routes>
         </MemoryRouter>
@@ -39,6 +45,15 @@ describe('DEV-2 shop-floor "Report deviation" (/s/:code/report-deviation)', () =
     localStorage.clear();
     vi.clearAllMocks();
     fetchQualityLookups.mockResolvedValue({ departments: [], users: [] });
+  });
+
+  it('PLT-1 DEV-2: a signed-in user whose password must be changed is sent to change it first, keeping the report form as the target', async () => {
+    localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ pcr: true }));
+    renderAt('/s/ABCDE23456/report-deviation');
+    await waitFor(() =>
+      expect(screen.getByText(`Change password redirect=?redirect=${encodeURIComponent('/s/ABCDE23456/report-deviation')}`)).toBeInTheDocument(),
+    );
+    expect(resolveQrCode).not.toHaveBeenCalled();
   });
 
   it('DEV-2: an unauthenticated scan goes to login and comes back to the report form', async () => {

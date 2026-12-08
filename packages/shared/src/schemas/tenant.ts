@@ -23,6 +23,10 @@ const tenantSettingsSchema = z.object({
   notificationEmailMode: z.nativeEnum(NotificationEmailMode).default(NotificationEmailMode.IMMEDIATE),
   // TRN-5: default grace period chosen to match a typical GMP SOP read-and-understood window.
   trainingGracePeriodDays: z.coerce.number().int().min(1).default(7),
+  // TRN-6 "pass mark configurable": the score needed to pass a document quiz, and the attempts
+  // allowed before QA or the department head must allow more.
+  trainingAssessmentPassMarkPercentage: z.coerce.number().int().min(1).max(100).default(80),
+  trainingAssessmentMaxAttempts: z.coerce.number().int().min(1).max(20).default(3),
   // DEV-3 / DEV-7: default investigation due dates per class (provisional defaults 15 / 30 / 45).
   deviationDueDaysCritical: z.coerce.number().int().min(1).max(365).default(15),
   deviationDueDaysMajor: z.coerce.number().int().min(1).max(365).default(30),
@@ -70,6 +74,8 @@ export type CreateTenantRequest = z.infer<typeof createTenantRequestSchema>;
 
 export const updateTenantSettingsRequestSchema = z.object({
   settings: tenantSettingsSchema.partial(),
+  // SPEC §5.1: platform support changing a live site's settings gives the reason too.
+  reason: changeReasonSchema,
 });
 export type UpdateTenantSettingsRequest = z.infer<typeof updateTenantSettingsRequestSchema>;
 
@@ -85,6 +91,8 @@ export const updateOwnTenantSettingsRequestSchema = z.object({
       idleLockMinutesRemembered: true,
       notificationEmailMode: true,
       trainingGracePeriodDays: true,
+      trainingAssessmentPassMarkPercentage: true,
+      trainingAssessmentMaxAttempts: true,
       deviationDueDaysCritical: true,
       deviationDueDaysMajor: true,
       deviationDueDaysMinor: true,
@@ -111,8 +119,12 @@ export type CreateDepartmentRequest = z.infer<typeof createDepartmentRequestSche
 
 export const updateDepartmentRequestSchema = z.object({
   name: z.string().min(1).optional(),
+  // TRN-5 / TRN-6 / PLT-8: the head receives training escalations and may allow new quiz attempts,
+  // so it must be an active user of this site (checked by the server).
   headUserId: z.string().min(1).nullable().optional(),
   isActive: z.boolean().optional(),
+  // SPEC §5.1: mandatory reason for changes to a live record.
+  reason: changeReasonSchema,
 });
 export type UpdateDepartmentRequest = z.infer<typeof updateDepartmentRequestSchema>;
 

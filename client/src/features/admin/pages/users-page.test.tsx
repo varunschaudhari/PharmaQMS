@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { signFakeAccessTokenForTest } from '../../../lib/jwt.test-helpers';
+import { AuthProvider } from '../../auth/context/auth-context';
 import { UsersPage } from './users-page';
 
-const { fetchUsers, fetchRoles, fetchDepartments, createUser, updateUser, resetSigningPin } = vi.hoisted(() => ({
+const { fetchUsers, fetchRoles, fetchDepartments, createUser, updateUser, resetSigningPin, resetUserPassword } = vi.hoisted(() => ({
   resetSigningPin: vi.fn(),
+  resetUserPassword: vi.fn(),
   fetchUsers: vi.fn(),
   fetchRoles: vi.fn(),
   fetchDepartments: vi.fn(),
@@ -20,14 +23,19 @@ vi.mock('../../../lib/admin-api', () => ({
   createUser,
   updateUser,
   resetSigningPin,
+  resetUserPassword,
 }));
 
 function renderWithQueryClient() {
+  // The signed-in administrator (never offered a password reset of their own account).
+  localStorage.setItem('pharmaqms.accessToken', signFakeAccessTokenForTest({ sub: 'admin-1', permissions: ['admin:view', 'admin:edit'] }));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={queryClient}>
-      <UsersPage />
-    </QueryClientProvider>,
+    <AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <UsersPage />
+      </QueryClientProvider>
+    </AuthProvider>,
   );
 }
 
@@ -130,5 +138,24 @@ describe('PLT-6-WA UsersPage', () => {
     await user.tab();
 
     expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it('PLT-1 / SPEC §5.1: an admin sets a temporary password for another user, with a reason; never for their own account', async () => {
+    const user = userEvent.setup();
+    fetchUsers.mockResolvedValue({ data: [baseUser(), { ...baseUser(), id: 'admin-1', email: 'admin@example.com', fullName: 'Ada Admin' }], meta: { page: 1, limit: 20, total: 2 } });
+    resetUserPassword.mockResolvedValue(baseUser());
+    renderWithQueryClient();
+
+    await waitFor(() => expect(screen.getByText('Olive Operator')).toBeInTheDocument());
+    // One reset button: for Olive, not for the signed-in admin.
+    expect(screen.getAllByRole('button', { name: 'Reset password' })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Reset password' }));
+    expect(screen.getByText('Reset password — Olive Operator')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Reason for change/), 'Forgot password (ticket 42).');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.type(within(screen.getByRole('dialog')).getByLabelText('Temporary password'), 'Temp0rary!');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(resetUserPassword).toHaveBeenCalledWith('user-1', 'Temp0rary!', 'Forgot password (ticket 42).'));
   });
 });

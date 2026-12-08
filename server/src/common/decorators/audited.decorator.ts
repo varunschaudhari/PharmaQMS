@@ -22,6 +22,10 @@ export interface AuditPayload {
   before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
   reason?: string | null;
+  // PLT-2 / PLT-8: the tenant whose trail the event belongs in, when platform support changes
+  // ANOTHER site (provisioning, settings) — that site's administrators and inspectors look there.
+  // Honoured only when the caller is platform support; otherwise the caller's own tenant is used.
+  tenantId?: string;
 }
 
 // PLT-2: declarative opt-in for AuditTrailInterceptor. The decorated handler must return

@@ -19,10 +19,31 @@ References are to SPEC.md requirement IDs and to the source code. Last revised 2
 
 Password hashes are never included.
 
-**Append-only.** The `auditEvents` collection has a schema-level append-only plugin
-(`applyAppendOnly`) that rejects `updateOne`, `updateMany`, `findOneAndUpdate`, `deleteOne`,
-`deleteMany`, `findOneAndDelete` and any non-insert `save()`. The same plugin protects `signatures`
-and `logbookEntries`. No API endpoint or service method can modify or delete an audit event.
+**Append-only, enforced twice.**
+- **In the application.** The `auditEvents` collection has a schema-level append-only plugin
+  (`applyAppendOnly`) that rejects `updateOne`, `updateMany`, `findOneAndUpdate`, `replaceOne`,
+  `findOneAndReplace`, `deleteOne`, `deleteMany`, `findOneAndDelete`, any bulk write that is not
+  purely inserts, and any non-insert `save()`. The same plugin protects `signatures`,
+  `logbookEntries`, `roomCleaningEntries` and `trainingAssessmentAttempts`. No API endpoint or
+  service method can modify or delete an audit event.
+- **In the database (SPEC §5.1 "insert-only privileges").** On staging and production MongoDB
+  requires authentication. The application's account (`pharmaqms_app`, role `pharmaqmsApp`) may
+  read and insert in every collection, but update and delete only outside those five collections,
+  so even code that bypassed the plugin could not change them. Nor can it create indexes: an index
+  with `expireAfterSeconds` (TTL) on the audit trail would make MongoDB delete events by itself.
+  Collections and indexes are created before each release starts by the db-indexes step, run as
+  the administrator. Backups use a separate account (MongoDB's `backup` role), and the
+  administrator account is used only for the db-indexes step and maintenance.
+  `ops/mongo/app-role.js` defines the role. `ops/staging/update.sh` runs each release in order:
+  db-indexes, the role sync (`ops/staging/sync-db-role.sh`), start, then the sync with `--check`,
+  which tries to update, delete and add a TTL index in each protected collection as the
+  application account and expects to be refused.
+- **At server start-up.** With the restricted account, the server checks the database before it
+  starts: every collection and index the release needs exists; the append-only collections give
+  the account no right to update, delete, index or drop them; none of them is capped or has an
+  index that expires documents; and the other collections can be edited. If any check fails it
+  logs the problem and does not start. (Local development runs without database authentication
+  and without this check.)
 
 **Reason for change.** A reason is mandatory, rejected at the API edge if blank, and stored on the
 audit event for every edit or status change of a live master record:
@@ -68,6 +89,13 @@ re-authentication (signature or unlock) and session unlock is audited against th
 
 **Review and export.**
 - Every regulated record's detail page has a History tab with the full per-record trail.
+- Reading or exporting a trail needs permission to view that kind of record (SPEC §5.3), because
+  the trail holds the record's field values. For example, a CAPA's trail needs `capa:view`. Each
+  module registers its record types. Anything unregistered (users, roles, site settings,
+  departments, numbering schemes, QR codes, workflow templates) needs `admin:view`. Anyone may read
+  their own user account's history (their sign-ins and password changes), one record at a time.
+- Changes platform support makes to a site (provisioning, settings such as token lifetimes) are
+  recorded in that site's own trail with the reason, prefixed "Platform support:".
 - Each record's trail, and each record type's trail, can be exported:
   - **PDF** for inspections: times shown in the tenant's timezone with the zone stated; field-level old → new; reasons; letterhead and page numbers.
   - **CSV** (machine-readable): timestamps in UTC ISO 8601.
@@ -264,8 +292,28 @@ required CAPAs closed. The generic workflow submit endpoint refuses them.
 **Accounts.** User accounts are unique and are deactivated, never deleted. A persistent "Logged in
 as {name}" banner and a fast "Switch user" button appear on the shop-floor scan pages.
 
-**Passwords.** Complexity (minimum length, upper and lower case, number, special character) and
-expiry (default 90 days) are configurable. Expired passwords force a change at login.
+**Passwords.**
+- Complexity (minimum length, upper and lower case, number, special character), expiry (default 90
+  days) and lockout are platform-wide settings, the same for every site. SPEC §5.3 asks for them to
+  be configurable, not per site; this was decided with the developer on 2026-12-08, pending QA
+  confirmation.
+- An expired password, or a temporary one an administrator set, must be changed before anything
+  else: the server refuses every request except changing it, the activity heartbeat and signing out
+  (403 `PASSWORD_CHANGE_REQUIRED`), and the app shows the Change password screen. The new password
+  must differ from the current one, and the user signs in again after changing it.
+- **Temporary passwords (SPEC §5.2).** A password chosen by someone else must not stay in use,
+  since it could e-sign as that person. New accounts, a provisioned site's first administrator and
+  administrator resets all get a temporary password the user must replace at their next sign-in.
+- **Reset.** An administrator (`admin:edit`) can set a temporary password from the Users page, for
+  a forgotten or possibly known password. The reset needs a reason and is audited (`password_reset`)
+  without the password itself. It ends the user's sessions and clears any lockout. It is refused for
+  one's own account, which uses Change password instead.
+- **Platform support accounts** can reach every site, so a site administrator cannot reset their
+  password or signing PIN, or change their role, status or details (403). Only another platform
+  support account can. Platform-support status is re-read on every request, like the role.
+- **Signing in to a deactivated account** says so only after the password checks out, so a guess
+  never learns whether an account exists; the refusal is audited. A locked account is named before
+  the password is checked, because checking it while locked would let an attacker keep guessing.
 
 **Lockout.** After N consecutive failed attempts (default 5) the account locks for M minutes
 (default 30). Failures are counted across login, signature challenge, change-password and session
@@ -294,19 +342,25 @@ unlock. Locking invalidates outstanding refresh tokens, and every failure and lo
     refresh cannot revive it;
   - a remembered-device session idle past its limit is locked (423 `SESSION_LOCKED`); only
     `POST /auth/unlock` (or signing out) is accepted until the user re-enters their password.
+    Unlocking is allowed even when the password must be changed, so a locked shop-floor device
+    whose password has expired can unlock and then change it.
 - Requests the client makes on its own (notification polling) are marked as background and never
   count as activity. Real user activity that makes no request (reading, scrolling) is reported by a
   heartbeat at most once a minute.
 - **Sign out** (desktop sidebar, and Switch user on mobile) ends the server session, so its
   unexpired tokens stop working immediately.
+- **The account is checked on every request.** The same guard re-reads the user's account. A
+  deactivated account is signed out on its next request (401 `AUTH_ACCOUNT_INACTIVE`). A session
+  that began before the password was changed or reset is ended. The role and permissions used are
+  the account's current ones, not the token's snapshot, so a role or permission change, approval
+  eligibility included, applies to the very next request.
 
 **Roles.** Roles carry a per-module permission matrix (module × view / create / edit / review /
 approve / admin), edited by tenant administrators on the Roles page (`/api/v1/admin/roles`).
 - Every role creation and edit is audited; edits carry a mandatory reason and record old → new
   permissions.
 - Roles are never deleted.
-- A change reaches each user at their next token refresh (at most the access-token lifetime,
-  15 minutes by default).
+- A change applies to each affected user's next request (the account is re-read every time).
 - An edit that would leave the tenant with no ACTIVE user holding `admin:edit` is refused, so a
   tenant can never lock itself out of administration.
 - When a release adds permission modules, existing roles hold none of them. The one-time

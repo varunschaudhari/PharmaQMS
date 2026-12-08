@@ -41,8 +41,10 @@ export class AuditTrailInterceptor implements NestInterceptor {
           return response;
         }
 
+        // PLT-2 / PLT-8: only platform support may record into another site's trail.
+        const tenantId = audit.tenantId && request.user.isPlatformAdmin ? audit.tenantId : request.user.tenantId;
         await this.auditService.record({
-          tenantId: request.user.tenantId,
+          tenantId,
           actor: { userId: request.user.userId, fullName: request.user.fullName },
           entityType: audit.entityType ?? options.entityType,
           entityId: audit.entityId,

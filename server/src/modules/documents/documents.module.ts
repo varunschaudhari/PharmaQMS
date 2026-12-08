@@ -1,4 +1,5 @@
 import { ChangeRequestDirectoryService } from './change-request-directory.service';
+import { AuditAccessRegistry } from '../../platform/audit/audit-access.registry';
 import { ChangeRequestMirror, ChangeRequestMirrorSchema } from './schemas/change-request-mirror.schema';
 import { Module, OnModuleInit } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -57,6 +58,7 @@ import { DocumentVersion, DocumentVersionSchema } from './schemas/document-versi
 })
 export class DocumentsModule implements OnModuleInit {
   constructor(
+    private readonly auditAccess: AuditAccessRegistry,
     // PLT-6 NotificationsModule is global — the registry is injectable without re-importing
     // the dynamic module (which would re-register BullMQ).
     private readonly scannerRegistry: DueDateScannerRegistry,
@@ -72,6 +74,9 @@ export class DocumentsModule implements OnModuleInit {
 
   // DOC-6: register the periodic-review scanner into the PLT-6 daily-scan framework.
   onModuleInit(): void {
+    // PLT-2: a document's audit trail is readable by those who can view documents.
+    this.auditAccess.register('Document', 'documents:view');
+    this.auditAccess.register('DocumentVersion', 'documents:view');
     this.scannerRegistry.register(this.reviewScanner);
     // PLT-4: approvers see which document version a pending approval is for.
     this.labelRegistry.register(DOCUMENT_VERSION_ENTITY_TYPE, (tenantId, ids) => this.workflowLabels.versionLabels(tenantId, ids));

@@ -355,6 +355,8 @@ async function seed(): Promise<void> {
         password: DEMO_PASSWORD,
         roleId,
         departmentId: user.department ? departmentsByCode.get(user.department) : undefined,
+        // Shared demo accounts keep their documented demo password (never for real users).
+        temporaryPassword: false,
       });
       usersByEmail.set(user.email, created.id);
       demoActors.set(user.email, { userId: created.id, fullName: user.fullName, roleId });

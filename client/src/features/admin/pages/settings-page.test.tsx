@@ -21,6 +21,8 @@ const SETTINGS = {
   idleLockMinutesRemembered: 5,
   notificationEmailMode: 'immediate',
   trainingGracePeriodDays: 7,
+  trainingAssessmentPassMarkPercentage: 80,
+  trainingAssessmentMaxAttempts: 3,
   deviationDueDaysCritical: 15,
   deviationDueDaysMajor: 30,
   deviationDueDaysMinor: 45,
@@ -74,6 +76,25 @@ describe('PLT-8 DEV-3 SettingsPage', () => {
       expect(api.updateOwnTenantSettings).toHaveBeenCalledWith({ settings: { deviationDueDaysMajor: 20 }, reason: 'Align with SOP-QA-012.' }),
     );
     expect(await screen.findByText('Settings saved.')).toBeInTheDocument();
+  });
+
+  it('TRN-6: an admin changes the quiz pass mark, with the mandatory reason', async () => {
+    const user = userEvent.setup();
+    api.updateOwnTenantSettings.mockResolvedValue({ ...SETTINGS, trainingAssessmentPassMarkPercentage: 70 });
+    renderPage(['admin:view', 'admin:edit']);
+
+    const passMark = await screen.findByLabelText('Quiz pass mark (%)');
+    expect(passMark).toHaveValue(80);
+    expect(screen.getByLabelText('Quiz attempts before QA or the department head must allow more')).toHaveValue(3);
+    await user.clear(passMark);
+    await user.type(passMark, '70');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.type(screen.getByRole('textbox', { name: /reason/i }), 'Per SOP-QA-020 rev 3.');
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() =>
+      expect(api.updateOwnTenantSettings).toHaveBeenCalledWith({ settings: { trainingAssessmentPassMarkPercentage: 70 }, reason: 'Per SOP-QA-020 rev 3.' }),
+    );
   });
 
   it('PLT-1: with admin:view only, settings are read-only', async () => {

@@ -30,13 +30,22 @@ export class TenantController {
     return { data };
   }
 
+  // PLT-2 (Iron Rule 1): these change ANOTHER tenant, so their audit events go into that tenant's
+  // own trail (where its administrators and inspectors look), not the platform administrator's:
+  // the audit payload names that tenant (honoured for platform support only).
   @Audited({ entityType: 'Tenant', action: AuditAction.CREATE })
   @Post()
   async create(@Body(new ZodValidationPipe(createTenantRequestSchema)) dto: CreateTenantRequest) {
     const tenant = await this.tenantService.provisionTenant(dto);
     return {
       data: tenant,
-      audit: { entityId: tenant.id, before: null, after: tenant as unknown as Record<string, unknown> },
+      audit: {
+        tenantId: tenant.id,
+        entityId: tenant.id,
+        before: null,
+        after: tenant as unknown as Record<string, unknown>,
+        reason: 'Site provisioned by platform support.',
+      },
     };
   }
 
@@ -49,7 +58,13 @@ export class TenantController {
     const { before, after } = await this.tenantService.updateSettings(id, dto.settings);
     return {
       data: after,
-      audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown> },
+      audit: {
+        tenantId: after.id,
+        entityId: after.id,
+        before,
+        after: after.settings as unknown as Record<string, unknown>,
+        reason: `Platform support: ${dto.reason}`,
+      },
     };
   }
 }

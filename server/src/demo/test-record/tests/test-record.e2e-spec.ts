@@ -33,6 +33,8 @@ describe('Phase 0 gate — PLT-1 PLT-2 PLT-3 PLT-4 PLT-5 PLT-6 PLT-7 PLT-8 integ
   let instanceId: string;
 
   const PASSWORD = 'Correct1!';
+  // PLT-1 (SPEC.md §5.3): accounts created through the API start with a temporary password.
+  const TEMPORARY_PASSWORD = 'Temp0rary!';
 
   const server = () => app.getHttpServer();
 
@@ -40,6 +42,22 @@ describe('Phase 0 gate — PLT-1 PLT-2 PLT-3 PLT-4 PLT-5 PLT-6 PLT-7 PLT-8 integ
     const response = await request(server()).post('/api/v1/auth/login').send({ tenantId: tenant, email, password: PASSWORD });
     expect([HttpStatus.OK, HttpStatus.CREATED]).toContain(response.status);
     return response.body.data.tokens.accessToken as string;
+  }
+
+  // PLT-1: the first sign-in with a temporary password allows nothing but changing it.
+  async function firstSignIn(tenant: string, email: string): Promise<string> {
+    const first = await request(server()).post('/api/v1/auth/login').send({ tenantId: tenant, email, password: TEMPORARY_PASSWORD });
+    expect(first.body.data.mustChangePassword).toBe(true);
+    const temporaryToken = first.body.data.tokens.accessToken as string;
+    const blocked = await request(server()).get('/api/v1/notifications/unread-count').set('Authorization', `Bearer ${temporaryToken}`);
+    expect(blocked.status).toBe(HttpStatus.FORBIDDEN);
+    expect(blocked.body.error.code).toBe('PASSWORD_CHANGE_REQUIRED');
+    const changed = await request(server())
+      .post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${temporaryToken}`)
+      .send({ currentPassword: TEMPORARY_PASSWORD, newPassword: PASSWORD });
+    expect(changed.status).toBe(HttpStatus.OK);
+    return login(tenant, email);
   }
 
   async function challenge(token: string): Promise<string> {
@@ -96,11 +114,11 @@ describe('Phase 0 gate — PLT-1 PLT-2 PLT-3 PLT-4 PLT-5 PLT-6 PLT-7 PLT-8 integ
       .send({
         name: 'Gate Pharma',
         slug: 'gate-pharma',
-        initialAdmin: { email: 'admin@gate.example', fullName: 'Gate Admin', password: PASSWORD },
+        initialAdmin: { email: 'admin@gate.example', fullName: 'Gate Admin', password: TEMPORARY_PASSWORD },
       });
     expect(tenantResponse.status).toBe(HttpStatus.CREATED);
     tenantId = tenantResponse.body.data.id as string;
-    adminToken = await login(tenantId, 'admin@gate.example');
+    adminToken = await firstSignIn(tenantId, 'admin@gate.example');
 
     // Roles still have no HTTP surface (flagged since PLT-4) — seed the two approver roles and
     // a permissionless operator directly, then create their users through the audited PLT-8 API.
@@ -116,13 +134,13 @@ describe('Phase 0 gate — PLT-1 PLT-2 PLT-3 PLT-4 PLT-5 PLT-6 PLT-7 PLT-8 integ
       const userResponse = await request(server())
         .post('/api/v1/admin/users')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ email, fullName, password: PASSWORD, roleId: roleId.toString() });
+        .send({ email, fullName, password: TEMPORARY_PASSWORD, roleId: roleId.toString() });
       expect(userResponse.status).toBe(HttpStatus.CREATED);
     }
 
-    deptHeadToken = await login(tenantId, 'dept.head@gate.example');
-    qaHeadToken = await login(tenantId, 'qa.head@gate.example');
-    operatorToken = await login(tenantId, 'operator@gate.example');
+    deptHeadToken = await firstSignIn(tenantId, 'dept.head@gate.example');
+    qaHeadToken = await firstSignIn(tenantId, 'qa.head@gate.example');
+    operatorToken = await firstSignIn(tenantId, 'operator@gate.example');
 
     // A second tenant for isolation checks.
     const outsiderTenant = new mongoose.Types.ObjectId().toString();

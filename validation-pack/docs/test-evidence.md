@@ -40,28 +40,28 @@ npm run test                          # server + client
 node scripts/generate-traceability.js
 ```
 
-## 4. Current status (2026-12-07)
+## 4. Current status (2026-12-08)
 
-The code on `main` up to commit `6b81079` was pushed and merged on 2026-12-07 (pull request #1,
-merge commit `e1b884c`). CI has run since 2026-12-06, but every run failed at "Server tests" even
-though every test passed: Jest could not write its report because the `test-evidence` folder did not
-exist yet, and exited with code 1. The workflow now creates the folder first. A rehearsal of every
-CI step on Ubuntu 24.04 with Node 20 passed. The first passing CI run is the evidence to archive. It includes Phase 2 (deviations, CAPA, change control) and the 2026-12-06/07 approval
-workflow, e-signature, data-repair, equipment, training, material-lot and room-cleaning changes, and the fixes from the 2026-12-07 code and security review, recorded in
-`CHANGELOG.md`. Local runs (Node.js 24):
+**CI.** `main` at `5cf89a8` passed CI on 2026-12-07
+(https://github.com/varunschaudhari/PharmaQMS/actions/runs/47880087276): lint, typecheck, server
+and client tests, and the traceability matrix. Its artifact `test-evidence-5cf89a8…` (kept by
+GitHub until 2027-03-07) is the evidence for everything merged up to then, including Phase 2, the
+2026-12-06/07 changes and the fixes from the 2026-12-07 code and security review. Archive it as in
+§2. Every earlier run failed at "Server tests" even though every test passed: Jest could not write
+its report because the `test-evidence` folder did not exist yet. The workflow now creates it first.
+
+**Not yet in CI.** The branch `platform-hardening-2026-12-08` (the platform-layer review fixes and
+the second-review fixes in `CHANGELOG.md`, 2026-12-08) is not merged, and its second-review commits
+have not been pushed. Local runs (Node.js 24):
 
 | Check | Result |
 |---|---|
-| Server tests | 113 suites, 805 tests, all passing |
-| Client tests | 68 files, 248 tests, all passing |
+| Server tests | 117 suites, 839 tests, all passing (including the restricted-database-account tests against MongoDB with authentication) |
+| Client tests | 70 files, 259 tests, all passing |
 | Lint | 0 errors; the remaining warnings pre-date these changes |
-| Traceability | Generated from 181 test files: 47 of 47 P0 requirements covered, and 65 of the 66 requirements in SPEC.md §6.1 and §7. The exception is DOC-10 (P2, in-app editor), deferred by SPEC: "v1 = file upload only" |
+| Traceability | Generated from 187 test files: 47 of 47 P0 requirements covered, and 65 of the 66 requirements in SPEC.md §6.1 and §7. The exception is DOC-10 (P2, in-app editor), deferred by SPEC: "v1 = file upload only" |
 
-A code review and a security review of these changes were run on 2026-12-07. The security review
-found no high-confidence vulnerabilities. The code review's ten findings were fixed, each with
-tests and a `CHANGELOG.md` row marked "code review".
-
-Local results are not release evidence. Once the code is pushed and CI passes, archive the CI
+Local results are not release evidence. Once the branch is merged and CI passes, archive that run's
 artifact as in §2 and record its run URL in the release's CHANGELOG row. Details:
 *phase2-readiness.md*.
 

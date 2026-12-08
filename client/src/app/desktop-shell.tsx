@@ -8,6 +8,7 @@ import {
   GraduationCap,
   Home,
   KeyRound,
+  Lock,
   ListChecks,
   LogOut,
   Package,
@@ -252,10 +253,13 @@ function SidebarFooter({ compact }: { compact: boolean }) {
           )}
         </div>
       )}
-      <div className={compact ? 'space-y-1' : 'grid grid-cols-4 gap-1'}>
+      <div className={compact ? 'space-y-1' : 'grid grid-cols-5 gap-1'}>
         <NotificationBell compact />
         <NavLink to="/account/signing-pin" title="Signing PIN" aria-label="Signing PIN" className={iconButtonClass}>
           <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </NavLink>
+        <NavLink to="/account/password" title="Change password" aria-label="Change password" className={iconButtonClass}>
+          <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
         </NavLink>
         <ThemeToggle compact />
         <button type="button" onClick={() => void signOut()} title="Sign out" aria-label="Sign out" className={iconButtonClass}>

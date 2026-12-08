@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { AuditAction, PermissionAction, PermissionModule } from '@pharmaqms/shared';
 import { Audited } from '../../common/decorators/audited.decorator';
 import { CurrentTenant } from '../../common/decorators/current-tenant.decorator';
@@ -6,10 +6,10 @@ import { RequirePermission } from '../../common/decorators/require-permission.de
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
   createNumberingSchemeRequestSchema,
-  generateNumberRequestSchema,
+  previewNumberQuerySchema,
   updateNumberingSchemeRequestSchema,
   type CreateNumberingSchemeRequest,
-  type GenerateNumberRequest,
+  type PreviewNumberQuery,
   type UpdateNumberingSchemeRequest,
 } from './dto/numbering.dto';
 import { NumberingService } from './numbering.service';
@@ -48,16 +48,17 @@ export class NumberingController {
     return { data: after, audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown> } };
   }
 
-  // Preview/manual-issue endpoint — real usage is other services calling
-  // NumberingService.generateNumber() in-process once DOC/EQP/TRN modules exist (CLAUDE.md:
-  // "Entity codes come from PLT-5 — never generate identifiers inline").
-  @RequirePermission(PermissionModule.ADMIN, PermissionAction.CREATE)
-  @Post('generate')
-  async generate(
+  // PLT-5: shows the next number a scheme would issue without issuing it. Numbers are only ever
+  // issued in-process, when a record is created (CLAUDE.md: "Entity codes come from PLT-5 — never
+  // generate identifiers inline"); there is no endpoint that takes one by hand, so the sequence
+  // has no gaps.
+  @RequirePermission(PermissionModule.ADMIN, PermissionAction.VIEW)
+  @Get('preview')
+  async preview(
     @CurrentTenant() tenantId: string,
-    @Body(new ZodValidationPipe(generateNumberRequestSchema)) dto: GenerateNumberRequest,
+    @Query(new ZodValidationPipe(previewNumberQuerySchema)) query: PreviewNumberQuery,
   ) {
-    const code = await this.numberingService.generateNumber(tenantId, dto.entityType, dto.departmentCode);
+    const code = await this.numberingService.previewNextNumber(tenantId, query.entityType, query.departmentCode);
     return { data: { code } };
   }
 }

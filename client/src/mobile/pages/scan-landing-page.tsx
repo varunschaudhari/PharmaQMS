@@ -1,6 +1,7 @@
 import type { DocVersionCheckData } from '@pharmaqms/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
+import { CHANGE_PASSWORD_PATH } from '../../app/protected-route';
 import { useAuth } from '../../features/auth/context/auth-context';
 import { extractErrorMessage } from '../../lib/api-error';
 import { checkDocVersion, resolveQrCode } from '../../lib/qr-api';
@@ -17,7 +18,7 @@ import { formatDateInZone } from '@pharmaqms/shared';
 // tenant-scoped session and hands off to the entity-type-specific mobile view.
 export function ScanLandingPage() {
   const { code } = useParams<{ code: string }>();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   // DOC-5: try the public check before demanding a login — a shop-floor scan of a printed SOP
   // must answer CURRENT/OBSOLETE with zero friction.
@@ -40,6 +41,11 @@ export function ScanLandingPage() {
     // Preserve the scanned target through login — after signing in the operator lands straight
     // back on this entity, not on the desktop home page.
     return <Navigate to={`/login?redirect=${encodeURIComponent(`/s/${code ?? ''}`)}`} replace />;
+  }
+  if (user?.passwordChangeRequired) {
+    // PLT-1 (SPEC.md §5.3): an expired or temporary password is changed first — this route has no
+    // ProtectedRoute — and the scanned target is kept through the change and the new sign-in.
+    return <Navigate to={`${CHANGE_PASSWORD_PATH}?redirect=${encodeURIComponent(`/s/${code ?? ''}`)}`} replace />;
   }
 
   return (

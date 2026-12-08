@@ -1,4 +1,5 @@
 import type {
+  ChangePasswordRequest,
   LoginRequest,
   LoginResponseData,
   RefreshRequest,
@@ -16,6 +17,11 @@ export async function loginRequest(payload: LoginRequest): Promise<LoginResponse
 export async function refreshRequest(payload: RefreshRequest): Promise<LoginResponseData> {
   const response = await apiClient.post('/auth/refresh', payload);
   return response.data.data;
+}
+
+// PLT-1 (SPEC.md §5.3): change one's own password (also how an expired or temporary one is replaced).
+export async function changePasswordRequest(payload: ChangePasswordRequest): Promise<void> {
+  await apiClient.post('/auth/change-password', payload);
 }
 
 // PLT-1 (SPEC.md §5.3/§7.3): resume an idle-locked session on a remembered device.

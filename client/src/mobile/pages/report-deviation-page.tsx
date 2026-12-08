@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { DeviationReportForm } from '../../features/deviations/components/deviation-report-form';
+import { CHANGE_PASSWORD_PATH } from '../../app/protected-route';
 import { useAuth } from '../../features/auth/context/auth-context';
 import { extractErrorMessage } from '../../lib/api-error';
 import { resolveQrCode } from '../../lib/qr-api';
@@ -14,19 +15,23 @@ const REPORTABLE: QualityLinkEntityType[] = ['Equipment', 'Room', 'MaterialLot']
 // desktop shell; the scanned entity is pre-filled and the "Logged in as" banner stays visible.
 export function ReportDeviationPage() {
   const { code = '' } = useParams<{ code: string }>();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
   const [created, setCreated] = useState<DeviationData | null>(null);
 
   const { data, isLoading: resolving, error } = useQuery({
     queryKey: ['qr-resolve', code],
     queryFn: () => resolveQrCode(code),
-    enabled: isAuthenticated && code.length > 0,
+    enabled: isAuthenticated && !user?.passwordChangeRequired && code.length > 0,
     retry: false,
   });
 
   if (isLoading) return null;
   if (!isAuthenticated) {
     return <Navigate to={`/login?redirect=${encodeURIComponent(`/s/${code}/report-deviation`)}`} replace />;
+  }
+  if (user?.passwordChangeRequired) {
+    // PLT-1 (SPEC.md §5.3): change an expired or temporary password first, keeping the scanned target.
+    return <Navigate to={`${CHANGE_PASSWORD_PATH}?redirect=${encodeURIComponent(`/s/${code}/report-deviation`)}`} replace />;
   }
 
   return (

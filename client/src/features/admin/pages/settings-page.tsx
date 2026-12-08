@@ -21,6 +21,8 @@ const EDITABLE_KEYS: Array<keyof EditableSettings> = [
   'idleLockMinutesRemembered',
   'notificationEmailMode',
   'trainingGracePeriodDays',
+  'trainingAssessmentPassMarkPercentage',
+  'trainingAssessmentMaxAttempts',
   'deviationDueDaysCritical',
   'deviationDueDaysMajor',
   'deviationDueDaysMinor',
@@ -116,6 +118,13 @@ export function SettingsPage() {
           <Section title="Training">
             <FormField label="Days before pending training is overdue" htmlFor="set-grace">
               <Input id="set-grace" type="number" min={1} value={form.trainingGracePeriodDays} onChange={number('trainingGracePeriodDays')} />
+            </FormField>
+            {/* TRN-6: "pass mark configurable". */}
+            <FormField label="Quiz pass mark (%)" htmlFor="set-pass-mark">
+              <Input id="set-pass-mark" type="number" min={1} max={100} value={form.trainingAssessmentPassMarkPercentage} onChange={number('trainingAssessmentPassMarkPercentage')} />
+            </FormField>
+            <FormField label="Quiz attempts before QA or the department head must allow more" htmlFor="set-max-attempts">
+              <Input id="set-max-attempts" type="number" min={1} max={20} value={form.trainingAssessmentMaxAttempts} onChange={number('trainingAssessmentMaxAttempts')} />
             </FormField>
           </Section>
 

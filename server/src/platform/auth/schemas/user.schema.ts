@@ -47,6 +47,11 @@ export class User {
   @Prop({ type: Date, default: () => new Date() })
   passwordChangedAt!: Date;
 
+  // PLT-1 (SPEC.md §5.3): the password was set by an administrator (new account or reset) and the
+  // user must replace it, so only they know it, before doing anything else.
+  @Prop({ default: false })
+  mustChangePassword!: boolean;
+
   // PLT-3 (SPEC.md §5.2): bcrypt hash of the user's own 6-digit signing PIN, used instead of the
   // password when the tenant signs with PINs. Never selected by default, never audited or returned.
   @Prop({ type: String, default: null, select: false })

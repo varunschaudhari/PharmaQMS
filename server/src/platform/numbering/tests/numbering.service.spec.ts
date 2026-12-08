@@ -98,6 +98,21 @@ describe('PLT-5 NumberingService', () => {
     expect(code).toBe(`TRN-${currentYear}-0001`);
   });
 
+  it('PLT-5: previewing the next number never uses it up, so the sequence keeps no gaps', async () => {
+    const tenant = tenantId();
+    await numberingService.createScheme({ tenantId: tenant, entityType: 'CAPA', prefix: 'CAPA', useDepartmentToken: false, paddingWidth: 4, yearlyReset: false });
+
+    expect(await numberingService.previewNextNumber(tenant, 'CAPA')).toBe('CAPA-0001');
+    expect(await numberingService.previewNextNumber(tenant, 'CAPA')).toBe('CAPA-0001');
+    expect(await numberingService.generateNumber(tenant, 'CAPA')).toBe('CAPA-0001');
+    expect(await numberingService.previewNextNumber(tenant, 'CAPA')).toBe('CAPA-0002');
+    expect(await numberingService.generateNumber(tenant, 'CAPA')).toBe('CAPA-0002');
+    // Iron Rule 5: another tenant's preview starts from its own (empty) sequence.
+    const other = tenantId();
+    await numberingService.createScheme({ tenantId: other, entityType: 'CAPA', prefix: 'CAPA', useDepartmentToken: false, paddingWidth: 4, yearlyReset: false });
+    expect(await numberingService.previewNextNumber(other, 'CAPA')).toBe('CAPA-0001');
+  });
+
   it('PLT-5: rejects generation for an entityType with no configured scheme', async () => {
     await expect(numberingService.generateNumber(tenantId(), 'UNKNOWN')).rejects.toThrow(AppException);
   });

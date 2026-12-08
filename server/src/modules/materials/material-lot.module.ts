@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
+import { AuditAccessRegistry } from '../../platform/audit/audit-access.registry';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuditModule } from '../../platform/audit/audit.module';
 import { EsignModule } from '../../platform/esign/esign.module';
@@ -21,4 +22,11 @@ import { MaterialLot, MaterialLotSchema } from './schemas/material-lot.schema';
   providers: [MaterialLotService],
   exports: [MaterialLotService],
 })
-export class MaterialsModule {}
+export class MaterialsModule implements OnModuleInit {
+  constructor(private readonly auditAccess: AuditAccessRegistry) {}
+
+  // PLT-2: a lot's audit trail is readable by those who can view material lots.
+  onModuleInit(): void {
+    this.auditAccess.register('MaterialLot', 'materials:view');
+  }
+}

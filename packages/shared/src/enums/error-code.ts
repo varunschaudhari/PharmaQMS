@@ -16,6 +16,9 @@ export enum ErrorCode {
   SIGNING_PIN_NOT_SET = 'SIGNING_PIN_NOT_SET',
   // PLT-1 (SPEC.md §5.3): the session ended (idle timeout, sign-out, or no server session).
   SESSION_EXPIRED = 'SESSION_EXPIRED',
+  // PLT-1 (SPEC.md §5.3): the password has expired or was set by an administrator; everything except
+  // changing it (and signing out) is refused until it is changed.
+  PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED',
   // PLT-1 (SPEC.md §7.3): a remembered device's session is idle-locked until POST /auth/unlock.
   SESSION_LOCKED = 'SESSION_LOCKED',
 }

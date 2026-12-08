@@ -43,7 +43,7 @@ export function NumberingSchemesPage() {
       const code = await previewNumber(scheme.entityType, scheme.useDepartmentToken ? 'QA' : undefined);
       setPreview(code);
     } catch (err) {
-      setError(extractErrorMessage(err) ?? 'Failed to generate a preview number.');
+      setError(extractErrorMessage(err) ?? 'Failed to show the next number.');
     }
   }
 
@@ -85,7 +85,7 @@ export function NumberingSchemesPage() {
         </Button>
       </form>
       {error && <p className="text-sm text-danger-600">{error}</p>}
-      {preview && <p className="text-sm text-neutral-700">Preview: {preview}</p>}
+      {preview && <p className="text-sm text-neutral-700">Next number: {preview} (shown only; no number is used up)</p>}
 
       <Table>
         <thead>

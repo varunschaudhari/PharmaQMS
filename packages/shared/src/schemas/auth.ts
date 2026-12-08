@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { PasswordPolicy } from '../types/auth';
+import { changeReasonSchema } from './change-reason';
 
 export const loginRequestSchema = z.object({
   // PLT-1: tenantId is client-supplied only at this unauthenticated boundary — there is no
@@ -25,6 +26,14 @@ export const changePasswordRequestSchema = z.object({
   newPassword: z.string().min(1, 'newPassword is required'),
 });
 export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
+
+// PLT-1 (SPEC.md §5.3): an administrator sets a temporary password (forgotten password, or one
+// that may be known to someone else). The user must replace it at their next sign-in.
+export const resetUserPasswordRequestSchema = z.object({
+  temporaryPassword: z.string().min(1, 'A temporary password is required.'),
+  reason: changeReasonSchema,
+});
+export type ResetUserPasswordRequest = z.infer<typeof resetUserPasswordRequestSchema>;
 
 // PLT-1 (SPEC.md §5.3/§7.3): unlocking a remembered device's idle-locked session — the signed-in
 // user re-enters their password; failures count toward lockout like any other re-authentication.

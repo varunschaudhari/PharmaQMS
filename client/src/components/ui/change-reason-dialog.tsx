@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { extractErrorMessage } from '../../lib/api-error';
 import { Button } from './button';
 import { Textarea } from './form-controls';
@@ -10,12 +10,16 @@ export interface ChangeReasonDialogProps {
   confirmLabel?: string;
   onConfirm: (reason: string) => Promise<void>;
   onCancel: () => void;
+  // Extra fields the change needs besides its reason (e.g. a temporary password), shown above it.
+  children?: ReactNode;
+  // True while those extra fields are not yet complete.
+  confirmDisabled?: boolean;
 }
 
 // SPEC.md §5.1: every edit or status change to a live record carries a mandatory "why", recorded
 // on the audit event. One prompt for every such action, so the rule (non-blank, trimmed, can't be
 // skipped, can't be dismissed mid-save) is implemented once.
-export function ChangeReasonDialog({ title, description, confirmLabel = 'Save', onConfirm, onCancel }: ChangeReasonDialogProps) {
+export function ChangeReasonDialog({ title, description, confirmLabel = 'Save', onConfirm, onCancel, children, confirmDisabled = false }: ChangeReasonDialogProps) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -23,7 +27,7 @@ export function ChangeReasonDialog({ title, description, confirmLabel = 'Save', 
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!trimmed) return;
+    if (!trimmed || confirmDisabled) return;
     setError(null);
     setIsSubmitting(true);
     try {
@@ -38,6 +42,7 @@ export function ChangeReasonDialog({ title, description, confirmLabel = 'Save', 
   return (
     <Modal title={title} description={description} onClose={onCancel} dismissible={!isSubmitting} widthClassName="max-w-md">
       <form onSubmit={handleSubmit} className="space-y-3">
+        {children}
         <div>
           <label htmlFor="change-reason" className="block text-sm font-medium text-neutral-700">
             Reason for change <span className="text-danger-600">*</span>
@@ -58,7 +63,7 @@ export function ChangeReasonDialog({ title, description, confirmLabel = 'Save', 
           <Button type="button" variant="secondary" onClick={onCancel} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={!trimmed} isLoading={isSubmitting}>
+          <Button type="submit" variant="primary" disabled={!trimmed || confirmDisabled} isLoading={isSubmitting}>
             {confirmLabel}
           </Button>
         </div>

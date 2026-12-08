@@ -40,6 +40,9 @@ export interface AccessTokenPayload {
   signatureCredential?: CredentialType;
   // PLT-1 (SPEC.md §5.3): the server-side session this token belongs to (idle enforcement).
   sid?: string;
+  // PLT-1 (SPEC.md §5.3): the password expired or is a temporary one an administrator set — the
+  // client sends the user to change it. The server checks the account itself on every request.
+  pcr?: boolean;
   iat?: number;
   exp?: number;
 }
@@ -81,6 +84,8 @@ export interface AuthenticatedUser {
   isPlatformAdmin: boolean;
   // PLT-1 (SPEC.md §5.3): the server-side session id (from the access token's `sid`).
   sessionId?: string;
+  // PLT-1 (SPEC.md §5.3): the password must be changed before anything else can be done.
+  passwordChangeRequired?: boolean;
 }
 
 // PLT-1: requests the client makes on its own (polling) carry this header so they never count as

@@ -6,10 +6,43 @@
 # this one, so plain `docker compose ...` commands on the server include it. Runbook:
 # ops/staging/README.md.
 services:
+  # SPEC §5.1 ("insert-only privileges" for the audit trail): the database requires authentication,
+  # and the application's account may only read and insert in the audit trail and the other
+  # append-only collections (role pharmaqmsApp, kept in step by ops/staging/sync-db-role.sh).
+  mongo:
+    command: ['--auth']
+
   server:
     environment:
       # PLT-7: QR codes encode https://{host}/s/{code}.
       APP_BASE_URL: https://${STAGING_HOST:?set STAGING_HOST in .env}
+      MONGODB_URI: mongodb://pharmaqms_app:${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD in .env}@mongo:27017/pharmaqms?authSource=pharmaqms
+      # The account cannot create collections or indexes (db-indexes does); the server checks at
+      # start-up that the database is ready for this release and refuses to start otherwise.
+      MONGODB_RESTRICTED_ACCOUNT: '1'
+
+  # SPEC §5.1: creates the collections and indexes the release needs, as the database
+  # administrator, before the new server starts: `docker compose run --rm db-indexes`
+  # (ops/staging/update.sh). Only adds; safe to repeat.
+  db-indexes:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    profiles: ['maintenance']
+    env_file:
+      - server/.env
+    environment:
+      MONGODB_URI: mongodb://pharmaqms_admin:${MONGO_ADMIN_PASSWORD:?set MONGO_ADMIN_PASSWORD in .env}@mongo:27017/pharmaqms?authSource=admin
+      JOBS_ENABLED: 'false'
+      REDIS_URL: redis://redis:6379
+    command: ['node', 'server/dist/scripts/create-indexes.js']
+    depends_on:
+      - mongo
+
+  # The nightly dump uses its own account (MongoDB's built-in backup role).
+  backup:
+    environment:
+      MONGO_URI: mongodb://pharmaqms_backup:${MONGO_BACKUP_PASSWORD:?set MONGO_BACKUP_PASSWORD in .env}@mongo:27017/pharmaqms?authSource=admin
 
   client:
     build:
@@ -49,7 +82,8 @@ services:
       - server/.env
     environment:
       NODE_ENV: development
-      MONGODB_URI: mongodb://mongo:27017/pharmaqms
+      MONGODB_URI: mongodb://pharmaqms_app:${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD in .env}@mongo:27017/pharmaqms?authSource=pharmaqms
+      MONGODB_RESTRICTED_ACCOUNT: '1'
       REDIS_URL: redis://redis:6379
       APP_BASE_URL: https://${STAGING_HOST}
       SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:?set SEED_DEMO_PASSWORD in .env}

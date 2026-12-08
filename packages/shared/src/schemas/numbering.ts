@@ -17,8 +17,10 @@ export const updateNumberingSchemeRequestSchema = z.object({
 });
 export type UpdateNumberingSchemeRequest = z.infer<typeof updateNumberingSchemeRequestSchema>;
 
-export const generateNumberRequestSchema = z.object({
+// PLT-5: the next number a scheme would issue, WITHOUT issuing it (a preview must never consume a
+// number: that would leave a gap in the regulated sequence).
+export const previewNumberQuerySchema = z.object({
   entityType: z.string().min(1, 'entityType is required'),
   departmentCode: z.string().min(1).optional(),
 });
-export type GenerateNumberRequest = z.infer<typeof generateNumberRequestSchema>;
+export type PreviewNumberQuery = z.infer<typeof previewNumberQuerySchema>;

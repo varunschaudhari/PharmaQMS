@@ -1,4 +1,5 @@
 import { Module, OnModuleInit } from '@nestjs/common';
+import { AuditAccessRegistry } from '../../platform/audit/audit-access.registry';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuditModule } from '../../platform/audit/audit.module';
 import { DueDateScannerRegistry } from '../../platform/notifications/due-date/due-date-scanner.registry';
@@ -36,6 +37,7 @@ import { RoomCleaningSchedule, RoomCleaningScheduleSchema } from './schemas/room
 })
 export class RoomsModule implements OnModuleInit {
   constructor(
+    private readonly auditAccess: AuditAccessRegistry,
     // PLT-6 NotificationsModule is global — injectable without importing the dynamic module.
     private readonly scannerRegistry: DueDateScannerRegistry,
     private readonly cleaningScanner: RoomCleaningScanner,
@@ -43,6 +45,8 @@ export class RoomsModule implements OnModuleInit {
 
   // QRX-1: register the cleaning-due scanner into the PLT-6 daily-scan framework.
   onModuleInit(): void {
+    // PLT-2: a room's audit trail is readable by those who can view rooms.
+    this.auditAccess.register('Room', 'rooms:view');
     this.scannerRegistry.register(this.cleaningScanner);
   }
 }

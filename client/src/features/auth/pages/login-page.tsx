@@ -5,7 +5,9 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/form-controls';
 import { FormField } from '../../../components/ui/form-field';
 import { BRAND_NAME, Logo } from '../../../components/ui/logo';
+import { extractErrorCode, extractErrorMessage } from '../../../lib/api-error';
 import { useAuth } from '../context/auth-context';
+import { safeRedirectTarget } from '../../../lib/safe-redirect';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -22,7 +24,9 @@ export function LoginPage() {
       ? 'You were signed out after a period of inactivity. Sign in again to continue.'
       : reason === 'locked'
         ? 'This account is locked after too many failed password attempts. Try again later or contact your administrator.'
-        : null;
+        : reason === 'password-changed'
+          ? 'Your password was changed. Sign in with your new password.'
+          : null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -32,11 +36,11 @@ export function LoginPage() {
       await login(email, password, rememberDevice);
       // PLT-7: preserve a scanned /s/:code target through login. In-app relative paths only —
       // an absolute URL here would be an open-redirect hole.
-      const redirect = searchParams.get('redirect');
-      const target = redirect && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/';
-      navigate(target, { replace: true });
-    } catch {
-      setError('Invalid email or password.');
+      navigate(safeRedirectTarget(searchParams.get('redirect')) ?? '/', { replace: true });
+    } catch (err) {
+      // A deactivated or locked account is named (only after the password checked out, for the former).
+      const code = extractErrorCode(err);
+      setError(code === 'AUTH_ACCOUNT_INACTIVE' || code === 'AUTH_ACCOUNT_LOCKED' ? (extractErrorMessage(err) ?? 'Invalid email or password.') : 'Invalid email or password.');
     } finally {
       setIsSubmitting(false);
     }

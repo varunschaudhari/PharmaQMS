@@ -1,4 +1,5 @@
 import { Module, OnModuleInit } from '@nestjs/common';
+import { AuditAccessRegistry } from '../../platform/audit/audit-access.registry';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PdfModule } from '../../common/pdf/pdf.module';
 import { StorageModule } from '../../common/storage/storage.module';
@@ -80,6 +81,7 @@ import { TrainingSyncListener } from './training-sync.listener';
 })
 export class TrainingModule implements OnModuleInit {
   constructor(
+    private readonly auditAccess: AuditAccessRegistry,
     // PLT-6 NotificationsModule is global — injectable without importing the dynamic module.
     private readonly scannerRegistry: DueDateScannerRegistry,
     private readonly overdueScanner: TrainingOverdueScanner,
@@ -89,6 +91,10 @@ export class TrainingModule implements OnModuleInit {
 
   // TRN-5: register the overdue-training scanner into the PLT-6 daily-scan framework.
   onModuleInit(): void {
+    // PLT-2: training audit trails are readable by those who can view training.
+    for (const entityType of ['TrainingAssignment', 'TrainingAssessment', 'TrainingSession', 'ExternalTrainingRecord']) {
+      this.auditAccess.register(entityType, 'training:view');
+    }
     this.scannerRegistry.register(this.overdueScanner);
     // PLT-6 repair: re-send training assignments to Quality's local copy (CAPA-6, CHG-7).
     this.scheduledTasks.register({
