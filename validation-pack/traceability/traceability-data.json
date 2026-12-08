@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T04:22:56.729Z",
+  "generatedAt": "2026-12-08T06:05:31.093Z",
   "requirements": [
     {
       "id": "CAPA-1",
@@ -691,7 +691,7 @@
       "id": "DEV-2",
       "priority": "P0",
       "description": "Report from the shop floor: a \"Report deviation\" action on the QR status cards for equipment, rooms and lots, pre-filled with the scanned entity.",
-      "testCount": 5,
+      "testCount": 6,
       "tests": [
         {
           "file": "server/src/modules/quality/tests/quality.e2e-spec.ts",
@@ -702,6 +702,11 @@
           "file": "client/src/mobile/pages/report-deviation-page.test.tsx",
           "kind": "describe",
           "name": "DEV-2 shop-floor \"Report deviation\" (/s/:code/report-deviation)"
+        },
+        {
+          "file": "client/src/mobile/pages/report-deviation-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1 DEV-2: a signed-in user whose password must be changed is sent to change it first, keeping the report form as the target"
         },
         {
           "file": "client/src/mobile/pages/report-deviation-page.test.tsx",
@@ -2712,7 +2717,7 @@
       "id": "PLT-1",
       "priority": "P0",
       "description": "Login, JWT, roles, permission matrix, lockout, session policy",
-      "testCount": 119,
+      "testCount": 123,
       "tests": [
         {
           "file": "server/src/common/guards/jwt-auth.guard.spec.ts",
@@ -2918,6 +2923,11 @@
           "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-1: signing in to a deactivated account names it only after the password checks out, and the refusal is audited"
+        },
+        {
+          "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1 (SPEC §7.3): a locked shop-floor device whose password has expired can be unlocked, and then the password changed"
         },
         {
           "file": "server/src/platform/auth/tests/auth.e2e-spec.ts",
@@ -3237,6 +3247,11 @@
         {
           "file": "client/src/features/auth/pages/change-password-page.test.tsx",
           "kind": "it",
+          "name": "PLT-1 PLT-7: a scanned target is carried through the change to the new sign-in; an outside address is dropped"
+        },
+        {
+          "file": "client/src/features/auth/pages/change-password-page.test.tsx",
+          "kind": "it",
           "name": "PLT-1: the server explains a refusal (e.g. the new password matches the current one)"
         },
         {
@@ -3308,6 +3323,16 @@
           "file": "client/src/lib/session-activity.test.ts",
           "kind": "it",
           "name": "PLT-1: a remembered (shop-floor) device locks after the shorter limit instead of logging out"
+        },
+        {
+          "file": "client/src/mobile/pages/report-deviation-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1 DEV-2: a signed-in user whose password must be changed is sent to change it first, keeping the report form as the target"
+        },
+        {
+          "file": "client/src/mobile/pages/scan-landing-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1 PLT-7: a signed-in user whose password must be changed is sent to change it first, keeping the scanned target"
         }
       ]
     },
@@ -3315,8 +3340,33 @@
       "id": "PLT-2",
       "priority": "P0",
       "description": "Single `auditEvents` writer used by all modules; per-record history API; export",
-      "testCount": 71,
+      "testCount": 77,
       "tests": [
+        {
+          "file": "server/src/common/database/database-readiness.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-2 SPEC §5.1: app-role.js lists exactly the collections the code treats as append-only, and grants no collection or index creation"
+        },
+        {
+          "file": "server/src/common/database/database-readiness.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-2 SPEC §5.1: the restricted account cannot add a TTL index to the audit trail, or edit it"
+        },
+        {
+          "file": "server/src/common/database/database-readiness.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-2 SPEC §5.1: the server refuses to start if an append-only collection has an index that would delete documents"
+        },
+        {
+          "file": "server/src/common/database/database-readiness.spec.ts",
+          "kind": "it",
+          "name": "PLT-2 SPEC §5.1: an append-only collection the account could edit, delete from or index is reported"
+        },
+        {
+          "file": "server/src/common/database/database-readiness.spec.ts",
+          "kind": "it",
+          "name": "PLT-2 SPEC §5.1: an append-only collection MongoDB would delete documents from (TTL index, capped) is reported"
+        },
         {
           "file": "server/src/common/interceptors/audit-trail.interceptor.spec.ts",
           "kind": "describe",
@@ -3331,6 +3381,11 @@
           "file": "server/src/common/interceptors/audit-trail.interceptor.spec.ts",
           "kind": "it",
           "name": "PLT-2: records the audit event and strips `audit` from the response"
+        },
+        {
+          "file": "server/src/common/interceptors/audit-trail.interceptor.spec.ts",
+          "kind": "it",
+          "name": "PLT-2 PLT-8: platform support can record into the changed site's trail; anyone else's event stays in their own tenant"
         },
         {
           "file": "server/src/common/interceptors/audit-trail.interceptor.spec.ts",
@@ -5130,7 +5185,7 @@
       "id": "PLT-7",
       "priority": "P0",
       "description": "Generate/resolve short codes → entity; label PDF sheets; scan landing router `/s/:code`",
-      "testCount": 28,
+      "testCount": 32,
       "tests": [
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
@@ -5248,9 +5303,24 @@
           "name": "PLT-7: every icon the manifest references exists in public/"
         },
         {
+          "file": "client/src/features/auth/pages/change-password-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1 PLT-7: a scanned target is carried through the change to the new sign-in; an outside address is dropped"
+        },
+        {
           "file": "client/src/features/test-records/pages/test-record-detail-page.test.tsx",
           "kind": "it",
           "name": "PLT-2 PLT-3 PLT-4 PLT-5 PLT-7: shows number, signatures, history, QR block, and submits for approval"
+        },
+        {
+          "file": "client/src/lib/safe-redirect.test.ts",
+          "kind": "describe",
+          "name": "PLT-7 redirect after sign-in"
+        },
+        {
+          "file": "client/src/lib/safe-redirect.test.ts",
+          "kind": "it",
+          "name": "PLT-7: follows in-app paths only (no open redirect)"
         },
         {
           "file": "client/src/mobile/pages/scan-landing-page.test.tsx",
@@ -5261,6 +5331,11 @@
           "file": "client/src/mobile/pages/scan-landing-page.test.tsx",
           "kind": "it",
           "name": "PLT-7: an unauthenticated scan redirects to login PRESERVING the scanned target"
+        },
+        {
+          "file": "client/src/mobile/pages/scan-landing-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1 PLT-7: a signed-in user whose password must be changed is sent to change it first, keeping the scanned target"
         },
         {
           "file": "client/src/mobile/pages/scan-landing-page.test.tsx",
@@ -5278,8 +5353,13 @@
       "id": "PLT-8",
       "priority": "P0",
       "description": "Tenant provisioning, user CRUD, department master, role assignment",
-      "testCount": 73,
+      "testCount": 80,
       "tests": [
+        {
+          "file": "server/src/common/interceptors/audit-trail.interceptor.spec.ts",
+          "kind": "it",
+          "name": "PLT-2 PLT-8: platform support can record into the changed site's trail; anyone else's event stays in their own tenant"
+        },
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
           "kind": "describe",
@@ -5349,6 +5429,21 @@
           "file": "server/src/modules/training/tests/training.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-8 tenant isolation: an outsider sees no assignments and cannot reach this tenant\\'s training data"
+        },
+        {
+          "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-8: platform support accounts"
+        },
+        {
+          "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-8: a site administrator cannot reset the password or signing PIN of, re-role, or deactivate a platform support account"
+        },
+        {
+          "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-8: removing platform support status takes effect on the next request, not when the token expires"
         },
         {
           "file": "server/src/platform/auth/tests/auth.service.spec.ts",
@@ -5554,6 +5649,21 @@
           "file": "server/src/platform/tenant/tests/user-admin.service.spec.ts",
           "kind": "it",
           "name": "PLT-8: listRoles() returns only the tenant\\'s own roles"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/user-admin.service.spec.ts",
+          "kind": "describe",
+          "name": "PLT-8: a site administrator cannot take over a platform support account"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/user-admin.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-8: resetting its password, clearing its signing PIN, or changing its role or status is refused and nothing changes"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/user-admin.service.spec.ts",
+          "kind": "it",
+          "name": "PLT-8: another platform support account can still manage it"
         },
         {
           "file": "client/src/app/platform-admin-route.test.tsx",

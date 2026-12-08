@@ -50,15 +50,16 @@ GitHub until 2027-03-07) is the evidence for everything merged up to then, inclu
 §2. Every earlier run failed at "Server tests" even though every test passed: Jest could not write
 its report because the `test-evidence` folder did not exist yet. The workflow now creates it first.
 
-**Not yet in CI.** The branch `platform-hardening-2026-12-08` (the platform-layer review fixes in
-`CHANGELOG.md`, 2026-12-08) has not been pushed. Local runs (Node.js 24):
+**Not yet in CI.** The branch `platform-hardening-2026-12-08` (the platform-layer review fixes and
+the second-review fixes in `CHANGELOG.md`, 2026-12-08) is not merged, and its second-review commits
+have not been pushed. Local runs (Node.js 24):
 
 | Check | Result |
 |---|---|
-| Server tests | 115 suites, 821 tests, all passing |
-| Client tests | 69 files, 255 tests, all passing |
+| Server tests | 117 suites, 839 tests, all passing (including the restricted-database-account tests against MongoDB with authentication) |
+| Client tests | 70 files, 259 tests, all passing |
 | Lint | 0 errors; the remaining warnings pre-date these changes |
-| Traceability | Generated from 184 test files: 47 of 47 P0 requirements covered, and 65 of the 66 requirements in SPEC.md §6.1 and §7. The exception is DOC-10 (P2, in-app editor), deferred by SPEC: "v1 = file upload only" |
+| Traceability | Generated from 187 test files: 47 of 47 P0 requirements covered, and 65 of the 66 requirements in SPEC.md §6.1 and §7. The exception is DOC-10 (P2, in-app editor), deferred by SPEC: "v1 = file upload only" |
 
 Local results are not release evidence. Once the branch is merged and CI passes, archive that run's
 artifact as in §2 and record its run URL in the release's CHANGELOG row. Details:

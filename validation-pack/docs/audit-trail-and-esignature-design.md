@@ -29,12 +29,21 @@ Password hashes are never included.
 - **In the database (SPEC §5.1 "insert-only privileges").** On staging and production MongoDB
   requires authentication. The application's account (`pharmaqms_app`, role `pharmaqmsApp`) may
   read and insert in every collection, but update and delete only outside those five collections,
-  so even code that bypassed the plugin could not change them. Backups use a separate account
-  (MongoDB's `backup` role), and an administrator account is kept for maintenance only.
-  `ops/mongo/app-role.js` defines the role. `ops/staging/sync-db-role.sh` runs it before and after
-  every deploy; with `--check` it tries to update and delete in each protected collection as the
-  application account and expects to be refused. This was run on staging on 2026-12-08: all ten
-  attempts were refused. (Local development runs without database authentication.)
+  so even code that bypassed the plugin could not change them. Nor can it create indexes: an index
+  with `expireAfterSeconds` (TTL) on the audit trail would make MongoDB delete events by itself.
+  Collections and indexes are created before each release starts by the db-indexes step, run as
+  the administrator. Backups use a separate account (MongoDB's `backup` role), and the
+  administrator account is used only for the db-indexes step and maintenance.
+  `ops/mongo/app-role.js` defines the role. `ops/staging/update.sh` runs each release in order:
+  db-indexes, the role sync (`ops/staging/sync-db-role.sh`), start, then the sync with `--check`,
+  which tries to update, delete and add a TTL index in each protected collection as the
+  application account and expects to be refused.
+- **At server start-up.** With the restricted account, the server checks the database before it
+  starts: every collection and index the release needs exists; the append-only collections give
+  the account no right to update, delete, index or drop them; none of them is capped or has an
+  index that expires documents; and the other collections can be edited. If any check fails it
+  logs the problem and does not start. (Local development runs without database authentication
+  and without this check.)
 
 **Reason for change.** A reason is mandatory, rejected at the API edge if blank, and stored on the
 audit event for every edit or status change of a live master record:
@@ -299,6 +308,9 @@ as {name}" banner and a fast "Switch user" button appear on the shop-floor scan 
   a forgotten or possibly known password. The reset needs a reason and is audited (`password_reset`)
   without the password itself. It ends the user's sessions and clears any lockout. It is refused for
   one's own account, which uses Change password instead.
+- **Platform support accounts** can reach every site, so a site administrator cannot reset their
+  password or signing PIN, or change their role, status or details (403). Only another platform
+  support account can. Platform-support status is re-read on every request, like the role.
 - **Signing in to a deactivated account** says so only after the password checks out, so a guess
   never learns whether an account exists; the refusal is audited. A locked account is named before
   the password is checked, because checking it while locked would let an attacker keep guessing.
@@ -330,6 +342,8 @@ unlock. Locking invalidates outstanding refresh tokens, and every failure and lo
     refresh cannot revive it;
   - a remembered-device session idle past its limit is locked (423 `SESSION_LOCKED`); only
     `POST /auth/unlock` (or signing out) is accepted until the user re-enters their password.
+    Unlocking is allowed even when the password must be changed, so a locked shop-floor device
+    whose password has expired can unlock and then change it.
 - Requests the client makes on its own (notification polling) are marked as background and never
   count as activity. Real user activity that makes no request (reading, scrolling) is reported by a
   heartbeat at most once a minute.

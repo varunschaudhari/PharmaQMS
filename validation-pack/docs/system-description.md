@@ -46,7 +46,7 @@ design partner confirms them against their SOPs; see *phase2-readiness.md*.
 |---|---|
 | Client | React 18, Vite, Tailwind, TanStack Query, React Router |
 | Server | Node.js 20 or later, NestJS 10, Mongoose, zod validation, Puppeteer (PDF), `qrcode` |
-| Data | MongoDB 7, with authentication on staging and production: the application's account can only read and insert in the audit trail and the other append-only collections (SPEC §5.1); Redis 7 for BullMQ job queues: notification delivery, the daily due-date scans, and scheduled tasks every 5 minutes (document effective-date release; daily re-send of the data other modules copy; daily closing of training that is no longer required) |
+| Data | MongoDB 7, with authentication on staging and production: the application's account can only read and insert in the audit trail and the other append-only collections (SPEC §5.1), and cannot create collections or indexes. A db-indexes step creates them as the administrator before each release starts, and the server checks the database at start-up and refuses to start if anything is missing or the account's rights are wrong; Redis 7 for BullMQ job queues: notification delivery, the daily due-date scans, and scheduled tasks every 5 minutes (document effective-date release; daily re-send of the data other modules copy; daily closing of training that is no longer required) |
 | Shared | `packages/shared` — types, enums, zod schemas and state-transition maps used by both client and server |
 | Deployment | Docker Compose (`mongo`, `redis`, `server`, `client`, `backup`, and the opt-in `backup-offsite`); optional Cloudflare tunnel overlay. Host ports bind to 127.0.0.1 only. |
 

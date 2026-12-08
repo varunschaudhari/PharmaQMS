@@ -78,9 +78,11 @@ evidence.
    compose network, see the header of `restore.sh`. Where the database requires authentication,
    the URI must use the administrator account (`pharmaqms_admin`, password in `.env`): the
    application's account cannot drop or rewrite the audit trail, by design. Afterwards run
-   `sh ops/staging/sync-db-role.sh --check`.
+   `docker compose run --rm db-indexes` (a backup from an older release may lack newer indexes),
+   `sh ops/staging/sync-db-role.sh` and `sh ops/staging/sync-db-role.sh --check`.
 5. Restore the uploaded-files storage to the same point in time (see §5).
-6. Start `server`. Spot-check a document, an equipment record and their History tabs. Confirm the
+6. Start `server`. It checks the database first and does not start if a collection, an index or
+   an account right is missing (`docker compose logs server` names it). Spot-check a document, an equipment record and their History tabs. Confirm the
    newest audit events date from just before the backup time.
 7. Record the incident, the archive used and the data-loss window in the validation-pack change
    log or incident log.
