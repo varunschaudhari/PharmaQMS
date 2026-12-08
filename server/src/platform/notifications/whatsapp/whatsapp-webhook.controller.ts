@@ -79,12 +79,12 @@ export class WhatsAppWebhookController {
     return 'ok';
   }
 
-  // Dev convenience: if no app secret is configured, accept unsigned payloads (console/file
-  // transports never receive real Meta callbacks anyway). Production ('meta' transport) should
-  // always set WHATSAPP_APP_SECRET.
+  // Without WHATSAPP_APP_SECRET, unsigned payloads are accepted only by the dev transports (console
+  // and file never receive real Meta callbacks). With the real 'meta' transport a missing secret
+  // means nothing can be verified, so every callback is refused.
   private verifySignature(request: RawBodyRequest<Request>): boolean {
     if (!this.config.appSecret) {
-      return true;
+      return this.config.transport !== 'meta';
     }
     const signatureHeader = request.headers['x-hub-signature-256'];
     if (typeof signatureHeader !== 'string' || !request.rawBody) {
