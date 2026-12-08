@@ -9,6 +9,7 @@ import request from 'supertest';
 import { AppModule } from '../../../app.module';
 import { AllExceptionsFilter } from '../../../common/filters/all-exceptions.filter';
 import { AuditService } from '../../audit/audit.service';
+import { NumberingService } from '../../numbering/numbering.service';
 import { AuditEvent, AuditEventDocument } from '../../audit/schemas/audit-event.schema';
 import { Role, RoleDocument } from '../../auth/schemas/role.schema';
 import { User, UserDocument } from '../../auth/schemas/user.schema';
@@ -130,6 +131,18 @@ describe('PLT-8 DEV-3 tenant Settings screen API and PLT-1 new-module grant', ()
 
     const other = await request(server()).get('/api/v1/settings').set('Authorization', `Bearer ${otherAdminToken}`);
     expect(other.body.data.deviationDueDaysMajor).toBe(30);
+  });
+
+  it('PLT-5: the next number can be previewed (admin:view) without using it up; no endpoint takes a number by hand', async () => {
+    await app.get(NumberingService).createScheme({ tenantId, entityType: 'PRV', prefix: 'PRV', useDepartmentToken: false, paddingWidth: 3, yearlyReset: false });
+    for (let i = 0; i < 2; i += 1) {
+      const preview = await request(server()).get('/api/v1/numbering/preview?entityType=PRV').set('Authorization', `Bearer ${viewerToken}`);
+      expect(preview.status).toBe(HttpStatus.OK);
+      expect(preview.body.data.code).toBe('PRV-001');
+    }
+    const manual = await request(server()).post('/api/v1/numbering/generate').set('Authorization', `Bearer ${adminToken}`).send({ entityType: 'PRV' });
+    expect(manual.status).toBe(HttpStatus.NOT_FOUND);
+    expect(await app.get(NumberingService).generateNumber(tenantId, 'PRV')).toBe('PRV-001');
   });
 
   it('PLT-1 / PLT-8: the release grant gives new modules only to roles that administer roles — audited, and idempotent', async () => {

@@ -81,6 +81,23 @@ export class NumberingService implements OnModuleInit {
   // findOneAndUpdate $inc/upsert against the unique (tenantId, entityType, departmentCode, year)
   // counter key. See numbering-counter.schema.ts for why this is safe under concurrency.
   async generateNumber(tenantId: string, entityType: string, departmentCode?: string): Promise<string> {
+    const { scheme, key } = await this.counterScope(tenantId, entityType, departmentCode);
+    const counter = await this.counterModel.findOneAndUpdate(key, { $inc: { lastNumber: 1 } }, { upsert: true, new: true });
+    return formatCode(scheme, counter.lastNumber, key.departmentCode, key.year);
+  }
+
+  // PLT-5: the number generateNumber() would issue next, read without incrementing the counter.
+  async previewNextNumber(tenantId: string, entityType: string, departmentCode?: string): Promise<string> {
+    const { scheme, key } = await this.counterScope(tenantId, entityType, departmentCode);
+    const counter = await this.counterModel.findOne(key);
+    return formatCode(scheme, (counter?.lastNumber ?? 0) + 1, key.departmentCode, key.year);
+  }
+
+  private async counterScope(
+    tenantId: string,
+    entityType: string,
+    departmentCode?: string,
+  ): Promise<{ scheme: NumberingSchemeDocument; key: { tenantId: string; entityType: string; departmentCode: string | null; year: number | null } }> {
     const normalizedEntityType = entityType.toUpperCase();
     const scheme = await this.schemeModel.findOne({ tenantId, entityType: normalizedEntityType });
     if (!scheme) {
@@ -101,14 +118,7 @@ export class NumberingService implements OnModuleInit {
 
     const year = scheme.yearlyReset ? new Date().getUTCFullYear() : null;
     const departmentKey = scheme.useDepartmentToken ? (departmentCode as string).toUpperCase() : null;
-
-    const counter = await this.counterModel.findOneAndUpdate(
-      { tenantId, entityType: normalizedEntityType, departmentCode: departmentKey, year },
-      { $inc: { lastNumber: 1 } },
-      { upsert: true, new: true },
-    );
-
-    return formatCode(scheme, counter.lastNumber, departmentKey, year);
+    return { scheme, key: { tenantId, entityType: normalizedEntityType, departmentCode: departmentKey, year } };
   }
 }
 

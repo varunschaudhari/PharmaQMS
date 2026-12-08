@@ -98,8 +98,9 @@ export async function updateNumberingScheme(
   return response.data.data;
 }
 
+// PLT-5: the next number a scheme would issue, without issuing it.
 export async function previewNumber(entityType: string, departmentCode?: string): Promise<string> {
-  const response = await apiClient.post('/numbering/generate', { entityType, departmentCode });
+  const response = await apiClient.get('/numbering/preview', { params: { entityType, departmentCode } });
   return response.data.data.code;
 }
 

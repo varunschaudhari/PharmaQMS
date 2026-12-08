@@ -2,8 +2,8 @@
 export {
   createNumberingSchemeRequestSchema,
   updateNumberingSchemeRequestSchema,
-  generateNumberRequestSchema,
+  previewNumberQuerySchema,
   type CreateNumberingSchemeRequest,
   type UpdateNumberingSchemeRequest,
-  type GenerateNumberRequest,
+  type PreviewNumberQuery,
 } from '@pharmaqms/shared';
