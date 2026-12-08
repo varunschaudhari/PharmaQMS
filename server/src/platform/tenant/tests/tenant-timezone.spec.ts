@@ -45,7 +45,7 @@ describe('PLT-8 tenant timezone formatting (SPEC §5.4, Iron Rule 6)', () => {
     expect(isValidTimeZone('Asia/Kolkata')).toBe(true);
     expect(isValidTimeZone('Mars/Olympus_Mons')).toBe(false);
     expect(updateTenantSettingsRequestSchema.safeParse({ settings: { timezone: 'Mars/Olympus_Mons' } }).success).toBe(false);
-    expect(updateTenantSettingsRequestSchema.safeParse({ settings: { timezone: 'Europe/London' } }).success).toBe(true);
+    expect(updateTenantSettingsRequestSchema.safeParse({ settings: { timezone: 'Europe/London' }, reason: 'Site moved.' }).success).toBe(true);
   });
 
   it('PLT-8: the resolved timezone and idle policy fall back to the defaults when no tenant document exists', () => {
