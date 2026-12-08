@@ -24,7 +24,7 @@ container:
 | Item | Value |
 |---|---|
 | Schedule | Daily at `BACKUP_TIME_UTC` (default 20:30 UTC = 02:00 IST). Also runs at start-up if the newest backup is more than 24 hours old, so downtime never silently skips a day. |
-| Method | `mongodump --archive --gzip` of the whole `pharmaqms` database |
+| Method | `mongodump --archive --gzip` of the whole `pharmaqms` database, as the `pharmaqms_backup` account (MongoDB's built-in `backup` role; on staging and production the database requires authentication) |
 | Files per run | `pharmaqms-<UTC stamp>.archive.gz`, its `.sha256` checksum, and `.counts.json` (per-collection document counts taken just before the dump) |
 | Location | `./.data/backups` on the Docker host |
 | Retention | `RETENTION_DAYS` (default 30); older sets are deleted automatically |
@@ -75,7 +75,10 @@ evidence.
    ops/backup/restore.sh <archive> mongodb://<host>:<port>/pharmaqms --i-understand-this-replaces-data
    ```
    This verifies the checksum first, then runs `mongorestore --drop`. To run it from inside the
-   compose network, see the header of `restore.sh`.
+   compose network, see the header of `restore.sh`. Where the database requires authentication,
+   the URI must use the administrator account (`pharmaqms_admin`, password in `.env`): the
+   application's account cannot drop or rewrite the audit trail, by design. Afterwards run
+   `sh ops/staging/sync-db-role.sh --check`.
 5. Restore the uploaded-files storage to the same point in time (see §5).
 6. Start `server`. Spot-check a document, an equipment record and their History tabs. Confirm the
    newest audit events date from just before the backup time.

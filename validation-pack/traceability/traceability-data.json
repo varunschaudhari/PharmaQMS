@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T13:51:00.436Z",
+  "generatedAt": "2026-12-08T04:22:56.729Z",
   "requirements": [
     {
       "id": "CAPA-1",
@@ -2712,7 +2712,7 @@
       "id": "PLT-1",
       "priority": "P0",
       "description": "Login, JWT, roles, permission matrix, lockout, session policy",
-      "testCount": 106,
+      "testCount": 119,
       "tests": [
         {
           "file": "server/src/common/guards/jwt-auth.guard.spec.ts",
@@ -2883,6 +2883,41 @@
           "file": "server/src/modules/rooms/tests/room.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-1: an operator without rooms:create cannot create a room"
+        },
+        {
+          "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
+          "kind": "describe",
+          "name": "PLT-1 account checks on every request (SPEC §5.3)"
+        },
+        {
+          "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: deactivating someone signs them out on their very next request, not when their token expires"
+        },
+        {
+          "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: removing a permission from a role, or moving someone to another role, applies to their next request"
+        },
+        {
+          "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: an expired password allows only changing it (and signing out); the new one must differ"
+        },
+        {
+          "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: an administrator resets a password to a temporary one — audited with the reason (never the password), sessions end, lockout clears, and the user must change it"
+        },
+        {
+          "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: a new account created by an administrator starts with a temporary password the user must change"
+        },
+        {
+          "file": "server/src/platform/auth/tests/account-checks.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-1: signing in to a deactivated account names it only after the password checks out, and the refusal is audited"
         },
         {
           "file": "server/src/platform/auth/tests/auth.e2e-spec.ts",
@@ -3175,6 +3210,36 @@
           "name": "PLT-1: with admin:view only, settings are read-only"
         },
         {
+          "file": "client/src/features/admin/pages/users-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1 / SPEC §5.1: an admin sets a temporary password for another user, with a reason; never for their own account"
+        },
+        {
+          "file": "client/src/features/auth/pages/change-password-page.test.tsx",
+          "kind": "describe",
+          "name": "PLT-1 change password"
+        },
+        {
+          "file": "client/src/features/auth/pages/change-password-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: with an expired or temporary password, every page sends the user to change it first"
+        },
+        {
+          "file": "client/src/features/auth/pages/change-password-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: a user without that flag reaches pages normally"
+        },
+        {
+          "file": "client/src/features/auth/pages/change-password-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: changing the password needs matching new passwords, then signs out and asks to sign in again"
+        },
+        {
+          "file": "client/src/features/auth/pages/change-password-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-1: the server explains a refusal (e.g. the new password matches the current one)"
+        },
+        {
           "file": "client/src/features/auth/pages/login-page.test.tsx",
           "kind": "describe",
           "name": "PLT-1 LoginPage"
@@ -3250,7 +3315,7 @@
       "id": "PLT-2",
       "priority": "P0",
       "description": "Single `auditEvents` writer used by all modules; per-record history API; export",
-      "testCount": 67,
+      "testCount": 71,
       "tests": [
         {
           "file": "server/src/common/interceptors/audit-trail.interceptor.spec.ts",
@@ -3395,6 +3460,16 @@
         {
           "file": "server/src/platform/audit/tests/audit-event.schema.spec.ts",
           "kind": "it",
+          "name": "PLT-2: whole-document replacement is rejected"
+        },
+        {
+          "file": "server/src/platform/audit/tests/audit-event.schema.spec.ts",
+          "kind": "it",
+          "name": "PLT-2: a bulk write may only insert — any update or delete in it rejects the whole batch"
+        },
+        {
+          "file": "server/src/platform/audit/tests/audit-event.schema.spec.ts",
+          "kind": "it",
           "name": "PLT-2: re-saving an already-persisted document is rejected"
         },
         {
@@ -3446,6 +3521,11 @@
           "file": "server/src/platform/audit/tests/audit.e2e-spec.ts",
           "kind": "it",
           "name": "PLT-2: history is scoped per tenant — tenant A cannot see tenant B\\'s audit events"
+        },
+        {
+          "file": "server/src/platform/audit/tests/audit.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-2 / SPEC §5.3: an audit trail can be read or exported only with permission to view that kind of record; your own account history is always yours"
         },
         {
           "file": "server/src/platform/audit/tests/audit.e2e-spec.ts",
@@ -3511,6 +3591,11 @@
           "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
           "kind": "it",
           "name": "DEV-3 / PLT-2: an admin changes the due-date defaults with a reason, and the change is audited field by field"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-2 / PLT-8: platform support's provisioning and settings changes are recorded in that site's own audit trail, with a reason"
         },
         {
           "file": "client/src/components/ui/export-audit-button.test.tsx",
@@ -4524,7 +4609,7 @@
       "id": "PLT-5",
       "priority": "P0",
       "description": "Tenant-configurable document/entity numbering (e.g., `SOP-QA-001`, `EQP-0042`, `TRN-2026-0113`) with no gaps/duplicates",
-      "testCount": 15,
+      "testCount": 17,
       "tests": [
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
@@ -4574,6 +4659,11 @@
         {
           "file": "server/src/platform/numbering/tests/numbering.service.spec.ts",
           "kind": "it",
+          "name": "PLT-5: previewing the next number never uses it up, so the sequence keeps no gaps"
+        },
+        {
+          "file": "server/src/platform/numbering/tests/numbering.service.spec.ts",
+          "kind": "it",
           "name": "PLT-5: rejects generation for an entityType with no configured scheme"
         },
         {
@@ -4597,6 +4687,11 @@
           "name": "PLT-5: updateScheme() applies changes and reports a before/after snapshot"
         },
         {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "it",
+          "name": "PLT-5: the next number can be previewed (admin:view) without using it up; no endpoint takes a number by hand"
+        },
+        {
           "file": "client/src/features/test-records/pages/test-record-detail-page.test.tsx",
           "kind": "it",
           "name": "PLT-2 PLT-3 PLT-4 PLT-5 PLT-7: shows number, signatures, history, QR block, and submits for approval"
@@ -4607,7 +4702,7 @@
       "id": "PLT-6",
       "priority": "P0",
       "description": "Template-based email; events: assigned, due-soon, overdue, approved, rejected",
-      "testCount": 81,
+      "testCount": 84,
       "tests": [
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
@@ -4915,6 +5010,21 @@
           "name": "PLT-6-WA: documentReviewDueWhatsAppParams maps to the DOCUMENT_REVIEW_DUE template with docNumber/title/dueDate in order"
         },
         {
+          "file": "server/src/platform/notifications/tests/whatsapp-webhook-signature.spec.ts",
+          "kind": "describe",
+          "name": "PLT-6-WA WhatsApp webhook signature"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-webhook-signature.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: with the real Meta transport and no app secret configured, unsigned callbacks are refused"
+        },
+        {
+          "file": "server/src/platform/notifications/tests/whatsapp-webhook-signature.spec.ts",
+          "kind": "it",
+          "name": "PLT-6-WA: the console and file dev transports, which never receive real callbacks, still accept them without a secret"
+        },
+        {
           "file": "server/src/platform/notifications/tests/whatsapp-webhook.e2e-spec.ts",
           "kind": "describe",
           "name": "PLT-6-WA WhatsApp delivery-status webhook"
@@ -5168,7 +5278,7 @@
       "id": "PLT-8",
       "priority": "P0",
       "description": "Tenant provisioning, user CRUD, department master, role assignment",
-      "testCount": 71,
+      "testCount": 73,
       "tests": [
         {
           "file": "server/src/demo/test-record/tests/test-record.e2e-spec.ts",
@@ -5363,6 +5473,11 @@
         {
           "file": "server/src/platform/tenant/tests/tenant.e2e-spec.ts",
           "kind": "it",
+          "name": "PLT-2 / PLT-8: platform support's provisioning and settings changes are recorded in that site's own audit trail, with a reason"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant.e2e-spec.ts",
+          "kind": "it",
           "name": "PLT-8: GET /tenants/:id rejects a non-platform-admin session"
         },
         {
@@ -5464,6 +5579,11 @@
           "file": "client/src/features/admin/pages/departments-page.test.tsx",
           "kind": "it",
           "name": "PLT-8: lists departments and creates a new one"
+        },
+        {
+          "file": "client/src/features/admin/pages/departments-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-8 / TRN-6: an admin picks an active user as department head, or deactivates a department, giving a reason each time"
         },
         {
           "file": "client/src/features/admin/pages/roles-page.test.tsx",
@@ -5833,7 +5953,7 @@
       "id": "TRN-5",
       "priority": "P0",
       "description": "Overdue tracking: configurable grace period; overdue list on QA dashboard; notifications to employee + department head.",
-      "testCount": 15,
+      "testCount": 16,
       "tests": [
         {
           "file": "server/src/modules/training/tests/training-assignment-transitions.spec.ts",
@@ -5899,6 +6019,11 @@
           "file": "server/src/modules/training/tests/training.service.spec.ts",
           "kind": "it",
           "name": "TRN-5: the daily check closes a deactivated employee\\'s pending training (any source); reactivated, the next re-send assigns it again"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/department.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-5 / TRN-6 / Iron Rule 5: the department head must be an active user of the same tenant"
         },
         {
           "file": "client/src/features/dashboard/pages/qa-home-page.test.tsx",
@@ -6923,7 +7048,7 @@
       "id": "TRN-6",
       "priority": "P1",
       "description": "Assessments: optional MCQ quiz per document; pass mark configurable; failed = retrain.",
-      "testCount": 30,
+      "testCount": 34,
       "tests": [
         {
           "file": "server/src/modules/training/tests/training-assessment-transitions.spec.ts",
@@ -7024,6 +7149,26 @@
           "file": "server/src/modules/training/tests/training-assessment.service.spec.ts",
           "kind": "it",
           "name": "TRN-6: QA or the trainee's department head allows a fresh set of attempts once all are used — audited with the reason; anyone else is refused"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/department.service.spec.ts",
+          "kind": "it",
+          "name": "TRN-5 / TRN-6 / Iron Rule 5: the department head must be an active user of the same tenant"
+        },
+        {
+          "file": "server/src/platform/tenant/tests/tenant-settings.e2e-spec.ts",
+          "kind": "it",
+          "name": "TRN-6: the quiz pass mark and attempt limit are site settings — changed with a reason (audited), within range"
+        },
+        {
+          "file": "client/src/features/admin/pages/departments-page.test.tsx",
+          "kind": "it",
+          "name": "PLT-8 / TRN-6: an admin picks an active user as department head, or deactivates a department, giving a reason each time"
+        },
+        {
+          "file": "client/src/features/admin/pages/settings-page.test.tsx",
+          "kind": "it",
+          "name": "TRN-6: an admin changes the quiz pass mark, with the mandatory reason"
         },
         {
           "file": "client/src/features/training/components/training-assessment-panel.test.tsx",
