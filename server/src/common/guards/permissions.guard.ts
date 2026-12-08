@@ -10,8 +10,9 @@ interface RequestWithUser {
 }
 
 // PLT-1: enforces the @RequirePermission() permission-matrix check (SPEC.md §5.3).
-// Permissions are a snapshot embedded in the access token at issue time — a role change
-// takes effect on the user's next token refresh, not mid-session.
+// The permissions are the user's role's CURRENT ones: SessionActivityGuard, which runs first,
+// re-reads the account and role on every request, so a role or permission change applies to the
+// very next request (the access token's own copy is not trusted for this).
 @Injectable()
 export class PermissionsGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}

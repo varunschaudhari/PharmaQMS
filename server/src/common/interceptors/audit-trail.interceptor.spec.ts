@@ -16,7 +16,10 @@ class DummyController {
   }
 }
 
-function buildContext(handler: () => void, user: { userId: string; tenantId: string; fullName: string } | undefined) {
+function buildContext(
+  handler: () => void,
+  user: { userId: string; tenantId: string; fullName: string; isPlatformAdmin?: boolean } | undefined,
+) {
   return {
     getHandler: () => handler,
     getClass: () => DummyController,
@@ -65,6 +68,19 @@ describe('PLT-2 AuditTrailInterceptor', () => {
       reason: 'Fixed typo',
     });
     expect(result).toEqual({ data: { ok: true } });
+  });
+
+  it("PLT-2 PLT-8: platform support can record into the changed site's trail; anyone else's event stays in their own tenant", async () => {
+    const response = { data: { ok: true }, audit: { entityId: 'tenant-2', tenantId: 'tenant-2', after: { name: 'Beta' } } };
+    for (const [caller, expectedTenant] of [
+      [{ ...user, isPlatformAdmin: true }, 'tenant-2'],
+      [{ ...user, isPlatformAdmin: false }, 'tenant-1'],
+    ] as const) {
+      const record = jest.fn().mockResolvedValue(undefined);
+      const interceptor = new AuditTrailInterceptor(new Reflector(), { record } as never);
+      await firstValueFrom(interceptor.intercept(buildContext(DummyController.prototype.auditedMethod, caller), callHandlerReturning(response)));
+      expect(record).toHaveBeenCalledWith(expect.objectContaining({ tenantId: expectedTenant, entityId: 'tenant-2' }));
+    }
   });
 
   it('PLT-2: does not record when the handler has @Audited() metadata but the response has no audit payload', async () => {
