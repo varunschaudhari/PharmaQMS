@@ -23,6 +23,10 @@ const tenantSettingsSchema = z.object({
   notificationEmailMode: z.nativeEnum(NotificationEmailMode).default(NotificationEmailMode.IMMEDIATE),
   // TRN-5: default grace period chosen to match a typical GMP SOP read-and-understood window.
   trainingGracePeriodDays: z.coerce.number().int().min(1).default(7),
+  // TRN-6 "pass mark configurable": the score needed to pass a document quiz, and the attempts
+  // allowed before QA or the department head must allow more.
+  trainingAssessmentPassMarkPercentage: z.coerce.number().int().min(1).max(100).default(80),
+  trainingAssessmentMaxAttempts: z.coerce.number().int().min(1).max(20).default(3),
   // DEV-3 / DEV-7: default investigation due dates per class (provisional defaults 15 / 30 / 45).
   deviationDueDaysCritical: z.coerce.number().int().min(1).max(365).default(15),
   deviationDueDaysMajor: z.coerce.number().int().min(1).max(365).default(30),
@@ -85,6 +89,8 @@ export const updateOwnTenantSettingsRequestSchema = z.object({
       idleLockMinutesRemembered: true,
       notificationEmailMode: true,
       trainingGracePeriodDays: true,
+      trainingAssessmentPassMarkPercentage: true,
+      trainingAssessmentMaxAttempts: true,
       deviationDueDaysCritical: true,
       deviationDueDaysMajor: true,
       deviationDueDaysMinor: true,

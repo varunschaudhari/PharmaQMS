@@ -98,6 +98,8 @@ export class TenantService {
       refreshTokenTtlDaysRemembered: tenant.settings.refreshTokenTtlDaysRemembered,
       notificationEmailMode: tenant.settings.notificationEmailMode,
       trainingGracePeriodDays: tenant.settings.trainingGracePeriodDays,
+      trainingAssessmentPassMarkPercentage: tenant.settings.trainingAssessmentPassMarkPercentage,
+      trainingAssessmentMaxAttempts: tenant.settings.trainingAssessmentMaxAttempts,
       // PLT-2: every audited setting appears in the before-snapshot so the diff is accurate.
       idleLogoutMinutes: tenant.settings.idleLogoutMinutes,
       idleLockMinutesRemembered: tenant.settings.idleLockMinutesRemembered,
@@ -134,6 +136,8 @@ function toTenantData(doc: {
     idleLockMinutesRemembered?: number;
     notificationEmailMode: string;
     trainingGracePeriodDays: number;
+    trainingAssessmentPassMarkPercentage?: number;
+    trainingAssessmentMaxAttempts?: number;
     deviationDueDaysCritical?: number;
     deviationDueDaysMajor?: number;
     deviationDueDaysMinor?: number;
@@ -162,6 +166,9 @@ function toTenantData(doc: {
       idleLockMinutesRemembered: doc.settings.idleLockMinutesRemembered ?? 5,
       notificationEmailMode: doc.settings.notificationEmailMode as TenantData['settings']['notificationEmailMode'],
       trainingGracePeriodDays: doc.settings.trainingGracePeriodDays,
+      // TRN-6: tenants provisioned before these were editable fall back to the schema defaults.
+      trainingAssessmentPassMarkPercentage: doc.settings.trainingAssessmentPassMarkPercentage ?? 80,
+      trainingAssessmentMaxAttempts: doc.settings.trainingAssessmentMaxAttempts ?? 3,
       // DEV-3: tenants provisioned before these settings existed fall back to the schema defaults.
       deviationDueDaysCritical: doc.settings.deviationDueDaysCritical ?? 15,
       deviationDueDaysMajor: doc.settings.deviationDueDaysMajor ?? 30,

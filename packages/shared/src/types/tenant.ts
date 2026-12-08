@@ -22,6 +22,10 @@ export interface TenantSettings {
   notificationEmailMode: NotificationEmailMode;
   // TRN-5: grace period (days from assignment) before a pending training becomes overdue.
   trainingGracePeriodDays: number;
+  // TRN-6: score (percentage) needed to pass a document quiz, and attempts allowed before QA or the
+  // department head must allow more.
+  trainingAssessmentPassMarkPercentage: number;
+  trainingAssessmentMaxAttempts: number;
   // DEV-3 / DEV-7: default investigation due date (days after triage) per classification.
   deviationDueDaysCritical: number;
   deviationDueDaysMajor: number;

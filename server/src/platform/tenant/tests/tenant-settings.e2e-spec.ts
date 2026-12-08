@@ -133,6 +133,28 @@ describe('PLT-8 DEV-3 tenant Settings screen API and PLT-1 new-module grant', ()
     expect(other.body.data.deviationDueDaysMajor).toBe(30);
   });
 
+  it('TRN-6: the quiz pass mark and attempt limit are site settings — changed with a reason (audited), within range', async () => {
+    const outOfRange = await request(server())
+      .patch('/api/v1/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ settings: { trainingAssessmentPassMarkPercentage: 101 }, reason: 'Typo.' });
+    expect(outOfRange.status).toBe(HttpStatus.BAD_REQUEST);
+
+    const changed = await request(server())
+      .patch('/api/v1/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ settings: { trainingAssessmentPassMarkPercentage: 70, trainingAssessmentMaxAttempts: 2 }, reason: 'Per SOP-QA-020 rev 3.' });
+    expect(changed.status).toBe(HttpStatus.OK);
+    expect(changed.body.data).toMatchObject({ trainingAssessmentPassMarkPercentage: 70, trainingAssessmentMaxAttempts: 2 });
+    const event = await auditModel.findOne({ tenantId, entityType: 'Tenant', reason: 'Per SOP-QA-020 rev 3.' });
+    expect((event!.changes as Array<{ field: string; oldValue: unknown; newValue: unknown }>)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'trainingAssessmentPassMarkPercentage', oldValue: 80, newValue: 70 }),
+        expect.objectContaining({ field: 'trainingAssessmentMaxAttempts', oldValue: 3, newValue: 2 }),
+      ]),
+    );
+  });
+
   it('PLT-5: the next number can be previewed (admin:view) without using it up; no endpoint takes a number by hand', async () => {
     await app.get(NumberingService).createScheme({ tenantId, entityType: 'PRV', prefix: 'PRV', useDepartmentToken: false, paddingWidth: 3, yearlyReset: false });
     for (let i = 0; i < 2; i += 1) {
