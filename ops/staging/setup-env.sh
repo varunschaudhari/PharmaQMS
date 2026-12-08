@@ -1,7 +1,8 @@
 #!/usr/bin/env sh
 # Creates the staging environment's configuration once (never overwrites):
 #   server/.env  fresh JWT and signing secrets; WhatsApp in console mode, so nothing is sent
-#   .env         compose settings: files, project name, public host name, demo password
+#   .env         compose settings: files, project name, public host name, demo password, and the
+#                database account passwords (MONGO_*; added to an existing .env if missing)
 # Usage (from the repo root on the server):
 #   sh ops/staging/setup-env.sh <public-host-name> [extra host names, space-separated]
 set -eu
@@ -37,3 +38,12 @@ else
   chmod 600 .env
   echo ".env created (demo password: see SEED_DEMO_PASSWORD in .env)"
 fi
+
+# SPEC §5.1: database accounts (hex, so they are safe inside connection strings). Added only when
+# missing; existing values are never changed. Then: sh ops/staging/sync-db-role.sh
+for key in MONGO_ADMIN_PASSWORD MONGO_APP_PASSWORD MONGO_BACKUP_PASSWORD; do
+  if ! grep -q "^${key}=" .env; then
+    echo "${key}=$(secret)" >> .env
+    echo "${key} added to .env"
+  fi
+done

@@ -16,7 +16,7 @@ empty database.
 | caddy | ports 80 and 443, public | HTTPS (Let's Encrypt) in front of the client |
 | client | 127.0.0.1:5174 | React app; its nginx forwards `/api/*` to the server |
 | server | 127.0.0.1:4000 | NestJS API (`NODE_ENV=production`) |
-| mongo, redis | 127.0.0.1 only | Database and job queue |
+| mongo, redis | 127.0.0.1 only | Database (authentication required, see below) and job queue |
 | backup | none | Nightly mongodump to `.data/backups` (SPEC §5.4) |
 | seed | none, run on demand | Loads the demo tenant, users and sample records |
 
@@ -34,7 +34,10 @@ git -c core.autocrlf=false archive --format=tar HEAD | ssh root@SERVER "mkdir -p
 # 2. On the server:
 cd /opt/pharmaqms
 sh ops/staging/setup-env.sh pharmaeqms.tech 189-72-177-39.sslip.io   # creates server/.env and .env once
-docker compose up -d --build                          # build and start
+docker compose up -d mongo                            # the database first
+sh ops/staging/sync-db-role.sh                        # its accounts (see "Database accounts")
+docker compose up -d --build                          # build and start everything
+sh ops/staging/sync-db-role.sh --check                # covers the collections the server just created
 docker compose run --rm seed                          # load the demo data (safe to repeat)
 ```
 
@@ -45,11 +48,45 @@ the e-signature credential. The user list is printed at the end of the seed.
 
 ```sh
 git -c core.autocrlf=false archive --format=tar HEAD | ssh root@SERVER "tar -x -C /opt/pharmaqms"
-ssh root@SERVER "cd /opt/pharmaqms && docker compose up -d --build"
+ssh root@SERVER "cd /opt/pharmaqms && sh ops/staging/sync-db-role.sh && docker compose up -d --build && sh ops/staging/sync-db-role.sh --check"
 ```
+
+Run the database role sync both before and after `up`. The first run covers the existing
+collections; the second covers any collection the new release created at start-up. Until the second
+run, a new collection can be read and added to, but not updated.
 
 `server/.env` and `.env` are not in the archive, so they are kept. Run the seed again only if
 the release adds sample data. It only adds missing items.
+
+## Database accounts (SPEC §5.1)
+
+MongoDB runs with authentication (`--auth`). There are three accounts, with passwords in `.env`
+(`sh ops/staging/setup-env.sh` adds any that are missing; it never changes existing ones):
+
+| Account | Used by | Rights |
+|---|---|---|
+| `pharmaqms_app` | server, seed | role `pharmaqmsApp`: read and insert in every collection; update and delete only outside the append-only collections |
+| `pharmaqms_backup` | backup | MongoDB's built-in `backup` role (mongodump) |
+| `pharmaqms_admin` | maintenance only | `root`; never used by the application |
+
+The append-only collections are `auditEvents`, `signatures`, `logbookEntries`,
+`roomCleaningEntries` and `trainingAssessmentAttempts`. The application's own code refuses every
+edit to them too; the database account is the second, independent control that SPEC §5.1 asks
+for ("insert-only privileges"). `sh ops/staging/sync-db-role.sh --check` proves it: it tries to
+update and delete in each of them as the application account and expects to be refused.
+
+`ops/backup/restore.sh` needs the admin account in its target URI, for example
+`mongodb://pharmaqms_admin:<password>@127.0.0.1:27017/pharmaqms?authSource=admin`.
+
+Enabling authentication on a database that ran without it (done on staging on 2026-12-08):
+
+1. Back up the database.
+2. Copy the new release to the server.
+3. `sh ops/staging/setup-env.sh pharmaeqms.tech` adds the three passwords to `.env`.
+4. `sh ops/staging/sync-db-role.sh` creates the accounts while authentication is still off.
+5. `docker compose up -d --build` restarts the database with `--auth`, and the server and backup
+   with their accounts.
+6. `sh ops/staging/sync-db-role.sh --check`.
 
 ## Starting again from an empty database
 

@@ -6,10 +6,22 @@
 # this one, so plain `docker compose ...` commands on the server include it. Runbook:
 # ops/staging/README.md.
 services:
+  # SPEC §5.1 ("insert-only privileges" for the audit trail): the database requires authentication,
+  # and the application's account may only read and insert in the audit trail and the other
+  # append-only collections (role pharmaqmsApp, kept in step by ops/staging/sync-db-role.sh).
+  mongo:
+    command: ['--auth']
+
   server:
     environment:
       # PLT-7: QR codes encode https://{host}/s/{code}.
       APP_BASE_URL: https://${STAGING_HOST:?set STAGING_HOST in .env}
+      MONGODB_URI: mongodb://pharmaqms_app:${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD in .env}@mongo:27017/pharmaqms?authSource=pharmaqms
+
+  # The nightly dump uses its own account (MongoDB's built-in backup role).
+  backup:
+    environment:
+      MONGO_URI: mongodb://pharmaqms_backup:${MONGO_BACKUP_PASSWORD:?set MONGO_BACKUP_PASSWORD in .env}@mongo:27017/pharmaqms?authSource=admin
 
   client:
     build:
@@ -49,7 +61,7 @@ services:
       - server/.env
     environment:
       NODE_ENV: development
-      MONGODB_URI: mongodb://mongo:27017/pharmaqms
+      MONGODB_URI: mongodb://pharmaqms_app:${MONGO_APP_PASSWORD}@mongo:27017/pharmaqms?authSource=pharmaqms
       REDIS_URL: redis://redis:6379
       APP_BASE_URL: https://${STAGING_HOST}
       SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:?set SEED_DEMO_PASSWORD in .env}

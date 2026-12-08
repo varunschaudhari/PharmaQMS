@@ -85,6 +85,22 @@ describe('PLT-2 auditEvents append-only enforcement', () => {
     await expect(auditEventModel.findOneAndDelete({ entityType: 'User' })).rejects.toThrow('append-only');
   });
 
+  it('PLT-2: whole-document replacement is rejected', async () => {
+    const event = await auditEventModel.create(baseEvent());
+    await expect(auditEventModel.replaceOne({ _id: event._id }, { ...baseEvent(), reason: 'tampered' })).rejects.toThrow('append-only');
+    await expect(auditEventModel.findOneAndReplace({ _id: event._id }, { ...baseEvent(), reason: 'tampered' })).rejects.toThrow('append-only');
+  });
+
+  it('PLT-2: a bulk write may only insert — any update or delete in it rejects the whole batch', async () => {
+    const event = await auditEventModel.create(baseEvent());
+    await auditEventModel.bulkWrite([{ insertOne: { document: baseEvent() } }]);
+    await expect(
+      auditEventModel.bulkWrite([{ insertOne: { document: baseEvent() } }, { updateOne: { filter: { _id: event._id }, update: { $set: { actorName: 'tampered' } } } }]),
+    ).rejects.toThrow('append-only');
+    await expect(auditEventModel.bulkWrite([{ deleteOne: { filter: { _id: event._id } } }])).rejects.toThrow('append-only');
+    expect(await auditEventModel.countDocuments({})).toBe(2);
+  });
+
   it('PLT-2: re-saving an already-persisted document is rejected', async () => {
     const created = await auditEventModel.create(baseEvent());
     created.reason = 'tampered';
