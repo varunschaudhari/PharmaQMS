@@ -1,4 +1,5 @@
 import { Module, OnModuleInit } from '@nestjs/common';
+import { AuditAccessRegistry } from '../../platform/audit/audit-access.registry';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PdfModule } from '../../common/pdf/pdf.module';
 import { StorageModule } from '../../common/storage/storage.module';
@@ -72,6 +73,7 @@ import { Deviation, DeviationSchema } from './schemas/deviation.schema';
 })
 export class QualityModule implements OnModuleInit {
   constructor(
+    private readonly auditAccess: AuditAccessRegistry,
     // PLT-6 NotificationsModule is global — injectable without importing the dynamic module.
     private readonly scannerRegistry: DueDateScannerRegistry,
     private readonly deviationScanner: DeviationOverdueScanner,
@@ -92,6 +94,10 @@ export class QualityModule implements OnModuleInit {
 
   // DEV-7 / CAPA-5: register the overdue scanners into the PLT-6 daily-scan framework.
   onModuleInit(): void {
+    // PLT-2: each quality record's audit trail is readable by those who can view that kind of record.
+    this.auditAccess.register('Deviation', 'deviations:view');
+    this.auditAccess.register('Capa', 'capa:view');
+    this.auditAccess.register('ChangeRequest', 'change_control:view');
     this.scannerRegistry.register(this.deviationScanner);
     this.scannerRegistry.register(this.capaScanner);
     this.scannerRegistry.register(this.changeTaskScanner);

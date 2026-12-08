@@ -1,4 +1,5 @@
 import { Module, OnModuleInit } from '@nestjs/common';
+import { AuditAccessRegistry } from '../../platform/audit/audit-access.registry';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuditModule } from '../../platform/audit/audit.module';
 import { User, UserSchema } from '../../platform/auth/schemas/user.schema';
@@ -117,6 +118,7 @@ import { SparePartService } from './spare-part.service';
 })
 export class EquipmentModule implements OnModuleInit {
   constructor(
+    private readonly auditAccess: AuditAccessRegistry,
     // PLT-6 NotificationsModule is global — injectable without importing the dynamic module.
     private readonly scannerRegistry: DueDateScannerRegistry,
     private readonly calibrationScanner: EquipmentCalibrationScanner,
@@ -130,6 +132,10 @@ export class EquipmentModule implements OnModuleInit {
   // EQP-4/EQP-8/EQP-9/EQP-11: register the calibration/requalification/PM/agency-accreditation
   // due-date scanners into the PLT-6 daily-scan framework.
   onModuleInit(): void {
+    // PLT-2: equipment audit trails are readable by those who can view equipment.
+    for (const entityType of ['Equipment', 'CalibrationAgency', 'SparePart']) {
+      this.auditAccess.register(entityType, 'equipment:view');
+    }
     this.scannerRegistry.register(this.calibrationScanner);
     this.scannerRegistry.register(this.qualificationScanner);
     this.scannerRegistry.register(this.pmScanner);

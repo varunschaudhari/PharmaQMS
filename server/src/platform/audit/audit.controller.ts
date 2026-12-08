@@ -1,31 +1,54 @@
-import { Controller, Get, Param, Query, Res } from '@nestjs/common';
-import { auditExportQuerySchema, auditHistoryQuerySchema, type AuditExportQuery, type AuditHistoryQuery } from '@pharmaqms/shared';
+import { Controller, Get, HttpStatus, Param, Query, Res } from '@nestjs/common';
+import {
+  ErrorCode,
+  auditExportQuerySchema,
+  auditHistoryQuerySchema,
+  type AuditExportQuery,
+  type AuditHistoryQuery,
+  type AuthenticatedUser,
+} from '@pharmaqms/shared';
 import type { Response } from 'express';
 import { CurrentTenant } from '../../common/decorators/current-tenant.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { AppException } from '../../common/exceptions/app.exception';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import { AuditAccessRegistry } from './audit-access.registry';
 import { AuditExportService } from './audit-export.service';
 import { AuditService } from './audit.service';
 import { auditEventsToCsv } from './csv.util';
 import { contentDisposition } from '../../common/http/content-disposition';
 
-// PLT-2: generic per-record history + CSV export, shared by every future business module.
-// No extra @RequirePermission() beyond authentication (already enforced globally) — a caller can
-// only have an entityId to ask about if they reached it through that module's own view-gated
-// endpoint in the first place; finer per-module authorization can layer on top later.
+// PLT-2: generic per-record history + CSV/PDF export, shared by every business module. SPEC §5.3:
+// the trail holds the record's field values, so reading or exporting it needs the permission that
+// lets you view that kind of record (AuditAccessRegistry; admin:view for anything unregistered).
+const USER_ENTITY_TYPE = 'User';
+
 @Controller('audit')
 export class AuditController {
   constructor(
     private readonly auditService: AuditService,
     private readonly auditExportService: AuditExportService,
+    private readonly accessRegistry: AuditAccessRegistry,
   ) {}
+
+  // `entityId` is given for one record's trail: anyone may read their OWN user account's history
+  // (their sign-ins, password changes); the module-wide export never has that exception.
+  private assertCanRead(user: AuthenticatedUser, entityType: string, entityId?: string): void {
+    if (entityType === USER_ENTITY_TYPE && entityId !== undefined && entityId === user.userId) return;
+    if (!user.permissions.includes(this.accessRegistry.requiredPermission(entityType))) {
+      throw new AppException(ErrorCode.PERMISSION_DENIED, 'You do not have permission to view this audit trail.', HttpStatus.FORBIDDEN);
+    }
+  }
 
   @Get(':entityType/:entityId/history')
   async getHistory(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Param('entityType') entityType: string,
     @Param('entityId') entityId: string,
     @Query(new ZodValidationPipe(auditHistoryQuerySchema)) query: AuditHistoryQuery,
   ) {
+    this.assertCanRead(user, entityType, entityId);
     const { items, total } = await this.auditService.findHistory(
       tenantId,
       entityType,
@@ -40,11 +63,13 @@ export class AuditController {
   @Get(':entityType/:entityId/history/export')
   async exportRecordHistory(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Param('entityType') entityType: string,
     @Param('entityId') entityId: string,
     @Query(new ZodValidationPipe(auditExportQuerySchema)) query: AuditExportQuery,
     @Res() res: Response,
   ): Promise<void> {
+    this.assertCanRead(user, entityType, entityId);
     const events = await this.auditService.findAllForRecord(tenantId, entityType, entityId);
     const baseName = safeFileName(`${entityType}-${entityId}-history`);
     if (query.format === 'pdf') {
@@ -58,10 +83,12 @@ export class AuditController {
   @Get(':entityType/export')
   async exportModuleHistory(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Param('entityType') entityType: string,
     @Query(new ZodValidationPipe(auditExportQuerySchema)) query: AuditExportQuery,
     @Res() res: Response,
   ): Promise<void> {
+    this.assertCanRead(user, entityType);
     const events = await this.auditService.findAllForModule(tenantId, entityType);
     const baseName = safeFileName(`${entityType}-history`);
     if (query.format === 'pdf') {
