@@ -111,8 +111,12 @@ export type CreateDepartmentRequest = z.infer<typeof createDepartmentRequestSche
 
 export const updateDepartmentRequestSchema = z.object({
   name: z.string().min(1).optional(),
+  // TRN-5 / TRN-6 / PLT-8: the head receives training escalations and may allow new quiz attempts,
+  // so it must be an active user of this site (checked by the server).
   headUserId: z.string().min(1).nullable().optional(),
   isActive: z.boolean().optional(),
+  // SPEC §5.1: mandatory reason for changes to a live record.
+  reason: changeReasonSchema,
 });
 export type UpdateDepartmentRequest = z.infer<typeof updateDepartmentRequestSchema>;
 

@@ -48,7 +48,7 @@ export class DepartmentController {
     const { before, after } = await this.departmentService.update(tenantId, id, dto);
     return {
       data: after,
-      audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown> },
+      audit: { entityId: after.id, before, after: after as unknown as Record<string, unknown>, reason: dto.reason },
     };
   }
 }

@@ -59,6 +59,16 @@ export interface FetchUsersResult {
   meta: PaginationMeta;
 }
 
+// Every user of the site, page by page (the list endpoint returns at most 100 at a time).
+export async function fetchAllUsers(): Promise<UserAdminData[]> {
+  const all: UserAdminData[] = [];
+  for (let page = 1; ; page += 1) {
+    const { data, meta } = await fetchUsers(page, 100);
+    all.push(...data);
+    if (data.length === 0 || all.length >= meta.total) return all;
+  }
+}
+
 export async function fetchUsers(page = 1, limit = 20): Promise<FetchUsersResult> {
   const response = await apiClient.get('/admin/users', { params: { page, limit } });
   return response.data;

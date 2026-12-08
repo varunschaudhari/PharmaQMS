@@ -1,8 +1,9 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ErrorCode, type DepartmentData } from '@pharmaqms/shared';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { AppException } from '../../common/exceptions/app.exception';
+import { User, UserDocument } from '../auth/schemas/user.schema';
 import { Department, DepartmentDocument } from './schemas/department.schema';
 
 export interface CreateDepartmentInput {
@@ -19,7 +20,10 @@ export interface UpdateDepartmentInput {
 
 @Injectable()
 export class DepartmentService {
-  constructor(@InjectModel(Department.name) private readonly departmentModel: Model<DepartmentDocument>) {}
+  constructor(
+    @InjectModel(Department.name) private readonly departmentModel: Model<DepartmentDocument>,
+    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+  ) {}
 
   async create(input: CreateDepartmentInput): Promise<DepartmentData> {
     const existing = await this.departmentModel.findOne({ tenantId: input.tenantId, code: input.code.toUpperCase() });
@@ -44,6 +48,16 @@ export class DepartmentService {
       throw new AppException(ErrorCode.NOT_FOUND, 'Department not found.', HttpStatus.NOT_FOUND);
     }
     const before = { name: department.name, headUserId: department.headUserId, isActive: department.isActive };
+
+    // TRN-5 / TRN-6 / Iron Rule 5: the head must be an active user of this tenant.
+    if (input.headUserId) {
+      const head = Types.ObjectId.isValid(input.headUserId)
+        ? await this.userModel.exists({ _id: input.headUserId, tenantId, isActive: true })
+        : null;
+      if (!head) {
+        throw new AppException(ErrorCode.VALIDATION_ERROR, 'The department head must be an active user of this site.', HttpStatus.BAD_REQUEST);
+      }
+    }
 
     if (input.name !== undefined) department.name = input.name;
     if (input.headUserId !== undefined) department.headUserId = input.headUserId;
